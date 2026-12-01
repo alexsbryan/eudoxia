@@ -159,7 +159,6 @@ cases += [
     ('vouch: a removed holder is refused', "community/src/lend.rs", 'any([holds("signer-removed"), holds("holder-removed")])', 'any([holds("signer-removed")])', "lend", "a_removed_signer_or_holder_is_refused"),
     ("vouch: a pass past its entry's longest is refused", "community/src/lend.rs", 'Condition::Before(term("latest"), term("until"))', 'any([])', "lend", "a_pass_ending_past_the_longest_its_entry_accepts_is_refused"),
     ('vouch: a lapsed pass is refused', "community/src/lend.rs", '&[Recheck, Vouch],', '&[Recheck],', "lend", "a_lapsed_pass_is_refused"),
-    ('vouch: a write is refused', "community/src/lend.rs", 'Forbid, &[Vouch], holds("write")', 'Forbid, &[Vouch], any([])', "lend", "a_listed_key_s_pass_never_writes"),
 ]
 
 integration = sys.argv[1:] == ["--integration"]

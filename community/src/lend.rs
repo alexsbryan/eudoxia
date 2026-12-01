@@ -8,8 +8,9 @@
 //! epoch; the recheck and a key's vouch at the deciding computer's clock.
 //!
 //! A lend's lender may also list keys it trusts: a pass one of them signed,
-//! naming the lend as its app, opens it to the pass's holder as nobody, a
-//! read or a declared send, until the pass lapses ([`vouch`]).
+//! naming the lend as its app, opens it to the pass's holder as nobody,
+//! as fully as a member's own use, until the pass lapses ([`vouch`]).
+//! What the lender keeps back from everyone is the carrier's to refuse.
 //!
 //! The person's word is kept beside the lend on the lender's computer, never
 //! in the record: the carrier reads it there and states it as a fact of the
@@ -83,9 +84,6 @@ pub enum Refusal {
     Removed,
     /// The pass ends later than the longest its listed key's entry accepts.
     Outlasts,
-    /// A listed key's pass reads the lend and sends where its lender said,
-    /// nothing else.
-    ReadsAndSends,
 }
 
 impl core::fmt::Display for Refusal {
@@ -106,7 +104,6 @@ impl core::fmt::Display for Refusal {
             Self::Linked => "a pass a listed key signed is not handed on by a link",
             Self::Removed => "a group this computer holds removed its key or its pass's signer",
             Self::Outlasts => "its pass lasts longer than this lend's lender accepts",
-            Self::ReadsAndSends => "it is lent by key to read and to send to, nothing else",
         })
     }
 }
@@ -144,23 +141,8 @@ macro_rules! checks {
     };
 }
 checks!(
-    Stopped,
-    Unasked,
-    ReadOnly,
-    Silent,
-    NotRead,
-    Unopened,
-    Unsent,
-    Lapsed,
-    Unstood,
-    Unlisted,
-    Elsewhere,
-    Linked,
-    Removed,
-    Outlasts,
-    ReadsAndSends,
-    Lent,
-    Agrees,
+    Stopped, Unasked, ReadOnly, Silent, NotRead, Unopened, Unsent, Lapsed, Unstood, Unlisted,
+    Elsewhere, Linked, Removed, Outlasts, Lent, Agrees,
 );
 
 impl Check {
@@ -236,8 +218,8 @@ impl Check {
             ),
             Unstood => (Lender, Verdict::Forbid, &[Recheck], not(holds("stands"))),
             // A pass a key the lend lists signed: its own app, not handed
-            // on, its signer and holder removed by no group held here, no
-            // longer than the entry accepts, and a read or a declared send.
+            // on, its signer and holder removed by no group held here, and
+            // no longer than the entry accepts.
             Unlisted => (Lender, Verdict::Forbid, &[Vouch], not(holds("listed"))),
             Elsewhere => (Lender, Verdict::Forbid, &[Vouch], not(holds("its-app"))),
             Linked => (Lender, Verdict::Forbid, &[Vouch], holds("linked")),
@@ -253,7 +235,6 @@ impl Check {
                 &[Vouch],
                 Condition::Before(term("latest"), term("until")),
             ),
-            ReadsAndSends => (Lender, Verdict::Forbid, &[Vouch], holds("write")),
             Lent => (Lender, Verdict::Permit, EVERY, Condition::All(Vec::new())),
             Agrees => (Person, Verdict::Permit, EVERY, Condition::All(Vec::new())),
         };
@@ -298,7 +279,6 @@ fn judged<T>(
         Some(Check::Linked) => Refusal::Linked,
         Some(Check::Removed) => Refusal::Removed,
         Some(Check::Outlasts) => Refusal::Outlasts,
-        Some(Check::ReadsAndSends) => Refusal::ReadsAndSends,
         _ if use_ == Use::Recheck => Refusal::Lapsed,
         _ => Refusal::Unasked,
     };
@@ -440,8 +420,6 @@ pub struct Vouch<'a> {
     pub until: i64,
     /// The longest, in seconds from now, its listed key's entry accepts.
     pub longest: u32,
-    /// What the request asks of the lend's service.
-    pub asked: Asked,
     /// Whether a group this computer holds removed the pass's signer, and
     /// its holder.
     pub removed: (bool, bool),
@@ -461,7 +439,6 @@ pub fn vouch(node: &[u8; 32], label: &str, now: i64, vouch: Vouch<'_>) -> Result
         ("linked", vouch.linked),
         ("signer-removed", signer),
         ("holder-removed", holder),
-        ("write", vouch.asked == Asked::Write),
         ("lapses", true),
     ];
     for (name, value) in stated {

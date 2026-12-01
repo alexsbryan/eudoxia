@@ -70,7 +70,6 @@ fn one_request_through_the_rules() {
         linked: false,
         until: 200,
         longest: 120,
-        asked: lend::Asked::Read,
         removed: (false, false),
     };
     timed("door: a listed key's pass", || {

@@ -111,7 +111,7 @@ fn no_key_permits_nothing() {
 const NOW: i64 = 1_000;
 
 /// A pass a listed key signed for `OWN`, ending 120 s from now, its
-/// entry accepting 120 s, asked to read: what every case below varies.
+/// entry accepting 120 s: what every case below varies.
 fn vouched() -> Vouch<'static> {
     Vouch {
         listed: true,
@@ -119,7 +119,6 @@ fn vouched() -> Vouch<'static> {
         linked: false,
         until: NOW + 120,
         longest: 120,
-        asked: Asked::Read,
         removed: (false, false),
     }
 }
@@ -128,21 +127,21 @@ fn vouch(v: Vouch<'_>) -> Result<i64, Refusal> {
     lend::vouch(&NODE, OWN, NOW, v)
 }
 
-/// A listed key's pass opens the lend to read and to send where its
-/// lender said, until the pass's own end, and no later.
+/// A listed key's pass opens the lend, whatever its holder asks of it,
+/// until the pass's own end, and no later: the vouch states nothing of
+/// the request, so no rule here can narrow a link to reads.
 #[test]
-fn a_listed_key_s_pass_opens_its_lend_to_read_and_send_until_it_ends() {
+fn a_listed_key_s_pass_opens_its_lend_until_it_ends() {
     assert_eq!(
         vouch(vouched()),
         Ok(NOW + 120),
-        "a read, its end exactly the longest"
+        "its end exactly the longest"
     );
-    let send = Vouch {
-        asked: Asked::Send,
+    let shorter = Vouch {
         until: NOW + 1,
         ..vouched()
     };
-    assert_eq!(vouch(send), Ok(NOW + 1), "a declared send, a shorter pass");
+    assert_eq!(vouch(shorter), Ok(NOW + 1), "a shorter pass");
 }
 
 /// The entry judging the request is the signer's own: a signer the lend
@@ -224,14 +223,4 @@ fn a_lapsed_pass_is_refused() {
         ..vouched()
     };
     assert_eq!(vouch(lapsed), Err(Refusal::Lapsed));
-}
-
-/// Nothing but a read or a declared send: a write is refused.
-#[test]
-fn a_listed_key_s_pass_never_writes() {
-    let write = Vouch {
-        asked: Asked::Write,
-        ..vouched()
-    };
-    assert_eq!(vouch(write), Err(Refusal::ReadsAndSends));
 }

@@ -1,4 +1,6 @@
 //! Sealed request meanings; authentication is supplied independently by the owner.
+use crate::native::Native;
+use crate::vocabulary::{ResourceOwner, Shape, Vocabulary};
 use crate::*;
 use alloc::{collections::BTreeSet, format};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -255,83 +257,87 @@ impl Request {
             };
         };
         let resource = self.resource.identity().ok_or(Invalid::Context)?;
-        if resource.kind() != operation.target_kind() {
-            return Err(Invalid::Context);
-        }
-        if operation == NativeOperation::ReadPublicOutput {
-            return if self.subject == Subject::None && self.authority == AuthorityUse::Public {
-                Ok(())
-            } else {
-                Err(Invalid::Context)
-            };
-        }
-        if matches!(self.actor, Actor::Anonymous)
-            || matches!(self.subject, Subject::None | Subject::Principal { .. })
-            || self.authority == AuthorityUse::Public
-        {
-            return Err(Invalid::Context);
-        }
-        if resource
-            .group()
-            .is_some_and(|group| Some(AuthorityId::from_bytes(group)) != self.subject.group())
-        {
-            return Err(Invalid::Context);
-        }
-        if let Subject::Visit { host, .. } = self.subject
-            && (resource.lender() != Some(host)
-                || !matches!(
-                    operation,
-                    NativeOperation::ReadExternal
-                        | NativeOperation::SendExternal
-                        | NativeOperation::UseLend
-                ))
-        {
-            return Err(Invalid::Context);
-        }
-        match &self.authority {
-            AuthorityUse::Personal => {
-                if matches!(self.actor, Actor::Bearer { .. })
-                    || matches!(
-                        operation,
-                        NativeOperation::ReadExternal | NativeOperation::SendExternal
-                    )
-                {
-                    return Err(Invalid::Context);
-                }
-            }
-            AuthorityUse::Application(app) => {
-                let authority = app.authority().ok_or(Invalid::Context)?;
-                if operation == NativeOperation::UseLend
-                    || !operation.class_allows(authority.class())
-                {
-                    return Err(Invalid::Context);
-                }
-                if resource
-                    .application()
-                    .is_some_and(|id| id != authority.identity())
-                {
-                    return Err(Invalid::Context);
-                }
-                if let AuthorityRealm::Group(group) = authority.realm()
-                    && self.subject.group() != Some(AuthorityId::from_bytes(group))
-                {
-                    return Err(Invalid::Context);
-                }
-            }
-            AuthorityUse::Public => return Err(Invalid::Context),
-        }
-        if matches!(
+        let app = match &self.authority {
+            AuthorityUse::Application(app) => Some(app.authority().ok_or(Invalid::Context)?),
+            AuthorityUse::Personal | AuthorityUse::Public => None,
+        };
+        shaped::<Native>(
+            self.actor,
+            self.subject,
+            &self.authority,
+            app,
             operation,
-            NativeOperation::ReadRecord
-                | NativeOperation::AppendRecord
-                | NativeOperation::CorrectRecord
-        ) && (!matches!(self.subject, Subject::Person { .. })
-            || matches!(self.actor, Actor::Bearer { .. }))
-        {
-            return Err(Invalid::Context);
-        }
-        Ok(())
+            resource,
+        )
     }
+}
+/// A classified request in its operation's [`Shape`]: who may ask, as whom,
+/// through what, of which realm's resource.
+fn shaped<V: Vocabulary>(
+    actor: Actor,
+    subject: Subject,
+    authority: &AuthorityUse,
+    app: Option<&ApplicationAuthority<V>>,
+    operation: V::Operation,
+    resource: &ResourceIdentity<V>,
+) -> Result<(), Invalid> {
+    let definition = resource.definition();
+    if !V::targets(operation, definition) {
+        return Err(Invalid::Context);
+    }
+    let shape = V::shape(operation);
+    if shape == Shape::Public {
+        return if subject == Subject::None && *authority == AuthorityUse::Public {
+            Ok(())
+        } else {
+            Err(Invalid::Context)
+        };
+    }
+    if matches!(actor, Actor::Anonymous)
+        || matches!(subject, Subject::None | Subject::Principal { .. })
+        || *authority == AuthorityUse::Public
+    {
+        return Err(Invalid::Context);
+    }
+    let binding = V::binding(definition);
+    if binding
+        .realm
+        .as_ref()
+        .and_then(V::group)
+        .is_some_and(|group| Some(group) != subject.group())
+    {
+        return Err(Invalid::Context);
+    }
+    if let Subject::Visit { host, .. } = subject
+        && (V::owner(definition) != ResourceOwner::Key(host) || !shape.visited())
+    {
+        return Err(Invalid::Context);
+    }
+    match (authority, app) {
+        (AuthorityUse::Personal, _) => {
+            if matches!(actor, Actor::Bearer { .. }) || !shape.personal() {
+                return Err(Invalid::Context);
+            }
+        }
+        (AuthorityUse::Application(_), Some(app)) => {
+            if !shape.applied() || !V::allows(app.class(), operation) {
+                return Err(Invalid::Context);
+            }
+            if binding.application.is_some_and(|id| id != app.identity()) {
+                return Err(Invalid::Context);
+            }
+            if V::group(&app.realm()).is_some_and(|group| subject.group() != Some(group)) {
+                return Err(Invalid::Context);
+            }
+        }
+        _ => return Err(Invalid::Context),
+    }
+    if shape == Shape::Member
+        && (!matches!(subject, Subject::Person { .. }) || matches!(actor, Actor::Bearer { .. }))
+    {
+        return Err(Invalid::Context);
+    }
+    Ok(())
 }
 impl TryFrom<RequestWire> for Request {
     type Error = Invalid;
@@ -425,6 +431,16 @@ impl Ingress {
         }
     }
 }
+/// The owner the kernel names for a resource, from what its profile says owns it.
+fn resource_owner<V: Vocabulary>(resource: &ResourceIdentity<V>) -> Owner {
+    owner(match V::owner(resource.definition()) {
+        ResourceOwner::Realm(group) => format!("group:{}", group.hex()),
+        ResourceOwner::Key(key) => {
+            format!("lender:{}", AuthorityId::from_bytes(*key.bytes()).hex())
+        }
+        ResourceOwner::Itself => format!("resource:{}", resource.identity().hex()),
+    })
+}
 fn owner(s: alloc::string::String) -> Owner {
     Owner::new(s).expect("bounded full native identity")
 }
@@ -491,19 +507,7 @@ impl AuthorityContext for Request {
             required.insert(subject);
         }
         let resource = self.resource.identity().expect("native resource");
-        if let Some(group) = resource.group() {
-            required.insert(owner(format!(
-                "group:{}",
-                AuthorityId::from_bytes(group).hex()
-            )));
-        } else if let Some(lender) = resource.lender() {
-            required.insert(owner(format!(
-                "lender:{}",
-                AuthorityId::from_bytes(*lender.bytes()).hex()
-            )));
-        } else {
-            required.insert(owner(format!("resource:{}", resource.identity().hex())));
-        }
+        required.insert(resource_owner::<Native>(resource));
         Some(required)
     }
 }

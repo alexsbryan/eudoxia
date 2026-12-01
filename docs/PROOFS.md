@@ -221,7 +221,7 @@ the cryptographic premises, not new rights for the old identity. Which pairs
 a class allows is the vocabulary's compiled table: a different table is a
 different build, reviewed as such.
 
-Correspondence: a typed `Request<V>` is built only through `context::shaped`,
+Correspondence: a typed `Request<V>` is built only through `context::member`,
 which checks F(a), and `identity::classified` runs again in `derive_owner` before
 any standing/delegated Approval. A required owner takes no hand-built classified
 policy (`Basis::interpreted`), so no delegation roots one. A key-only exercise
@@ -335,7 +335,10 @@ external-read authority, and issuance to a reader cannot produce group-write
 authority. Class cannot change under the same authority identity on Stop or code
 update. Induction over issuance then proves that identity cannot acquire both;
 the proof does not query hidden negative history. Credential/process boundaries
-must prevent ambient authority from bypassing the class. This proves a scoped
+must prevent ambient authority from bypassing the class. In the community
+vocabulary the reader half is the embedding's to state: an app that reads what
+others lend is a Connector, and the kernel enforces that a Connector never
+writes the group's record. This proves a scoped
 authority property, not arbitrary information-flow security (I5). It changes the
 policy from private grant history to an intrinsic class, so it is an explicit
 design choice, not a silent reinterpretation of the native contract.

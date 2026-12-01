@@ -404,7 +404,7 @@ pub(crate) fn check_context(e: &Exercise) -> Result<(), ContextFailure> {
 
 /// The class check, before any owner's approval counts: the app's class must
 /// allow the operation, on a resource bound to no other application. Run where
-/// a typed request is built (`context::shaped`, which also binds the family,
+/// a typed request is built (`context::member`, which also binds the family,
 /// the subject and the realms) and again where each approval is derived.
 pub(crate) fn classified<V: Vocabulary>(
     app: &ApplicationAuthority<V>,

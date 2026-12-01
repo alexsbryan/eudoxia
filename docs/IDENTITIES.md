@@ -31,31 +31,22 @@ Two vocabularies must use different domains; the kernel cannot force it.
 ## The community vocabulary (`community/src/vocabulary.rs`)
 
 Descriptor: version 1, realm, validated logical name, immutable Record/Connector
-class. Group realm uses the native full BLAKE3 group ID; Computer realm uses the
-actual Ed25519 public key.
+class. The realm is a group, by its native full BLAKE3 group ID.
 
 ```text
 "eudoxia/application-identity/v1\0"
-|| realm tag [00 Group / 01 Computer] || realm bytes[32]
+|| realm tag [00 Group] || group bytes[32]
 || name UTF-8 byte length[u64 BE] || name UTF-8
 || class tag [00 Record / 01 Connector]
 
 "eudoxia/resource-identity/v1\0" || kind tag || fields
 00 RecordPart   : group bytes[32] || application AuthorityId[32]
-01 Lend         : owner public key[32] || name length[u64 BE] || name UTF-8
-02 AppEndpoint  : application AuthorityId[32]
-03 NativeBroker : realm tag || realm bytes[32] || name length[u64 BE] || name UTF-8
 ```
 
-Its operations are ReadRecord, AppendRecord, CorrectRecord, ReadExternal,
-SendExternal, UseOwnEndpoint, ReadBrokerStatus, ReadPublicOutput and UseLend.
-Group record operations act on their RecordPart, external operations and lend
-use on a Lend, own use on that application's AppEndpoint, broker status on a
-Broker. Record rejects ReadExternal/SendExternal; Connector rejects
-AppendRecord/CorrectRecord. Own-record and own-endpoint operations must bind
-the same application AuthorityId; group-scoped record operations must use that
-group, and Computer-scoped record apps still require the actual target group's
-owner authority. An identity/ID alone grants no entitlement.
+Its operations are AppendRecord and CorrectRecord, on the app's own RecordPart
+in the group it is of. Connector rejects both. The tags are those of the
+identities already issued, so every digest and origin label is unchanged. An
+identity/ID alone grants no entitlement.
 
 ## Classified operation/context contract
 

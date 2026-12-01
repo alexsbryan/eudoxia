@@ -77,7 +77,7 @@ closed types and decides which class allows which operation. `ApplicationAuthori
 owns immutable realm/name/class and a recomputed full SHA-256 identity, the class
 hashed inside it; its origin label encodes all 256 bits. `ResourceIdentity<V>`
 hashes the vocabulary's exact resource definition (the community vocabulary's:
-a record part, lend, own endpoint or broker). `IDENTITIES.md` states their byte
+an app's part of a group's record). `IDENTITIES.md` states their byte
 grammar. These are untrusted definitions, not authority.
 
 A typed `Request<V>` is refused when its class does not allow its operation, the
@@ -103,8 +103,8 @@ effects for the allowed/forbidden pairs, exact-target failures, guarded operatio
 substitution, typed missing context, no hand-built classified policy for a
 required owner (standing or delegated), legacy alias isolation and cache/wire/
 version rejection. `community/tests/vocabulary.rs` holds the community
-vocabulary's pairs and request forms. Independent Python vectors cover both
-vocabularies' realm tags, every resource family, Unicode byte lengths and the
+vocabulary's vectors and pairs. Independent Python vectors cover both
+vocabularies' realm tags, every resource family and the
 full origin. Compiler controls
 allow legitimate refined construction and reject mutation of class/digest caches.
 They also reject implicit conversion into the legacy string constructor; display
@@ -117,14 +117,15 @@ by this library.
 `CONTEXT.md` specifies the full-ingress context, `Request`, alongside the key
 Exercise. Both use the same generic Effect/Approval/Agreement/scaffold. Native
 Actor distinguishes keys, issuer-bound sessions, issuer-bound bearer identities
-and anonymous input; Subject distinguishes none, group-bound person and visit.
+and anonymous input; Subject distinguishes none, unscoped principal and
+group-bound person.
 AuthorityUse explicitly selects personal, application or public authority.
 The guard supplies an independent complete Ingress binding at derive and refresh;
 same-person sessions, application/personal use and different targets cannot swap.
 Operation/target meaning supplies required owner identities, not the proof subset.
 Missing owner policy produces an Undetermined owner need; extra policies do not
-replace it. Anonymous public output needs no invented person or execution key;
-key delegation cannot terminate at an invented session key. Native source and
+replace it. An anonymous public profile operation needs no invented person or
+execution key; key delegation cannot terminate at an invented session key. Native source and
 authentication adapters still have to discharge these premises at actual ingress.
 
 Profile-defined personal/public operations use explicit `Request::profile` and

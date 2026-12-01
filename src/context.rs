@@ -1,6 +1,6 @@
 //! Sealed request meanings; authentication is supplied independently by the owner.
 use crate::identity::classified;
-use crate::vocabulary::{ResourceOwner, Shape, Unclassified, Vocabulary};
+use crate::vocabulary::{ResourceOwner, Unclassified, Vocabulary};
 use crate::*;
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -108,7 +108,7 @@ impl From<Principal> for Actor {
 pub enum Subject {
     None,
     /// Personal authority under this key, before any group's identity lookup.
-    /// Profile-owned operations only; never native group/resource authority.
+    /// Profile-owned operations only; never classified group/resource authority.
     Principal {
         principal: Principal,
     },
@@ -116,17 +116,11 @@ pub enum Subject {
         group: AuthorityId,
         person: Principal,
     },
-    Visit {
-        group: AuthorityId,
-        visit: AuthorityId,
-        host: Principal,
-        guest: Principal,
-    },
 }
 impl Subject {
     pub fn group(self) -> Option<AuthorityId> {
         match self {
-            Self::Person { group, .. } | Self::Visit { group, .. } => Some(group),
+            Self::Person { group, .. } => Some(group),
             Self::None | Self::Principal { .. } => None,
         }
     }
@@ -144,9 +138,6 @@ impl Subject {
                 group.hex(),
                 AuthorityId::from_bytes(*person.bytes()).hex()
             ))),
-            Self::Visit { group, visit, .. } => {
-                Some(owner(format!("visit:{}:{}", group.hex(), visit.hex())))
-            }
             Self::Principal { principal } => Some(owner(format!(
                 "principal:{}",
                 AuthorityId::from_bytes(*principal.bytes()).hex()
@@ -258,7 +249,7 @@ impl<V: Vocabulary> Meaning<V> {
                 _ => Err(Invalid::Context),
             };
         };
-        shaped(
+        member(
             self.actor,
             self.subject,
             &self.authority,
@@ -360,9 +351,10 @@ impl<V: Vocabulary> Request<V> {
         &self.meaning.authority
     }
 }
-/// A classified request in its operation's [`Shape`]: who may ask, as whom,
-/// through what, of which realm's resource.
-fn shaped<V: Vocabulary>(
+/// A classified request: a person of the resource's group, under a key or a
+/// session (never anonymous, never a bearer credential), personally or through
+/// an app its class allows, of that app's realm.
+fn member<V: Vocabulary>(
     actor: Actor,
     subject: Subject,
     authority: &AuthorityUse,
@@ -374,18 +366,10 @@ fn shaped<V: Vocabulary>(
     if !V::targets(operation, definition) {
         return Err(Invalid::Context);
     }
-    let shape = V::shape(operation);
-    if shape == Shape::Public {
-        return if subject == Subject::None && *authority == AuthorityUse::Public {
-            Ok(())
-        } else {
-            Err(Invalid::Context)
-        };
-    }
-    if matches!(actor, Actor::Anonymous)
-        || matches!(subject, Subject::None | Subject::Principal { .. })
-        || *authority == AuthorityUse::Public
-    {
+    let Subject::Person { group, .. } = subject else {
+        return Err(Invalid::Context);
+    };
+    if matches!(actor, Actor::Anonymous | Actor::Bearer { .. }) {
         return Err(Invalid::Context);
     }
     let binding = V::binding(definition);
@@ -393,38 +377,21 @@ fn shaped<V: Vocabulary>(
         .realm
         .as_ref()
         .and_then(V::group)
-        .is_some_and(|group| Some(group) != subject.group())
-    {
-        return Err(Invalid::Context);
-    }
-    if let Subject::Visit { host, .. } = subject
-        && (V::owner(definition) != ResourceOwner::Key(host) || !shape.visited())
+        .is_some_and(|realm| realm != group)
     {
         return Err(Invalid::Context);
     }
     match (authority, app) {
-        (AuthorityUse::Personal, _) => {
-            if matches!(actor, Actor::Bearer { .. }) || !shape.personal() {
-                return Err(Invalid::Context);
-            }
-        }
+        (AuthorityUse::Personal, _) => Ok(()),
         (AuthorityUse::Application(_), Some(app)) => {
-            if !shape.applied() {
-                return Err(Invalid::Context);
-            }
             classified(app, operation, resource).map_err(|_| Invalid::Context)?;
-            if V::group(&app.realm()).is_some_and(|group| subject.group() != Some(group)) {
+            if V::group(&app.realm()).is_some_and(|realm| realm != group) {
                 return Err(Invalid::Context);
             }
+            Ok(())
         }
-        _ => return Err(Invalid::Context),
+        _ => Err(Invalid::Context),
     }
-    if shape == Shape::Member
-        && (!matches!(subject, Subject::Person { .. }) || matches!(actor, Actor::Bearer { .. }))
-    {
-        return Err(Invalid::Context);
-    }
-    Ok(())
 }
 impl<V: Vocabulary> Serialize for Request<V> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -547,9 +514,6 @@ impl<V: Vocabulary> Ingress<V> {
 fn resource_owner<V: Vocabulary>(resource: &ResourceIdentity<V>) -> Owner {
     owner(match V::owner(resource.definition()) {
         ResourceOwner::Realm(group) => format!("group:{}", group.hex()),
-        ResourceOwner::Key(key) => {
-            format!("lender:{}", AuthorityId::from_bytes(*key.bytes()).hex())
-        }
         ResourceOwner::Itself => format!("resource:{}", resource.identity().hex()),
     })
 }
@@ -557,14 +521,7 @@ fn owner(s: alloc::string::String) -> Owner {
     Owner::new(s).expect("bounded full classified identity")
 }
 /// The prefixes of the owner names `Subject::owner` and `required_owners` build.
-const REQUIRED: [&str; 6] = [
-    "person:",
-    "visit:",
-    "principal:",
-    "group:",
-    "lender:",
-    "resource:",
-];
+const REQUIRED: [&str; 4] = ["person:", "principal:", "group:", "resource:"];
 pub(crate) fn required_form(owner: &Owner) -> bool {
     REQUIRED.iter().any(|p| owner.as_str().starts_with(p))
 }

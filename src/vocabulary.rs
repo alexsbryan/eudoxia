@@ -3,7 +3,7 @@
 //! in compiled `match`es, which class may use which operation on which resource.
 //! The kernel hashes the definitions, binds them, and checks a class before any
 //! owner's approval counts; nothing a caller passes at run time changes a table.
-use crate::{AuthorityId, Id, Principal};
+use crate::{AuthorityId, Id};
 use core::fmt::Debug;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
@@ -39,8 +39,6 @@ pub trait Vocabulary: Copy + Ord + Debug + 'static {
     fn binding(resource: &Self::Resource) -> Binding<Self::Realm>;
     /// Who, besides the subject, must agree to any use of the resource.
     fn owner(resource: &Self::Resource) -> ResourceOwner;
-    /// The request form the kernel checks for `operation`.
-    fn shape(operation: Self::Operation) -> Shape;
     /// The group a realm is, whose people alone act in it; none for a realm
     /// no group's subject stands in.
     fn group(realm: &Self::Realm) -> Option<AuthorityId>;
@@ -59,40 +57,8 @@ pub struct Binding<R> {
 pub enum ResourceOwner {
     /// The group a realm is.
     Realm(AuthorityId),
-    /// The holder of a key.
-    Key(Principal),
     /// The resource itself.
     Itself,
-}
-
-/// The request forms the kernel knows how to check. A profile picks one per
-/// operation; it cannot invent a form, so the checks of anonymity, bearer
-/// credentials and personal use stay the kernel's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    /// A person of the resource's realm, personally or through an app; never
-    /// by a bearer credential.
-    Member,
-    /// A person, personally (never by a bearer credential) or through an app.
-    Person,
-    /// Through an app only, by a person or a visitor of the resource's key owner.
-    Reach,
-    /// Personally only, by a person or a visitor of the resource's key owner;
-    /// it needs its full request context.
-    Visit,
-    /// Anyone, publicly, with no subject.
-    Public,
-}
-impl Shape {
-    pub(crate) fn personal(self) -> bool {
-        matches!(self, Self::Member | Self::Person | Self::Visit)
-    }
-    pub(crate) fn applied(self) -> bool {
-        matches!(self, Self::Member | Self::Person | Self::Reach)
-    }
-    pub(crate) fn visited(self) -> bool {
-        matches!(self, Self::Reach | Self::Visit)
-    }
 }
 
 /// The hash state of one identity. The kernel writes the domain first and
@@ -156,9 +122,6 @@ impl Vocabulary for Unclassified {
     }
     fn owner(resource: &Nothing) -> ResourceOwner {
         match *resource {}
-    }
-    fn shape(operation: Nothing) -> Shape {
-        match operation {}
     }
     fn group(realm: &Nothing) -> Option<AuthorityId> {
         match *realm {}

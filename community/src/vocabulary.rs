@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! This profile's closed vocabulary, behind the kernel's
 //! [`eudoxia::Vocabulary`] boundary: the classes of app (one writes the
-//! group's record, one reads what others lend), their realms, operations and
-//! resources. The kernel hashes these definitions, binds them, and checks a
+//! group's record, one reads what others lend), the group realm, and the two
+//! writes an app makes in its own part of the record. The kernel hashes these definitions, binds them, and checks a
 //! class before any owner's approval counts; this file only names them and
 //! decides, in compiled `match`es, which class may do what.
 use eudoxia::{
-    ApplicationAuthority, AuthorityId, Binding, Closed, Encoder, Id, Principal, ResourceIdentity,
-    ResourceOwner, Shape, Vocabulary,
+    ApplicationAuthority, AuthorityId, Binding, Closed, Encoder, ResourceIdentity, ResourceOwner,
+    Vocabulary,
 };
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -25,6 +25,7 @@ fn raw<S: Serializer>(value: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_bytes(value)
 }
 
+/// The realm an app is of: a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -34,7 +35,6 @@ fn raw<S: Serializer>(value: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
 )]
 pub enum Realm {
     Group(#[serde(serialize_with = "raw")] [u8; 32]),
-    Computer(Principal),
 }
 impl Closed for Realm {}
 
@@ -47,15 +47,8 @@ pub enum Class {
 }
 impl Closed for Class {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Family {
-    RecordPart,
-    Lend,
-    AppEndpoint,
-    NativeBroker,
-}
-/// A resource's immutable definition.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// A resource's immutable definition: an app's own part of a group's record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Resource {
     RecordPart {
@@ -63,55 +56,16 @@ pub enum Resource {
         group: [u8; 32],
         application: AuthorityId,
     },
-    Lend {
-        owner: Principal,
-        name: Id,
-    },
-    AppEndpoint {
-        application: AuthorityId,
-    },
-    NativeBroker {
-        realm: Realm,
-        name: Id,
-    },
-}
-impl Resource {
-    fn family(&self) -> Family {
-        match self {
-            Self::RecordPart { .. } => Family::RecordPart,
-            Self::Lend { .. } => Family::Lend,
-            Self::AppEndpoint { .. } => Family::AppEndpoint,
-            Self::NativeBroker { .. } => Family::NativeBroker,
-        }
-    }
 }
 
+/// What an app does in its part of the record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Operation {
-    ReadRecord,
     AppendRecord,
     CorrectRecord,
-    ReadExternal,
-    SendExternal,
-    UseOwnEndpoint,
-    ReadBrokerStatus,
-    ReadPublicOutput,
-    UseLend,
 }
 impl Closed for Operation {}
-impl Operation {
-    fn family(self) -> Family {
-        match self {
-            Self::ReadRecord | Self::AppendRecord | Self::CorrectRecord => Family::RecordPart,
-            Self::ReadExternal | Self::SendExternal | Self::ReadPublicOutput | Self::UseLend => {
-                Family::Lend
-            }
-            Self::UseOwnEndpoint => Family::AppEndpoint,
-            Self::ReadBrokerStatus => Family::NativeBroker,
-        }
-    }
-}
 
 impl Vocabulary for Native {
     const NAME: &'static str = "native";
@@ -133,10 +87,6 @@ impl Vocabulary for Native {
                 into.byte(0);
                 into.bytes32(id);
             }
-            Realm::Computer(key) => {
-                into.byte(1);
-                into.bytes32(key.bytes());
-            }
         }
     }
     fn encode_resource(resource: &Resource, into: &mut Encoder) {
@@ -146,58 +96,28 @@ impl Vocabulary for Native {
                 into.bytes32(group);
                 into.bytes32(application.bytes());
             }
-            Resource::Lend { owner, name } => {
-                into.byte(1);
-                into.bytes32(owner.bytes());
-                into.name(name);
-            }
-            Resource::AppEndpoint { application } => {
-                into.byte(2);
-                into.bytes32(application.bytes());
-            }
-            Resource::NativeBroker { realm, name } => {
-                into.byte(3);
-                Self::encode_realm(realm, into);
-                into.name(name);
-            }
         }
     }
-    /// A reader never writes the group's record; a writer never reads or
-    /// sends what others lend.
+    /// A reader never writes the group's record.
     fn allows(class: Class, operation: Operation) -> bool {
         use Operation::*;
         match (class, operation) {
-            (Class::Record, ReadExternal | SendExternal) => false,
+            (Class::Record, AppendRecord | CorrectRecord) => true,
             (Class::Connector, AppendRecord | CorrectRecord) => false,
-            (
-                Class::Record,
-                ReadRecord | AppendRecord | CorrectRecord | UseOwnEndpoint | ReadBrokerStatus
-                | ReadPublicOutput | UseLend,
-            ) => true,
-            (
-                Class::Connector,
-                ReadRecord | ReadExternal | SendExternal | UseOwnEndpoint | ReadBrokerStatus
-                | ReadPublicOutput | UseLend,
-            ) => true,
         }
     }
     fn targets(operation: Operation, resource: &Resource) -> bool {
-        resource.family() == operation.family()
+        match (operation, resource) {
+            (Operation::AppendRecord | Operation::CorrectRecord, Resource::RecordPart { .. }) => {
+                true
+            }
+        }
     }
     fn binding(resource: &Resource) -> Binding<Realm> {
         match *resource {
             Resource::RecordPart { group, application } => Binding {
                 application: Some(application),
                 realm: Some(Realm::Group(group)),
-            },
-            Resource::AppEndpoint { application } => Binding {
-                application: Some(application),
-                realm: None,
-            },
-            // A broker's realm names it; it binds no subject to that realm.
-            Resource::Lend { .. } | Resource::NativeBroker { .. } => Binding {
-                application: None,
-                realm: None,
             },
         }
     }
@@ -206,24 +126,11 @@ impl Vocabulary for Native {
             Resource::RecordPart { group, .. } => {
                 ResourceOwner::Realm(AuthorityId::from_bytes(group))
             }
-            Resource::Lend { owner, .. } => ResourceOwner::Key(owner),
-            Resource::AppEndpoint { .. } | Resource::NativeBroker { .. } => ResourceOwner::Itself,
-        }
-    }
-    fn shape(operation: Operation) -> Shape {
-        use Operation::*;
-        match operation {
-            ReadRecord | AppendRecord | CorrectRecord => Shape::Member,
-            UseOwnEndpoint | ReadBrokerStatus => Shape::Person,
-            ReadExternal | SendExternal => Shape::Reach,
-            UseLend => Shape::Visit,
-            ReadPublicOutput => Shape::Public,
         }
     }
     fn group(realm: &Realm) -> Option<AuthorityId> {
         match *realm {
             Realm::Group(id) => Some(AuthorityId::from_bytes(id)),
-            Realm::Computer(_) => None,
         }
     }
 }
@@ -234,15 +141,4 @@ pub fn record_part(group: [u8; 32], application: &App) -> Identity {
         group,
         application: application.identity(),
     })
-}
-pub fn lend(owner: Principal, name: Id) -> Identity {
-    Identity::new(Resource::Lend { owner, name })
-}
-pub fn app_endpoint(application: &App) -> Identity {
-    Identity::new(Resource::AppEndpoint {
-        application: application.identity(),
-    })
-}
-pub fn native_broker(realm: Realm, name: Id) -> Identity {
-    Identity::new(Resource::NativeBroker { realm, name })
 }

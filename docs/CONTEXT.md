@@ -3,7 +3,7 @@
 `Exercise` is a key-authenticated profile descriptor; it never decides a
 classified value. `Request` supports explicit
 Actor (key, issuer-bound local session, issuer-bound bearer identity, anonymous),
-Subject (none, group-bound person, group/host-bound visit) and AuthorityUse
+Subject (none, unscoped principal, group-bound person) and AuthorityUse
 (Personal, Application, Public). These are untrusted claims. A resource supplies
 an independently authenticated full actor/subject/use/operation/resource Ingress
 at derive and refresh. Parsing never authenticates it. Absence of an application
@@ -15,28 +15,20 @@ A signature delegation can end only at Actor::Key, not an invented session key.
 
 ## Classified meanings
 
-A classified operation's owner set comes from its exact context and target: the
-subject's owner, and the owner its vocabulary names for the resource (a realm's
-group, a key's holder, or the resource itself). Its vocabulary picks one of the
-kernel's request shapes per operation; the kernel checks the shape:
+A classified request has one form, which the kernel checks: a group-bound
+person, under a key or session (never anonymous or a bearer), personally or
+through an app its class allows, of that app's group. Its owner set comes from
+its exact context and target: the person, and the owner its vocabulary names
+for the resource (a realm's group, or the resource itself).
 
-| Shape | Context |
-|---|---|
-| Member | Group-bound person; personal or a permitted app; key/session, never bearer |
-| Person | Group-bound person; personal (never bearer) or a permitted app |
-| Reach | Person or a visit on the resource's key holder; a permitted app only |
-| Visit | Person or a visit on the resource's key holder; personal only |
-| Public | No subject; Public use; any actor kind or anonymous |
-
-In the community vocabulary, record read/append/correct are Member (owners:
-person + target group), own endpoint and broker status Person (subject + the
-resource), external read/send Reach and lend use Visit (subject + the lender),
-public output Public (the resource). Record cannot receive external read/send,
-Connector cannot append/correct. Actual resource family, own-app ID and group
-must match. A matching human/display name is no identity conversion. Missing
-owner policies yield an explicit need; extra policies cannot replace them. A
-compiled profile still proves actual source/owner legitimacy, eligible-group
-bindings and real operation classification.
+In the community vocabulary, an app appends or corrects its own part of a
+group's record; the owners are the person and the target group. Connector
+cannot append/correct. Actual resource family, own-app ID and group must match.
+A matching human/display name is no identity conversion. Missing owner policies
+yield an explicit need; extra policies cannot replace them. A compiled profile
+still proves actual source/owner legitimacy, eligible-group bindings and real
+operation classification, including that the class it states is the app's: an
+app that reads what others lend is a Connector.
 
 ## Profile-owned meanings
 

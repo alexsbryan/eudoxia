@@ -255,10 +255,10 @@ fn personal_authority_subject_and_actual_target_are_independent_ingress_bindings
     );
 }
 
-/// A resource another key owns needs that key's agreement as well as the
+/// A resource that answers for itself needs its own agreement as well as the
 /// subject's: the kernel names it from the vocabulary's owner.
 #[test]
-fn a_key_owned_resource_requires_its_holders_agreement() {
+fn a_resource_of_no_realm_requires_its_own_agreement() {
     let reader = vocabulary::app(1, Class::Reader);
     let r = request_(
         session(1),
@@ -270,11 +270,11 @@ fn a_key_owned_resource_requires_its_holders_agreement() {
     .unwrap();
     let owners: Vec<_> = r.required_owners().unwrap().into_iter().collect();
     assert_eq!(owners.len(), 2);
-    let holder = AuthorityId::from_bytes(*person(6).bytes()).hex();
+    let itself = vocabulary::shared(person(6)).identity().hex();
     assert!(
         owners
             .iter()
-            .any(|o| o.as_str() == format!("lender:{holder}"))
+            .any(|o| o.as_str() == format!("resource:{itself}"))
     );
     let i = Ingress::new(
         session(1),

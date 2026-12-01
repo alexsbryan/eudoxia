@@ -54,6 +54,4 @@ pub use scaffold::{
     Ready, ResourceGuard, TransitionError, with_resource,
 };
 pub use statement::{NativeStatement, ParsedStatement, VerifiedStatement};
-pub use vocabulary::{
-    Binding, Closed, Encoder, Nothing, ResourceOwner, Shape, Unclassified, Vocabulary,
-};
+pub use vocabulary::{Binding, Closed, Encoder, Nothing, ResourceOwner, Unclassified, Vocabulary};

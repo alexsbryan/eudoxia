@@ -56,7 +56,7 @@ plants = [
 
 cases = [(label, name, needle, replacement, "extensions", test) for label, name, needle, replacement, test in plants]
 cases += [
-    ("profile operations cannot erase classified app authority", "src/context.rs", "_ => Err(Invalid::Context),", "_ => Ok(()),", "profile_requests", "custom_meaning_cannot_erase_classification_or_mix_a_classified_resource"),
+    ("profile operations cannot erase classified app authority", "src/context.rs", "Subject::None, _) => Ok(()),\n                _ => Err(Invalid::Context),", "Subject::None, _) => Ok(()),\n                _ => Ok(()),", "profile_requests", "custom_meaning_cannot_erase_classification_or_mix_a_classified_resource"),
     ("canon raw source identity before lossy dedup", "src/canon.rs", "Act::new(act.kind.clone(), act.ts_unix, act.actor.clone()).id != act.id", "false", "canon_sources", "rewritten_content_id_is_not_an_authenticated_source"),
     ("canon signature variants before lossy dedup", "src/canon.rs", ".is_some_and(|old| *old != value)", ".is_some_and(|old| false && *old != value)", "canon_sources", "conflicting_signature_variants_cannot_be_lost_by_short_id_deduplication"),
     ("canon full pin not short ID", "src/canon.rs", "digest: pin.as_bytes().to_vec(),", "digest: grant.act.as_str().as_bytes().to_vec(),", "canon_sources", "canonical_full_pins_and_exact_duplicates_survive_before_short_id_log_construction"),
@@ -69,7 +69,7 @@ cases += [
     ("class restriction", "src/identity.rs", "return Err(ContextFailure::ClassDenied);", "let _ = app.class();", "identities", "every_allowed_class_operation_reaches_the_real_owner_but_the_other_pair_does_not"),
     ("resource family", "src/context.rs", "if !V::targets(operation, definition) {", "if false && !V::targets(operation, definition) {", "identities", "wrong_family_other_apps_part_and_other_group_fail_even_with_explicit_standing"),
     ("own part", "src/identity.rs", ".is_some_and(|id| id != app.identity())", ".is_some_and(|id| false && id != app.identity())", "identities", "wrong_family_other_apps_part_and_other_group_fail_even_with_explicit_standing"),
-    ("resource realm", "src/context.rs", ".is_some_and(|group| Some(group) != subject.group())", ".is_some_and(|group| false && Some(group) != subject.group())", "identities", "wrong_family_other_apps_part_and_other_group_fail_even_with_explicit_standing"),
+    ("resource realm", "src/context.rs", ".and_then(V::group)\n        .is_some_and(|realm| realm != group)", ".and_then(V::group)\n        .is_some_and(|realm| false && realm != group)", "identities", "wrong_family_other_apps_part_and_other_group_fail_even_with_explicit_standing"),
     ("context needs", "src/identity.rs", "if !app && !resource && !operation", "if !app || !resource || !operation", "identities", "a_key_only_exercise_never_decides_a_class"),
     ("legacy Tree cannot alias a classified ID", "src/profile.rs", "if root.is_classified() || resource.is_classified()", "if false && (root.is_classified() || resource.is_classified())", "identities", "legacy_tree_labels_cannot_cover_classified_resource_identities"),
     ("class is hashed into authority and origin", "src/identity.rs", "e.byte(V::class_tag(class));", "e.byte(0);", "identities", "independent_identity_and_full_origin_vectors_are_not_json_hashes"),

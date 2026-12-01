@@ -93,7 +93,7 @@ IDs. `KeyIngress` binds the actual key and action; the installed profile and rea
 witness establish represented identity, target and effect meaning.
 
 `Request` adds explicit Actor (key/session/bearer/anonymous), Subject
-(none/unscoped-principal/group-person/visit) and AuthorityUse (personal/application/public). Its
+(none/unscoped-principal/group-person) and AuthorityUse (personal/application/public). Its
 resource supplies a complete independent `Ingress` tuple at derive and refresh.
 No anonymous request needs an invented key/person, and absence of an app never
 becomes personal authority. `Request::profile` supports resource-owned personal
@@ -120,8 +120,9 @@ admission window.
 A profile's classified operations are its `Vocabulary` (`src/vocabulary.rs`):
 closed associated types for app class, realm, operation and resource, and pure
 functions saying which class allows which operation, which resource family an
-operation acts on, what a resource is bound to, who owns it, and which of the
-kernel's request shapes an operation takes. The trait is implemented on a type
+operation acts on, what a resource is bound to, and who owns it. A classified
+request has one form, which the kernel checks: a person of the resource's
+group, under a key or session, personally or through an app. The trait is implemented on a type
 with no values, so no caller hands the kernel another table at run time; a
 different table is a different build. The kernel hashes the definitions (its
 `Encoder` writes the vocabulary's domain first and finishes the digest), names

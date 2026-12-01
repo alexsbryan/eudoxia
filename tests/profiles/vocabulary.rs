@@ -42,7 +42,7 @@ pub enum Thing {
         group: [u8; 32],
         application: AuthorityId,
     },
-    /// What a key's holder shares.
+    /// What a key's holder shares; it answers for itself.
     Shared { owner: Principal },
 }
 
@@ -108,11 +108,8 @@ impl Vocabulary for Test {
     fn owner(resource: &Thing) -> ResourceOwner {
         match *resource {
             Thing::Part { group, .. } => ResourceOwner::Realm(AuthorityId::from_bytes(group)),
-            Thing::Shared { owner } => ResourceOwner::Key(owner),
+            Thing::Shared { .. } => ResourceOwner::Itself,
         }
-    }
-    fn shape(_: Op) -> Shape {
-        Shape::Member
     }
     fn group(realm: &Realm) -> Option<AuthorityId> {
         match *realm {

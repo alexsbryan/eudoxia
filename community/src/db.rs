@@ -121,15 +121,6 @@ pub enum Why {
     NotTheirs,
 }
 
-impl core::fmt::Display for Why {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(match self {
-            Self::NotTheirs => "only its own person’s devices change this row",
-        })
-    }
-}
-impl core::error::Error for Why {}
-
 /// What a held set waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lacks {

@@ -64,7 +64,8 @@ when a rule reads an absent fact). The derivation is unchanged and decides. A
 classified request's owners are the kernel's `required_owners` (its subject and
 the owner its vocabulary names for the resource), and `Basis::interpreted`
 refuses a classified-operation policy for such an owner, so that authority is
-built only through rules. Laws: `tests/rules.rs`.
+built only through rules. Laws: `tests/rules.rs`. A profile refuses with
+closed reasons, enums with no `Display`: the embedding words what a person reads.
 
 `Codec` is installed by the resource profile, never supplied as executable code
 in a network request. Parsing returns one owned `ParsedStatement`. Its concrete

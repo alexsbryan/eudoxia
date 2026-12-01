@@ -74,32 +74,20 @@ pub enum Unwritten {
     Reads,
     /// Written from a device other than the computer carrying the app.
     Elsewhere,
+    /// Larger than a write may be.
     TooLarge,
     /// A lent app's answer named an act that cannot be read.
     Unread,
+    /// A lent app's answer wrote in a group its person and its lender are
+    /// not both in.
     NotBoth,
+    /// A lent app's answer wrote in a group the app is not lent to.
     NotLent,
     /// Its act is not one, or voids an entry outside the app's own part.
     NotAnAct,
+    /// It voids an entry outside the app's own part.
     OtherPart,
 }
-
-impl core::fmt::Display for Unwritten {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(match self {
-            Self::Reads => {
-                "An app that reads your friends’ apps can’t write in the group’s record."
-            }
-            Self::Elsewhere => "it is written only from the computer carrying it",
-            Self::TooLarge => "too large",
-            Self::Unread | Self::NotAnAct => "answered with an entry that cannot be read",
-            Self::NotBoth => "wrote in a group you and its lender are not both in",
-            Self::NotLent => "wrote in a group it is not lent to",
-            Self::OtherPart => "writes only its own part of the group’s record",
-        })
-    }
-}
-impl core::error::Error for Unwritten {}
 
 macro_rules! checks {
     ($($check:ident),+ $(,)?) => {

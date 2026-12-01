@@ -69,11 +69,16 @@ pub struct Entry<'a> {
 /// Why a pass opens nothing here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassFault {
+    /// An entry approval, not a reach pass.
     NotReach,
+    /// Not signed by the person it names.
     Unsigned,
+    /// Held by another key than the one presenting it.
     NotTheHolder,
     Lapsed,
+    /// It does not name this lend.
     NotNamed,
+    /// Its link names more than the pass it carries.
     Wider,
 }
 
@@ -81,11 +86,17 @@ pub enum PassFault {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Why {
+    /// Its person did not approve this exact entry.
     Unapproved,
+    /// Its pass is not signed by the person it names.
     Unsigned,
+    /// Its pass is another key's.
     NotTheHolder,
+    /// Its pass had lapsed.
     Lapsed,
+    /// An app writes only its own part of the record.
     OtherKind,
+    /// An app decides nothing for its person.
     Decides,
     /// The act it corrects is not held, so whose part it is cannot be told
     /// yet: it may be real data, and counts once its target arrives.
@@ -95,44 +106,12 @@ pub enum Why {
 /// Why an open's signer approves no entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApprovalFault {
+    /// No write grant.
     Missing,
+    /// The app has no live authority here.
     Open,
+    /// The entry was not approved.
     Entry,
-}
-
-macro_rules! words {
-    ($($ty:ty { $($variant:ident => $said:literal),+ $(,)? })+) => {$(
-        impl core::fmt::Display for $ty {
-            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-                f.write_str(match self { $(Self::$variant => $said),+ })
-            }
-        }
-        impl core::error::Error for $ty {}
-    )+};
-}
-words! {
-    PassFault {
-        NotReach => "an entry approval is not a reach pass",
-        Unsigned => "not signed by the person it names",
-        NotTheHolder => "held by another key than the one presenting it",
-        Lapsed => "lapsed",
-        NotNamed => "it does not name this lend",
-        Wider => "its link names more than the pass it carries",
-    }
-    Why {
-        Unapproved => "its person did not approve this exact entry",
-        Unsigned => "its pass is not signed by the person it names",
-        NotTheHolder => "its pass is another key's",
-        Lapsed => "its pass had lapsed",
-        OtherKind => "an app writes only its own part of the record",
-        Decides => "an app decides nothing for its person",
-        Unheld => "what it corrects is not held here yet",
-    }
-    ApprovalFault {
-        Missing => "no write grant",
-        Open => "this app has no live authority here",
-        Entry => "this entry was not approved",
-    }
 }
 
 /// What a request asks of a pass: the profile's closed operations.

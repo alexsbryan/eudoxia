@@ -67,6 +67,7 @@ pub enum Refusal {
     /// The lend's lender did not say what it lends, so whether a page
     /// reads it cannot be judged.
     Silent,
+    /// The page does not read the lend: its lender declared what it reads.
     NotRead,
     /// The page's person has not said yes to it reaching this lend.
     Unopened,
@@ -85,29 +86,6 @@ pub enum Refusal {
     /// The pass ends later than the longest its listed key's entry accepts.
     Outlasts,
 }
-
-impl core::fmt::Display for Refusal {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(match self {
-            Self::NotRead => "this page does not read that; only what its lender declared it reads",
-            Self::Unopened => "Open it from your home page first.",
-            Self::Unsent => {
-                "This app sends here only once you say so: open it from your home page, and tick where it sends."
-            }
-            Self::Stopped => "its person stopped this app using it",
-            Self::Unasked => "only an app its person said yes to uses it",
-            Self::ReadOnly => "an app only reads it",
-            Self::Silent => "its lender did not say what it lends",
-            Self::Lapsed => "what let it in has lapsed or no longer stands",
-            Self::Unlisted => "no key this lend lists signed its pass",
-            Self::Elsewhere => "its pass names another app, and this lend only among what that reads",
-            Self::Linked => "a pass a listed key signed is not handed on by a link",
-            Self::Removed => "a group this computer holds removed its key or its pass's signer",
-            Self::Outlasts => "its pass lasts longer than this lend's lender accepts",
-        })
-    }
-}
-impl core::error::Error for Refusal {}
 
 /// What a request asks of the lend's owners: the profile's closed operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

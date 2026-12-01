@@ -72,33 +72,40 @@ hatch.
 
 ## Intrinsic class and exact-resource context
 
-`ApplicationAuthority` owns immutable realm/name/class and a recomputed full
-SHA-256 identity; its origin label encodes all 256 bits. `ResourceIdentity` names
-an exact record part, lend, own endpoint or native broker. `IDENTITIES.md` freezes
-their independent byte domains. These are untrusted definitions, not authority.
+A profile's `Vocabulary` names its classes, realms, operations and resources as
+closed types and decides which class allows which operation. `ApplicationAuthority<V>`
+owns immutable realm/name/class and a recomputed full SHA-256 identity, the class
+hashed inside it; its origin label encodes all 256 bits. `ResourceIdentity<V>`
+hashes the vocabulary's exact resource definition (the community vocabulary's:
+a record part, lend, own endpoint or broker). `IDENTITIES.md` states their byte
+grammar. These are untrusted definitions, not authority.
 
-The existing owner derivation checks native context before constructing Approval:
-Record cannot exercise external read/send, Connector cannot append/correct, and
-operation family, own-app identity and group record realm must match. Each required
-owner still supplies its independent standing/delegated authority. Correct context
-does not choose that owner set or authenticate the actor/target for the embedding.
-An ordinary native operation cannot be relabelled at a guard as a permitted read.
+A typed `Request<V>` is refused when its class does not allow its operation, the
+operation acts on another resource family, or the resource is another app's
+part or another realm's; the derivation checks the class again before any
+Approval. Each required owner still supplies its independent authority. Correct
+context does not choose that owner set or authenticate the actor/target for the
+embedding. A guarded operation cannot be relabelled at a guard as a permitted one.
 
 Legacy strings remain a separate prototype representation, never promoted by a
-matching display label. Mixed native/legacy context reports `Need::context`;
-legacy Tree prefixes do not cover native definitions. A native Tree covers only
-that exact native identity; it grants no implicit children. Current record v7
+matching display label. Scopes, policies and records hold classified values
+erased to vocabulary and identity; a key-only exercise naming any reports
+`Need::context`. Legacy Tree prefixes do not cover classified definitions. A
+classified Tree covers only that exact identity; it grants no implicit children. Current record v7
 roundtrips/replays, while relabelling it v6 fails replay rather than upgrading it.
 Original test/native signing bytes remain unchanged. All current effects and owned
 fingerprints use streaming frame 4 (`ENCODING.md`). Old frame-3 vectors use only
 a historical test reader (`tests/historical/frame3.rs`); no production context
 selects the old hashing path.
 
-`tests/identities.rs` observes protected effects for the allowed/forbidden pairs,
-two-owner reference-native signed composition, exact-target failures, guarded
-operation substitution, typed missing context, legacy alias isolation and cache/
-wire/version rejection. Independent Python vectors cover both realm tags, every
-resource family, Unicode byte lengths and the full origin. Compiler controls
+`tests/identities.rs` proves this over the kernel's test vocabulary: protected
+effects for the allowed/forbidden pairs, exact-target failures, guarded operation
+substitution, typed missing context, no hand-built classified policy for a
+required owner (standing or delegated), legacy alias isolation and cache/wire/
+version rejection. `community/tests/vocabulary.rs` holds the community
+vocabulary's pairs and request forms. Independent Python vectors cover both
+vocabularies' realm tags, every resource family, Unicode byte lengths and the
+full origin. Compiler controls
 allow legitimate refined construction and reject mutation of class/digest caches.
 They also reject implicit conversion into the legacy string constructor; display
 text can only be deliberately copied and remains an unclassified value.
@@ -123,7 +130,7 @@ authentication adapters still have to discharge these premises at actual ingress
 Profile-defined personal/public operations use explicit `Request::profile` and
 independent `Ingress::profile`. The acquired resource fixes the owner policies;
 supplied proofs cannot omit one. Custom/unclassified meaning cannot erase an
-application's classification or mix a native resource into the unclassified path.
+application's classification or mix a classified resource into the unclassified path.
 `tests/profile_requests.rs` exercises real commit, missing owner source, operation
 substitution and classification/resource downgrade controls. Request wire is v2.
 

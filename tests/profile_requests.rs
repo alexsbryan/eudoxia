@@ -1,4 +1,6 @@
+mod profiles;
 use eudoxia::*;
+use profiles::vocabulary::{self, Class, Op, Test};
 fn key() -> Principal {
     Principal::new(
         ed25519_dalek::SigningKey::from_bytes(&[1; 32])
@@ -23,7 +25,7 @@ fn a_profile_defined_operation_retains_explicit_session_subject_and_personal_use
     assert_eq!(request.person(), Some(key()));
     assert_eq!(request.authority(), &AuthorityUse::Personal);
     assert_eq!(request.operation().as_str(), "profile/record-command");
-    assert!(request.operation().native_kind().is_none());
+    assert!(!request.operation().is_classified());
 }
 
 struct Store<'a> {
@@ -176,24 +178,45 @@ fn a_profile_operation_still_requires_both_resource_owned_approvals_and_exact_in
     assert_eq!(calls.get(), 1);
 }
 #[test]
-fn custom_meaning_cannot_erase_classification_or_mix_a_native_resource() {
-    let app = Application::classified(ApplicationAuthority::new(
-        AuthorityRealm::Group([3; 32]),
-        Id::new("app").unwrap(),
-        ApplicationClass::Connector,
-    ));
+fn custom_meaning_cannot_erase_classification_or_mix_a_classified_resource() {
+    let app = vocabulary::app(3, Class::Reader);
+    let erased = Application::classified(&app);
     assert!(
-        serde_json::from_value::<Request>(descriptor(AuthorityUse::Application(app.clone())))
+        serde_json::from_value::<Request>(descriptor(AuthorityUse::Application(erased.clone())))
             .is_err()
     );
+    assert!(
+        serde_json::from_value::<Request<Test>>(descriptor(AuthorityUse::Application(erased)))
+            .is_err()
+    );
+    // Unknown app meaning cannot default to a profile's personal operation.
+    let named = Application::new("app").unwrap();
+    assert!(
+        serde_json::from_value::<Request>(descriptor(AuthorityUse::Application(named))).is_err()
+    );
     let mut wire = descriptor(AuthorityUse::Personal);
-    wire["resource"] = serde_json::to_value(Resource::identified(ResourceIdentity::app_endpoint(
-        app.authority().unwrap(),
-    )))
-    .unwrap();
+    wire["resource"] =
+        serde_json::to_value(Resource::identified(&vocabulary::part(3, &app))).unwrap();
     assert!(serde_json::from_value::<Request>(wire).is_err());
     let mut wire = descriptor(AuthorityUse::Personal);
-    wire["operation"] =
-        serde_json::to_value(Operation::native(NativeOperation::AppendRecord)).unwrap();
+    wire["operation"] = serde_json::to_value(Operation::classified::<Test>(Op::Write)).unwrap();
     assert!(serde_json::from_value::<Request>(wire).is_err());
+    // Nor does a profile's own constructor take an erased classified value.
+    for (operation, resource) in [
+        (Operation::classified::<Test>(Op::Write), resource()),
+        (
+            operation(),
+            Resource::identified(&vocabulary::part(3, &app)),
+        ),
+    ] {
+        let made = Request::<Test>::profile(
+            Id::new("profile-request").unwrap(),
+            actor(),
+            subject(),
+            AuthorityUse::Personal,
+            operation,
+            resource,
+        );
+        assert_eq!(made.unwrap_err(), Invalid::Context);
+    }
 }

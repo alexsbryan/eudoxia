@@ -1,3 +1,5 @@
+#[path = "../../profiles/vocabulary.rs"]
+mod vocabulary;
 use eudoxia::*;
 
 // Exercise the constructor's input bound through a method so diagnostics name
@@ -12,10 +14,6 @@ impl<T: Into<String>> LegacyInput for T {
 }
 
 fn main() {
-    let app = Application::classified(ApplicationAuthority::new(
-        AuthorityRealm::Group([1; 32]),
-        Id::new("notes").unwrap(),
-        ApplicationClass::Record,
-    ));
+    let app = Application::classified(&vocabulary::app(1, vocabulary::Class::Writer));
     let _ = app.through_legacy_constructor();
 }

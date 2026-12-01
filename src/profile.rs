@@ -48,9 +48,9 @@ impl Coverage {
             Self::Exact(r) => r == resource,
             Self::Set(rs) => rs.contains(resource),
             Self::Tree(root) => {
-                // Native definitions have no path-prefix authority. In
+                // Classified definitions have no path-prefix authority. In
                 // particular, a legacy display label cannot cover their ID.
-                if root.identity().is_some() || resource.identity().is_some() {
+                if root.is_classified() || resource.is_classified() {
                     return root == resource;
                 }
                 let (root, child) = (root.as_str(), resource.as_str());
@@ -270,10 +270,10 @@ impl Basis {
         codecs: Vec<Codec>,
         recheck: Recheck,
     ) -> Result<Self, Invalid> {
-        let native = |p: &Policy| p.scope.operations.iter().any(|o| o.native_kind().is_some());
+        let classified = |p: &Policy| p.scope.operations.iter().any(Operation::is_classified);
         if policies
             .iter()
-            .any(|p| native(p) && crate::context::required_form(&p.owner))
+            .any(|p| classified(p) && crate::context::required_form(&p.owner))
         {
             return Err(Invalid::Policy);
         }

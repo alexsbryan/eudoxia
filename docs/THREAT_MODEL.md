@@ -44,7 +44,7 @@ ingress, truthful current observations and a correct protected resource API:
 | Race the last slot, cancel after preparing, substitute another reservation | Resource owns atomic reservation/consumption; actual threaded last-slot case, RAII release, native-shaped resource identity/generation control. |
 | Keep a stream by not reading, repeat a POST during sweeps, change Stop scope | Native owner must schedule/terminate independently of reads. Adapter witnesses keep one slot/one POST and preserve future-only Stop; each native embedding must establish this for its own timers/transport. |
 | Feed a known-broken chain an expensive validly signed suffix | Stop parsing/authenticating at the failing prefix; actual red/green work-count witness in `tests/adversarial.rs`. |
-| Compose class-forbidden rights or relabel a native target via a legacy path | Refined class/context checks before Approval, exact native coverage, typed missing context and bound guard operation; `tests/identities.rs`. Native compartment/issuance enforcement is the embedding's obligation. |
+| Compose class-forbidden rights or relabel a classified target via a legacy path | Class/context checks when a typed request is built and before Approval, exact classified coverage, typed missing context and bound guard operation; `tests/identities.rs` over a test vocabulary, `community/tests/vocabulary.rs` for the community one. Native compartment/issuance enforcement is the embedding's obligation. |
 
 These are sampled counterexamples and construction protections. Their count is
 not an attack-detection rate, an exhaustive proof or a substitute for native
@@ -71,8 +71,8 @@ Native embeddings carry these further construction obligations:
 
 - Immutable Record/Connector identity removes the private-history negative
   query; class/origin/issuance checks must cover every native path before any
-  history gate is retired. The library implements the common-kernel refined
-  identities and exercise restriction (`IDENTITIES.md`), not native
+  history gate is retired. The kernel implements the class mechanism and the
+  community profile its Record/Connector vocabulary (`IDENTITIES.md`), not native
   activation/origin/issuance or retirement of such a gate. The private-history
   test fixture is not that mechanism.
 - Conserved positive guest-slot admissions replace partial-view recounting.

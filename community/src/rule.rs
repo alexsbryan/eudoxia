@@ -7,7 +7,7 @@
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
 use eudoxia::{
     Asked, Condition, Evidence, Id, Ingress, Owner, Purpose, Rule, Ruled, Rules, Term, Value,
-    atomic,
+    Vocabulary, atomic,
 };
 
 pub(crate) type Facts = BTreeMap<Id, Value>;
@@ -82,8 +82,8 @@ pub(crate) fn any<const N: usize>(cs: [Condition; N]) -> Condition {
 /// sealed path under `ingress`; `apply` runs only if every owner permits.
 /// With no ingress (no key to act under) the rules are decided without a
 /// Basis, so a request never permits.
-pub(crate) fn decide<C: Check, T>(
-    ingress: Option<Ingress>,
+pub(crate) fn decide<C: Check, V: Vocabulary, T>(
+    ingress: Option<Ingress<V>>,
     asked: Asked,
     owners: &[&str],
     purpose: Purpose,

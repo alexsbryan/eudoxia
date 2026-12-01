@@ -209,25 +209,32 @@ kernel signature calls.
 
 ### P9. Intrinsic class restrictions survive owner/delegation composition
 
-For classified identity a, define F(a) as the exercises with its permitted class
-operations and matching resource family/app/realm. Every native Approval(E)
-requires E in F(a) as well as the owner's scope. Agreement requires all such
+For classified identity a in vocabulary V, define F(a) as the requests whose
+operation `V::allows` for a's class, on a resource of the family `V::targets`,
+bound to no other app and in a's realm. Every classified Approval(E) requires
+E in F(a) as well as the owner's scope. Agreement requires all such
 Approvals. Thus its exercises are in F(a) intersected with every owner's scope;
 adding/composing grants cannot introduce E outside F(a). A forbidden untrusted
 grant can exist as bytes but cannot construct an Approval. Class/realm/name are
 immutable definition inputs; changing them creates another digest/origin under
-the cryptographic premises, not new rights for the old identity.
+the cryptographic premises, not new rights for the old identity. Which pairs
+a class allows is the vocabulary's compiled table: a different table is a
+different build, reviewed as such.
 
-Correspondence: `identity::check_context` is consumed before `derive_owner` can
-construct any standing/delegated Approval. Legacy strings are distinct; mixed
-contexts return a typed need and native guards compare the structured operation.
+Correspondence: a typed `Request<V>` is built only through `context::shaped`,
+which checks F(a), and `identity::classified` runs again in `derive_owner` before
+any standing/delegated Approval. A required owner takes no hand-built classified
+policy (`Basis::interpreted`), so no delegation roots one. A key-only exercise
+naming a classified value returns a typed need and decides nothing; guards
+compare the erased operation. The proof is generic in V: `tests/identities.rs`
+witnesses it over a second, test vocabulary.
 `Coverage::contains` preserves that distinction even for the legacy Tree API.
 Deserialization reconstructs private identity caches from validated definitions.
 
 This result applies to the refined execution path under authenticated
 context and legitimate fixed-owner/profile premises. It does not authenticate
 an app merely because its descriptor parsed, turn unclassified profile IDs into
-classified native identities, establish native issuance/origin/storage isolation, or make the
+classified identities, establish native issuance/origin/storage isolation, or make the
 native source interpreter complete. Those remain explicit integration obligations.
 
 ### P10. A shared app database's sets end alike on every copy
@@ -316,9 +323,10 @@ impossible in this model. More tests do not resolve it. Choose a scoped serial
 authority/epoch, conserved exclusive authority, an immutable permission class,
 coordination, fail-closed availability, or a weaker explicitly local/eventual
 guarantee. The actual scope/authority choice requires an explicit construction.
-The selected native construction in `ARCHITECTURE.md` §3 takes the intrinsic
-Record/Connector class option described next; no private-history oracle is part
-of that construction. Its implementation obligation is identity/issuance/
+The kernel provides the class mechanism (a class hashed into application
+identity, checked before any Approval); the community profile's vocabulary
+selects the Record/Connector option described next. No private-history oracle
+is part of that construction. Its implementation obligation is identity/issuance/
 compartment preservation, not discovery of a global negative fact.
 
 One constructive alternative is an immutable writer/reader capability class

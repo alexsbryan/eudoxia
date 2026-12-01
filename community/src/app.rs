@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What an app may write in a group's record as its person: only its own
 //! part, never as a reader. An app's class is no fact a rule reads: it is
-//! part of the app's identity (`eudoxia::ApplicationAuthority`), and the
-//! kernel refuses a reading app's write before any owner is asked. The
+//! part of the app's identity (`eudoxia::ApplicationAuthority`), this
+//! profile's vocabulary says a reader never writes (`crate::vocabulary`), and
+//! the kernel refuses a reading app's write before any owner is asked. The
 //! record part written is the app's own by construction, so a correction
 //! counts only where the entry it voids was of that part too.
 //!
@@ -12,15 +13,15 @@
 //! into one Basis; a refusal is the first rule in [`Check`]'s order that
 //! forbade. No rule here reads time, so a write is decided at the epoch.
 use crate::rule::{Check as _, Facts, all, decide, flag, holds, not, put, text};
+use crate::vocabulary::{App, Native, Operation as Op, Realm, record_part};
 use alloc::vec::Vec;
 use eudoxia::{
-    Actor, Application, ApplicationAuthority, AuthorityId, AuthorityRealm, AuthorityUse, Condition,
-    Id, Ingress, NativeOperation, Operation, Principal, Purpose, Resource, ResourceIdentity, Rule,
-    Subject, Verdict,
+    Actor, AuthorityId, AuthorityUse, Condition, Id, Ingress, Operation, Principal, Purpose,
+    Resource, Rule, Subject, Verdict,
 };
 
 /// An app's class: whether it writes the record, or reads what others lend.
-pub use eudoxia::ApplicationClass as Class;
+pub use crate::vocabulary::Class;
 
 /// What a write asks, as the carrier read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,14 +134,14 @@ impl Check {
             OtherPart => (Verdict::Forbid, not(holds("own"))),
             Writes => (Verdict::Permit, Condition::All(Vec::new())),
         };
-        let writes = [
-            NativeOperation::AppendRecord,
-            NativeOperation::CorrectRecord,
-        ];
+        let writes = [Op::AppendRecord, Op::CorrectRecord];
         Rule {
             id: self.id(),
             verdict,
-            operations: writes.into_iter().map(Operation::native).collect(),
+            operations: writes
+                .into_iter()
+                .map(Operation::classified::<Native>)
+                .collect(),
             condition,
         }
     }
@@ -190,18 +191,18 @@ pub fn write<T>(write: &Write, apply: impl FnOnce() -> T) -> Result<T, Unwritten
         _ => Unwritten::OtherPart,
     };
     let operation = match target {
-        Some(_) => NativeOperation::CorrectRecord,
-        None => NativeOperation::AppendRecord,
+        Some(_) => Op::CorrectRecord,
+        None => Op::AppendRecord,
     };
     let who = (write.group, write.person);
     let (ingress, resource) = request(write.node, who, write.app, write.class, operation);
     let asked = eudoxia::Asked {
         at: 0,
-        operation: Operation::native(operation),
+        operation: Operation::classified::<Native>(operation),
         resource,
         facts,
     };
-    // A native request's owners are its context's: the person and the group.
+    // A classified request's owners are its context's: the person and the group.
     let owners: &[&str] = if ingress.is_some() { &[] } else { &["writer"] };
     let decided = decide(ingress, asked, owners, Purpose::Live, apply);
     decided.map_err(|r| match r {
@@ -226,8 +227,7 @@ pub fn writes(
     app: &str,
     class: Class,
 ) -> Result<(), Unwritten> {
-    let operation = NativeOperation::AppendRecord;
-    let (ingress, _) = request(node, (group, person), app, class, operation);
+    let (ingress, _) = request(node, (group, person), app, class, Op::AppendRecord);
     let effect =
         ingress.map(|i| i.effect::<()>(Id::new("community-app").expect("fixed"), Vec::new()));
     match effect {
@@ -245,29 +245,29 @@ fn request(
     (group, person): (&str, &str),
     app: &str,
     class: Class,
-    operation: NativeOperation,
-) -> (Option<Ingress>, Resource) {
+    operation: Op,
+) -> (Option<Ingress<Native>>, Resource) {
     let unread = || Resource::new("community-app").expect("fixed");
     let Some(node) = Principal::new(*node).ok() else {
         return (None, unread());
     };
     let named = Id::new("community-app/group").expect("fixed");
     let group = AuthorityId::session(node, &named, group.as_bytes());
-    let realm = AuthorityRealm::Group(*group.bytes());
+    let realm = Realm::Group(*group.bytes());
     let Ok(kind) = Id::new(app) else {
         return (None, unread());
     };
-    let app = ApplicationAuthority::new(realm, kind, class);
-    let resource = ResourceIdentity::record_part(*group.bytes(), &app);
+    let app = App::new(realm, kind, class);
+    let resource = record_part(*group.bytes(), &app);
     let mut key = [0; 32];
     let person = hex(person, &mut key).and_then(|()| Principal::new(key).ok());
     let ingress = person.map(|person| {
         let subject = Subject::Person { group, person };
-        let authority = AuthorityUse::Application(Application::classified(app));
         let actor = Actor::Key { key: node };
+        let authority = AuthorityUse::Application(app);
         Ingress::new(actor, subject, authority, operation, resource.clone())
     });
-    (ingress, Resource::identified(resource))
+    (ingress, Resource::identified(&resource))
 }
 
 /// `text`, 64 lowercase hex, into `out`.

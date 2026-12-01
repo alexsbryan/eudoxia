@@ -5,7 +5,7 @@
 //! owner's approval counts; nothing a caller passes at run time changes a table.
 use crate::{AuthorityId, Id, Principal};
 use core::fmt::Debug;
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
 /// A profile's closed set: a fieldless or plain-data enum, never a table value.
@@ -78,15 +78,12 @@ pub enum Shape {
     /// Through an app only, by a person or a visitor of the resource's key owner.
     Reach,
     /// Personally only, by a person or a visitor of the resource's key owner;
-    /// it needs its execution context, so a key alone never exercises it.
+    /// it needs its full request context.
     Visit,
-    /// Anyone, publicly, with no subject; never by a key alone.
+    /// Anyone, publicly, with no subject.
     Public,
 }
 impl Shape {
-    pub(crate) fn keyed(self) -> bool {
-        !matches!(self, Self::Visit | Self::Public)
-    }
     pub(crate) fn personal(self) -> bool {
         matches!(self, Self::Member | Self::Person | Self::Visit)
     }
@@ -120,5 +117,50 @@ impl Encoder {
     }
     pub(crate) fn finish(self) -> AuthorityId {
         AuthorityId::from_bytes(self.0.finalize().into())
+    }
+}
+
+/// The vocabulary of a profile with no classified operations: its requests
+/// name only its own operations and resources (`Request::profile`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Unclassified {}
+/// No value: nothing of [`Unclassified`] can be named.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Nothing {}
+impl Closed for Nothing {}
+impl Vocabulary for Unclassified {
+    const NAME: &'static str = "unclassified";
+    const APPLICATION_DOMAIN: &'static [u8] = b"eudoxia/unclassified/application/v1\0";
+    const RESOURCE_DOMAIN: &'static [u8] = b"eudoxia/unclassified/resource/v1\0";
+    type Class = Nothing;
+    type Realm = Nothing;
+    type Operation = Nothing;
+    type Resource = Nothing;
+    fn class_tag(class: Nothing) -> u8 {
+        match class {}
+    }
+    fn encode_realm(realm: &Nothing, _: &mut Encoder) {
+        match *realm {}
+    }
+    fn encode_resource(resource: &Nothing, _: &mut Encoder) {
+        match *resource {}
+    }
+    fn allows(class: Nothing, _: Nothing) -> bool {
+        match class {}
+    }
+    fn targets(operation: Nothing, _: &Nothing) -> bool {
+        match operation {}
+    }
+    fn binding(resource: &Nothing) -> Binding<Nothing> {
+        match *resource {}
+    }
+    fn owner(resource: &Nothing) -> ResourceOwner {
+        match *resource {}
+    }
+    fn shape(operation: Nothing) -> Shape {
+        match operation {}
+    }
+    fn group(realm: &Nothing) -> Option<AuthorityId> {
+        match *realm {}
     }
 }

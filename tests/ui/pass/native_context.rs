@@ -1,3 +1,5 @@
+#[path = "../../profiles/vocabulary.rs"]
+mod vocabulary;
 use eudoxia::*;
 
 fn lawful<G: ResourceGuard<Request>>(guard: G, request: Request, evidence: &Evidence) {
@@ -11,5 +13,5 @@ fn lawful<G: ResourceGuard<Request>>(guard: G, request: Request, evidence: &Evid
 }
 
 fn main() {
-    let _ = Request::new;
+    let _ = Request::<vocabulary::Test>::new;
 }

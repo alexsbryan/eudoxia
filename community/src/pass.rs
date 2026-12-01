@@ -14,7 +14,7 @@ use crate::rule::{Check as _, Facts, decide, holds, not, put, same, term, text, 
 use alloc::{format, string::String, vec, vec::Vec};
 use eudoxia::{
     Actor, Asked, AuthorityId, AuthorityUse, Condition, Ingress, Operation, Principal, Purpose,
-    Resource, Rule, Subject, Term, Value, Verdict,
+    Resource, Rule, Subject, Term, Unclassified, Value, Verdict,
 };
 use serde::{Deserialize, Serialize};
 
@@ -329,7 +329,13 @@ fn judged<T>(
             id,
         };
         let subject = Subject::Principal { principal };
-        Ingress::profile(actor, subject, AuthorityUse::Personal, operation, resource)
+        Ingress::<Unclassified>::profile(
+            actor,
+            subject,
+            AuthorityUse::Personal,
+            operation,
+            resource,
+        )
     });
     decide(ingress, asked, &["pass-issuer"], purpose, apply).map_err(|r| r.rule())
 }

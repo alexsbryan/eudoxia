@@ -61,9 +61,10 @@ owner, resource and named facts. No free variables, no named escape hatch.
 `Policy` per owner, sourced from that owner's ruling (established on permit,
 refused naming the first deciding forbid, `NoGrant` on default deny, Missing
 when a rule reads an absent fact). The derivation is unchanged and decides. A
-native request's owners are the kernel's `required_owners`, and
-`Basis::interpreted` refuses a native-operation policy for such an owner, so
-that authority is built only through rules. Laws: `tests/rules.rs`.
+classified request's owners are the kernel's `required_owners` (its subject and
+the owner its vocabulary names for the resource), and `Basis::interpreted`
+refuses a classified-operation policy for such an owner, so that authority is
+built only through rules. Laws: `tests/rules.rs`.
 
 `Codec` is installed by the resource profile, never supplied as executable code
 in a network request. Parsing returns one owned `ParsedStatement`. Its concrete
@@ -101,7 +102,7 @@ comes from the acquired resource's Basis, never the caller's proof subset.
 
 An unscoped principal is personal authority under an original key before a
 group's identity lookup; it is permitted only for profile-owned operations.
-Every intrinsic native operation rejects that subject. Policy actor selection
+Every classified operation rejects that subject. Policy actor selection
 binds the complete credential, including issuer-bound session identity, rather
 than reducing a session to a key. `AuthorityId::session` names exact original bytes
 under the issuer and profile namespace; it supplies no authentication by itself.
@@ -116,18 +117,31 @@ is explicit, never defaulted. Mutable observations or I/O require their own owne
 An explicitly empty interval has no live instant and cannot attest a historical
 admission window.
 
-Known intrinsic app operations derive required owners and check immutable
-Record/Connector class, resource family, own-app binding and group realm.
-Profile-defined/unclassified operations cannot be used to erase classification
-or reinterpret a native resource as a string. The initial closed intrinsic set
-is not a promise to own every future platform operation. Actual new domain
-meanings belong to their profile and use these same transitions.
+A profile's classified operations are its `Vocabulary` (`src/vocabulary.rs`):
+closed associated types for app class, realm, operation and resource, and pure
+functions saying which class allows which operation, which resource family an
+operation acts on, what a resource is bound to, who owns it, and which of the
+kernel's request shapes an operation takes. The trait is implemented on a type
+with no values, so no caller hands the kernel another table at run time; a
+different table is a different build. The kernel hashes the definitions (its
+`Encoder` writes the vocabulary's domain first and finishes the digest), names
+the required owners, and checks class, family, own-app binding and realm when a
+typed `Request<V>` is built, and the class again before each owner's approval is
+derived. Scopes, policies and records hold a classified value erased to its
+vocabulary and identity: it compares, never decides. A key-only `Exercise` that
+names one has an explicit execution-context need. Profile-defined/unclassified
+operations cannot erase classification or reinterpret a classified resource as
+a string. The community profile's vocabulary is `community/src/vocabulary.rs`;
+the kernel proves the mechanism over a second, test vocabulary
+(`tests/profiles/vocabulary.rs`).
 
-`IDENTITIES.md` freezes Eudoxia-owned app/resource identity-v1 byte domains. Full
-256-bit identities/origin labels differ from presentation, hosting/routing and
-code selection. Class change makes a distinct identity; an ID alone grants no
-entitlement. Class/compartment/issuance enforcement at actual native ingress
-remains the embedding's obligation, not a process-sandbox claim.
+`IDENTITIES.md` states the identity-v1 byte grammar and the community
+vocabulary's frozen domains. Full 256-bit identities/origin labels differ from
+presentation, hosting/routing and code selection. Class change makes a distinct
+identity; an ID alone grants no entitlement. Two vocabularies must choose
+different domains: the kernel cannot force two profiles apart.
+Class/compartment/issuance enforcement at actual native ingress remains the
+embedding's obligation, not a process-sandbox claim.
 
 ## Bytes, replay and continuation
 

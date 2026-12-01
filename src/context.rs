@@ -1,8 +1,11 @@
 //! Sealed request meanings; authentication is supplied independently by the owner.
-use crate::native::Native;
-use crate::vocabulary::{ResourceOwner, Shape, Vocabulary};
+use crate::identity::classified;
+use crate::vocabulary::{ResourceOwner, Shape, Unclassified, Vocabulary};
 use crate::*;
-use alloc::{collections::BTreeSet, format};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    format,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 mod sealed {
@@ -152,6 +155,9 @@ impl Subject {
         }
     }
 }
+/// How a subject acts: personally, through an application, or publicly. A
+/// typed request names its application's authority (`A` =
+/// [`ApplicationAuthority`]); everything compared holds it erased.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -159,91 +165,87 @@ impl Subject {
     rename_all = "kebab-case",
     deny_unknown_fields
 )]
-pub enum AuthorityUse {
+pub enum AuthorityUse<A = Application> {
     Personal,
-    Application(Application),
+    Application(A),
     Public,
 }
+impl<A> AuthorityUse<A> {
+    fn application(&self) -> Option<&A> {
+        match self {
+            Self::Application(a) => Some(a),
+            Self::Personal | Self::Public => None,
+        }
+    }
+    fn map<'a, B>(&'a self, f: impl FnOnce(&'a A) -> B) -> AuthorityUse<B> {
+        match self {
+            Self::Personal => AuthorityUse::Personal,
+            Self::Application(a) => AuthorityUse::Application(f(a)),
+            Self::Public => AuthorityUse::Public,
+        }
+    }
+}
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RequestWire {
-    version: u8,
-    request: Id,
+/// A classified request's typed meaning, in its vocabulary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Typed<V: Vocabulary> {
+    authority: AuthorityUse<ApplicationAuthority<V>>,
+    operation: V::Operation,
+    resource: ResourceIdentity<V>,
+}
+
+/// What a request and its ingress both say: compared erased, decided typed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Meaning<V: Vocabulary> {
     actor: Actor,
     subject: Subject,
     authority: AuthorityUse,
     operation: Operation,
     resource: Resource,
+    typed: Option<Typed<V>>,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "RequestWire", into = "RequestWire")]
-pub struct Request {
-    request: Id,
-    actor: Actor,
-    subject: Subject,
-    authority: AuthorityUse,
-    operation: Operation,
-    resource: Resource,
-}
-impl Request {
-    /// A profile-owned operation/resource with an explicit personal or public
-    /// ingress. The acquired resource supplies the fixed owner set in Basis.
-    /// Classified apps require a known intrinsic operation, never this escape.
-    pub fn profile(
-        request: Id,
+impl<V: Vocabulary> Meaning<V> {
+    fn profile(
         actor: Actor,
         subject: Subject,
         authority: AuthorityUse,
         operation: Operation,
         resource: Resource,
-    ) -> Result<Self, Invalid> {
-        if operation.native_kind().is_some() || resource.identity().is_some() {
-            return Err(Invalid::Context);
-        }
-        let value = Self {
-            request,
+    ) -> Self {
+        Self {
             actor,
             subject,
             authority,
             operation,
             resource,
-        };
-        value.validate()?;
-        Ok(value)
+            typed: None,
+        }
     }
-    pub fn new(
-        request: Id,
+    fn classified(
         actor: Actor,
         subject: Subject,
-        authority: AuthorityUse,
-        operation: NativeOperation,
-        resource: ResourceIdentity,
-    ) -> Result<Self, Invalid> {
-        let value = Self {
-            request,
+        authority: AuthorityUse<ApplicationAuthority<V>>,
+        operation: V::Operation,
+        resource: ResourceIdentity<V>,
+    ) -> Self {
+        Self {
             actor,
             subject,
-            authority,
-            operation: Operation::native(operation),
-            resource: Resource::identified(resource),
-        };
-        value.validate()?;
-        Ok(value)
-    }
-    pub fn request(&self) -> &Id {
-        &self.request
-    }
-    pub fn subject(&self) -> Subject {
-        self.subject
-    }
-    pub fn authority(&self) -> &AuthorityUse {
-        &self.authority
+            authority: authority.map(Application::classified),
+            operation: Operation::classified::<V>(operation),
+            resource: Resource::identified(&resource),
+            typed: Some(Typed {
+                authority,
+                operation,
+                resource,
+            }),
+        }
     }
     fn validate(&self) -> Result<(), Invalid> {
-        let Some(operation) = self.operation.native_kind() else {
-            if self.resource.identity().is_some() {
+        let Some(typed) = &self.typed else {
+            // Profile meaning cannot carry an erased classified value: only its
+            // vocabulary's typed request decides one.
+            if self.operation.is_classified() || self.resource.is_classified() {
                 return Err(Invalid::Context);
             }
             return match (&self.authority, self.subject, self.actor) {
@@ -256,19 +258,106 @@ impl Request {
                 _ => Err(Invalid::Context),
             };
         };
-        let resource = self.resource.identity().ok_or(Invalid::Context)?;
-        let app = match &self.authority {
-            AuthorityUse::Application(app) => Some(app.authority().ok_or(Invalid::Context)?),
-            AuthorityUse::Personal | AuthorityUse::Public => None,
-        };
-        shaped::<Native>(
+        shaped(
             self.actor,
             self.subject,
             &self.authority,
-            app,
-            operation,
-            resource,
+            typed.authority.application(),
+            typed.operation,
+            &typed.resource,
         )
+    }
+}
+
+#[derive(Serialize)]
+struct RequestOut<'a, A, O, R> {
+    version: u8,
+    request: &'a Id,
+    actor: &'a Actor,
+    subject: &'a Subject,
+    authority: AuthorityUse<A>,
+    operation: O,
+    resource: R,
+}
+/// A typed operation on the wire: `{"<vocabulary>": "<operation>"}`.
+struct OperationOut<V: Vocabulary>(V::Operation);
+impl<V: Vocabulary> Serialize for OperationOut<V> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = s.serialize_map(Some(1))?;
+        map.serialize_entry(V::NAME, &self.0)?;
+        map.end()
+    }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, bound = "")]
+struct RequestIn<V: Vocabulary> {
+    version: u8,
+    request: Id,
+    actor: Actor,
+    subject: Subject,
+    authority: AuthorityUse<Named<ApplicationAuthority<V>>>,
+    operation: Named<BTreeMap<alloc::string::String, V::Operation>>,
+    resource: Named<ResourceIdentity<V>>,
+}
+/// A legacy name, or its typed value.
+#[derive(Deserialize)]
+#[serde(untagged, bound = "T: Deserialize<'de>")]
+enum Named<T> {
+    Legacy(Id),
+    Typed(T),
+}
+
+/// A request's untrusted claim: actor, subject, authority use, operation and
+/// resource. A classified one is typed in its vocabulary `V`; a profile's own
+/// carries `Unclassified`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Request<V: Vocabulary = Unclassified> {
+    request: Id,
+    meaning: Meaning<V>,
+}
+impl<V: Vocabulary> Request<V> {
+    /// A profile-owned operation/resource with an explicit personal or public
+    /// ingress. The acquired resource supplies the fixed owner set in Basis.
+    /// Classified apps require their vocabulary's operation, never this escape.
+    pub fn profile(
+        request: Id,
+        actor: Actor,
+        subject: Subject,
+        authority: AuthorityUse,
+        operation: Operation,
+        resource: Resource,
+    ) -> Result<Self, Invalid> {
+        Self::checked(
+            request,
+            Meaning::profile(actor, subject, authority, operation, resource),
+        )
+    }
+    pub fn new(
+        request: Id,
+        actor: Actor,
+        subject: Subject,
+        authority: AuthorityUse<ApplicationAuthority<V>>,
+        operation: V::Operation,
+        resource: ResourceIdentity<V>,
+    ) -> Result<Self, Invalid> {
+        Self::checked(
+            request,
+            Meaning::classified(actor, subject, authority, operation, resource),
+        )
+    }
+    fn checked(request: Id, meaning: Meaning<V>) -> Result<Self, Invalid> {
+        meaning.validate()?;
+        Ok(Self { request, meaning })
+    }
+    pub fn request(&self) -> &Id {
+        &self.request
+    }
+    pub fn subject(&self) -> Subject {
+        self.meaning.subject
+    }
+    pub fn authority(&self) -> &AuthorityUse {
+        &self.meaning.authority
     }
 }
 /// A classified request in its operation's [`Shape`]: who may ask, as whom,
@@ -320,12 +409,10 @@ fn shaped<V: Vocabulary>(
             }
         }
         (AuthorityUse::Application(_), Some(app)) => {
-            if !shape.applied() || !V::allows(app.class(), operation) {
+            if !shape.applied() {
                 return Err(Invalid::Context);
             }
-            if binding.application.is_some_and(|id| id != app.identity()) {
-                return Err(Invalid::Context);
-            }
+            classified(app, operation, resource).map_err(|_| Invalid::Context)?;
             if V::group(&app.realm()).is_some_and(|group| subject.group() != Some(group)) {
                 return Err(Invalid::Context);
             }
@@ -339,65 +426,98 @@ fn shaped<V: Vocabulary>(
     }
     Ok(())
 }
-impl TryFrom<RequestWire> for Request {
-    type Error = Invalid;
-    fn try_from(w: RequestWire) -> Result<Self, Invalid> {
+impl<V: Vocabulary> Serialize for Request<V> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let m = &self.meaning;
+        let (version, request, actor, subject) = (2, &self.request, &m.actor, &m.subject);
+        match &m.typed {
+            Some(t) => RequestOut {
+                version,
+                request,
+                actor,
+                subject,
+                authority: t.authority.map(|a| a),
+                operation: OperationOut::<V>(t.operation),
+                resource: &t.resource,
+            }
+            .serialize(s),
+            None => RequestOut {
+                version,
+                request,
+                actor,
+                subject,
+                authority: m.authority.map(|a| a),
+                operation: &m.operation,
+                resource: &m.resource,
+            }
+            .serialize(s),
+        }
+    }
+}
+impl<'de, V: Vocabulary> Deserialize<'de> for Request<V> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let w = RequestIn::<V>::deserialize(d)?;
+        Self::from_wire(w).map_err(serde::de::Error::custom)
+    }
+}
+impl<V: Vocabulary> Request<V> {
+    fn from_wire(w: RequestIn<V>) -> Result<Self, Invalid> {
         if w.version != 2 {
             return Err(Invalid::Version);
         }
-        let value = Self {
-            request: w.request,
-            actor: w.actor,
-            subject: w.subject,
-            authority: w.authority,
-            operation: w.operation,
-            resource: w.resource,
+        let meaning = match (w.operation, w.resource) {
+            (Named::Legacy(operation), Named::Legacy(resource)) => {
+                let authority = match w.authority {
+                    AuthorityUse::Application(Named::Typed(_)) => return Err(Invalid::Context),
+                    AuthorityUse::Application(Named::Legacy(app)) => {
+                        AuthorityUse::Application(Application::new(app.as_str())?)
+                    }
+                    AuthorityUse::Personal => AuthorityUse::Personal,
+                    AuthorityUse::Public => AuthorityUse::Public,
+                };
+                Meaning::profile(
+                    w.actor,
+                    w.subject,
+                    authority,
+                    Operation::new(operation.as_str())?,
+                    Resource::new(resource.as_str())?,
+                )
+            }
+            (Named::Typed(operation), Named::Typed(resource)) => {
+                let mut one = operation.into_iter();
+                let operation = match (one.next(), one.next()) {
+                    (Some((name, operation)), None) if name == V::NAME => operation,
+                    _ => return Err(Invalid::Context),
+                };
+                let authority = match w.authority {
+                    AuthorityUse::Application(Named::Typed(app)) => AuthorityUse::Application(app),
+                    AuthorityUse::Application(Named::Legacy(_)) => return Err(Invalid::Context),
+                    AuthorityUse::Personal => AuthorityUse::Personal,
+                    AuthorityUse::Public => AuthorityUse::Public,
+                };
+                Meaning::classified(w.actor, w.subject, authority, operation, resource)
+            }
+            _ => return Err(Invalid::Context),
         };
-        value.validate()?;
-        Ok(value)
-    }
-}
-impl From<Request> for RequestWire {
-    fn from(r: Request) -> Self {
-        Self {
-            version: 2,
-            request: r.request,
-            actor: r.actor,
-            subject: r.subject,
-            authority: r.authority,
-            operation: r.operation,
-            resource: r.resource,
-        }
+        Self::checked(w.request, meaning)
     }
 }
 
 /// Constructed by the resource after authentication/resolution, never decoded
 /// from a client's descriptor. Comparing only stable person loses session scope.
 #[derive(Clone)]
-pub struct Ingress {
-    actor: Actor,
-    subject: Subject,
-    authority: AuthorityUse,
-    operation: Operation,
-    resource: Resource,
+pub struct Ingress<V: Vocabulary = Unclassified> {
+    meaning: Meaning<V>,
 }
-impl Ingress {
-    /// An owned effect described by this already acquired profile operation.
-    /// It constructs data only; source derivation and preparation still follow.
+impl<V: Vocabulary> Ingress<V> {
+    /// An owned effect described by this already acquired operation. It
+    /// constructs data only; source derivation and preparation still follow.
     pub fn effect<A>(
         &self,
         request: Id,
         bytes: alloc::vec::Vec<u8>,
-    ) -> Result<Effect<A, Request>, Invalid> {
-        let value = Request {
-            request,
-            actor: self.actor,
-            subject: self.subject,
-            authority: self.authority.clone(),
-            operation: self.operation.clone(),
-            resource: self.resource.clone(),
-        };
-        value.validate()?;
+    ) -> Result<Effect<A, Request<V>>, Invalid> {
+        let value = Request::checked(request, self.meaning.clone())?;
         Ok(Effect::from_bytes(value, bytes))
     }
     pub fn profile(
@@ -408,26 +528,18 @@ impl Ingress {
         resource: Resource,
     ) -> Self {
         Self {
-            actor,
-            subject,
-            authority,
-            operation,
-            resource,
+            meaning: Meaning::profile(actor, subject, authority, operation, resource),
         }
     }
     pub fn new(
         actor: Actor,
         subject: Subject,
-        authority: AuthorityUse,
-        operation: NativeOperation,
-        resource: ResourceIdentity,
+        authority: AuthorityUse<ApplicationAuthority<V>>,
+        operation: V::Operation,
+        resource: ResourceIdentity<V>,
     ) -> Self {
         Self {
-            actor,
-            subject,
-            authority,
-            operation: Operation::native(operation),
-            resource: Resource::identified(resource),
+            meaning: Meaning::classified(actor, subject, authority, operation, resource),
         }
     }
 }
@@ -442,7 +554,7 @@ fn resource_owner<V: Vocabulary>(resource: &ResourceIdentity<V>) -> Owner {
     })
 }
 fn owner(s: alloc::string::String) -> Owner {
-    Owner::new(s).expect("bounded full native identity")
+    Owner::new(s).expect("bounded full classified identity")
 }
 /// The prefixes of the owner names `Subject::owner` and `required_owners` build.
 const REQUIRED: [&str; 6] = [
@@ -456,58 +568,64 @@ const REQUIRED: [&str; 6] = [
 pub(crate) fn required_form(owner: &Owner) -> bool {
     REQUIRED.iter().any(|p| owner.as_str().starts_with(p))
 }
-impl sealed::Sealed for Request {}
-impl AuthorityContext for Request {
+impl<V: Vocabulary> sealed::Sealed for Request<V> {}
+impl<V: Vocabulary> AuthorityContext for Request<V> {
     type Actor = Actor;
-    type Ingress = Ingress;
+    type Ingress = Ingress<V>;
     fn actor(&self) -> Actor {
-        self.actor
+        self.meaning.actor
     }
     fn key(&self) -> Option<Principal> {
-        self.actor.key()
+        self.meaning.actor.key()
     }
     fn credential(&self) -> Actor {
-        self.actor
+        self.meaning.actor
     }
     fn person(&self) -> Option<Principal> {
-        self.subject.person()
+        self.meaning.subject.person()
     }
     fn application(&self) -> Option<&Application> {
-        match &self.authority {
+        match &self.meaning.authority {
             AuthorityUse::Application(app) => Some(app),
             _ => None,
         }
     }
     fn operation(&self) -> &Operation {
-        &self.operation
+        &self.meaning.operation
     }
     fn resource(&self) -> &Resource {
-        &self.resource
+        &self.meaning.resource
     }
+    /// The class check, again where every owner's approval is derived.
     fn check(&self) -> Result<(), ContextFailure> {
-        Ok(())
+        match &self.meaning.typed {
+            Some(t) => match t.authority.application() {
+                Some(app) => classified(app, t.operation, &t.resource),
+                None => Ok(()),
+            },
+            None => Ok(()),
+        }
     }
-    fn matches_ingress(&self, i: &Ingress) -> Result<(), IngressMismatch> {
-        if self.actor != i.actor {
+    fn matches_ingress(&self, i: &Ingress<V>) -> Result<(), IngressMismatch> {
+        let (r, i) = (&self.meaning, &i.meaning);
+        if r.actor != i.actor {
             return Err(IngressMismatch::Actor);
         }
-        if self.operation != i.operation {
+        if r.operation != i.operation {
             return Err(IngressMismatch::Action);
         }
-        if self.subject != i.subject || self.authority != i.authority || self.resource != i.resource
-        {
+        if r.subject != i.subject || r.authority != i.authority || r.resource != i.resource {
             return Err(IngressMismatch::Context);
         }
         Ok(())
     }
     fn required_owners(&self) -> Option<BTreeSet<Owner>> {
-        self.operation.native_kind()?;
+        let typed = self.meaning.typed.as_ref()?;
         let mut required = BTreeSet::new();
-        if let Some(subject) = self.subject.owner() {
+        if let Some(subject) = self.meaning.subject.owner() {
             required.insert(subject);
         }
-        let resource = self.resource.identity().expect("native resource");
-        required.insert(resource_owner::<Native>(resource));
+        required.insert(resource_owner(&typed.resource));
         Some(required)
     }
 }

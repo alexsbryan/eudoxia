@@ -1,10 +1,8 @@
+#[path = "../../profiles/vocabulary.rs"]
+mod vocabulary;
 use eudoxia::*;
 
 fn main() {
-    let mut app = ApplicationAuthority::new(
-        AuthorityRealm::Group([1; 32]),
-        Id::new("notes").unwrap(),
-        ApplicationClass::Record,
-    );
+    let mut app = vocabulary::app(1, vocabulary::Class::Writer);
     app.identity = AuthorityId::from_bytes([0; 32]);
 }

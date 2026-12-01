@@ -1,9 +1,8 @@
 //! Class/realm identities are immutable untrusted definitions, not permissions.
 //! docs/IDENTITIES.md is their byte contract, independent of report encoding.
-use crate::native::{Native, NativeOperation};
 use crate::vocabulary::{Encoder, Vocabulary};
 use crate::{Exercise, Id, Invalid, Principal};
-use alloc::{boxed::Box, string::String};
+use alloc::{boxed::Box, collections::BTreeMap, string::String};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -70,7 +69,7 @@ fn finished(h: Sha256) -> AuthorityId {
 /// into its identity. The fields are private and parsing recomputes the
 /// digest, so another class is another identity with no inherited grants.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ApplicationAuthority<V: Vocabulary = Native> {
+pub struct ApplicationAuthority<V: Vocabulary> {
     realm: V::Realm,
     name: Id,
     class: V::Class,
@@ -85,7 +84,7 @@ struct ApplicationDefinition<V: Vocabulary> {
     class: V::Class,
 }
 impl<V: Vocabulary> ApplicationAuthority<V> {
-    pub(crate) fn define(realm: V::Realm, name: Id, class: V::Class) -> Self {
+    pub fn new(realm: V::Realm, name: Id, class: V::Class) -> Self {
         let mut e = Encoder::new(V::APPLICATION_DOMAIN);
         V::encode_realm(&realm, &mut e);
         e.name(&name);
@@ -130,13 +129,13 @@ impl<'de, V: Vocabulary> Deserialize<'de> for ApplicationAuthority<V> {
         if d.version != 1 {
             return Err(serde::de::Error::custom(Invalid::Version));
         }
-        Ok(Self::define(d.realm, d.name, d.class))
+        Ok(Self::new(d.realm, d.name, d.class))
     }
 }
 
 /// A resource's identity: the kernel's hash of the profile's definition.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ResourceIdentity<V: Vocabulary = Native> {
+pub struct ResourceIdentity<V: Vocabulary> {
     definition: V::Resource,
     identity: AuthorityId,
 }
@@ -147,7 +146,7 @@ struct ResourceWire<V: Vocabulary> {
     definition: V::Resource,
 }
 impl<V: Vocabulary> ResourceIdentity<V> {
-    pub(crate) fn define(definition: V::Resource) -> Self {
+    pub fn new(definition: V::Resource) -> Self {
         let mut e = Encoder::new(V::RESOURCE_DOMAIN);
         V::encode_resource(&definition, &mut e);
         Self {
@@ -177,49 +176,61 @@ impl<'de, V: Vocabulary> Deserialize<'de> for ResourceIdentity<V> {
         if w.version != 1 {
             return Err(serde::de::Error::custom(Invalid::Version));
         }
-        Ok(Self::define(w.definition))
+        Ok(Self::new(w.definition))
     }
 }
 
 // Legacy string is an explicitly different wire form, never a shorthand for a
 // classified identity. Derived labels are cached presentation, not equality.
-// Keep the larger native descriptor/cache behind one owned pointer, rather than
-// increasing every legacy Scope/Claim by the largest descriptor's inline size.
+// A classified value is erased to what compares, its vocabulary and identity:
+// it is decided only by its vocabulary's typed request, never from this form.
+// Keep it behind one owned pointer, rather than increasing every legacy
+// Scope/Claim by its inline size.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Classified {
+    vocabulary: Id,
+    identity: AuthorityId,
+}
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Named<N> {
+enum Named {
     Legacy(Id),
-    Native(Box<(N, String)>),
+    Classified(Box<(Classified, String)>),
+}
+pub(crate) fn vocabulary<V: Vocabulary>() -> Id {
+    Id::new(V::NAME).expect("a vocabulary's name is an Id")
 }
 macro_rules! refined_name {
-    ($ty:ident,$wire:ident,$wire_name:literal,$native:ty,$ctor:ident,$getter:ident,$label:expr) => {
+    ($ty:ident,$wire:ident,$wire_name:literal,$typed:ident,$ctor:ident,$prefix:literal) => {
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
         #[serde(from=$wire_name,into=$wire_name)]
         pub struct $ty {
-            value: Named<$native>,
+            value: Named,
         }
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
         #[serde(untagged)]
         enum $wire {
             Legacy(Id),
-            Native($native),
+            Classified(Classified),
         }
         impl $ty {
             pub fn new(value: impl Into<String>) -> Result<Self, Invalid> {
                 Ok(Self::from($wire::Legacy(Id::new(value)?)))
             }
-            pub fn $ctor(value: $native) -> Self {
-                Self::from($wire::Native(value))
+            /// Erased to its vocabulary and identity: it compares, never decides.
+            pub fn $ctor<V: Vocabulary>(value: &$typed<V>) -> Self {
+                Self::from($wire::Classified(Classified {
+                    vocabulary: vocabulary::<V>(),
+                    identity: value.identity(),
+                }))
             }
-            pub fn $getter(&self) -> Option<&$native> {
-                match &self.value {
-                    Named::Native(n) => Some(&n.0),
-                    _ => None,
-                }
+            pub fn is_classified(&self) -> bool {
+                matches!(self.value, Named::Classified(_))
             }
             pub fn as_str(&self) -> &str {
                 match &self.value {
                     Named::Legacy(n) => n.as_str(),
-                    Named::Native(n) => &n.1,
+                    Named::Classified(n) => &n.1,
                 }
             }
         }
@@ -227,9 +238,9 @@ macro_rules! refined_name {
             fn from(value: $wire) -> Self {
                 let value = match value {
                     $wire::Legacy(n) => Named::Legacy(n),
-                    $wire::Native(n) => {
-                        let label = ($label)(&n);
-                        Named::Native(Box::new((n, label)))
+                    $wire::Classified(n) => {
+                        let label = alloc::format!("{}:{}", $prefix, n.identity.hex());
+                        Named::Classified(Box::new((n, label)))
                     }
                 };
                 Self { value }
@@ -239,7 +250,7 @@ macro_rules! refined_name {
             fn from(value: $ty) -> Self {
                 match value.value {
                     Named::Legacy(n) => Self::Legacy(n),
-                    Named::Native(n) => Self::Native(n.0),
+                    Named::Classified(n) => Self::Classified(n.0),
                 }
             }
         }
@@ -258,8 +269,7 @@ refined_name!(
     "ApplicationValue",
     ApplicationAuthority,
     classified,
-    authority,
-    |a: &ApplicationAuthority| alloc::format!("app:{}", a.identity().hex())
+    "app"
 );
 refined_name!(
     Resource,
@@ -267,49 +277,87 @@ refined_name!(
     "ResourceValue",
     ResourceIdentity,
     identified,
-    identity,
-    |r: &ResourceIdentity| alloc::format!("resource:{}", r.identity().hex())
+    "resource"
 );
 
+/// An operation: a legacy name, or a vocabulary's operation erased to its
+/// vocabulary and name, written `{"<vocabulary>": "<name>"}`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(from = "OperationValue", into = "OperationValue")]
+#[serde(try_from = "OperationWire", into = "OperationWire")]
 pub struct Operation {
     value: OperationValue,
 }
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum OperationValue {
     Legacy(Id),
-    Native { native: NativeOperation },
+    Classified(Box<(Id, Id, String)>),
+}
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum OperationWire {
+    Legacy(Id),
+    Classified(BTreeMap<Id, Id>),
 }
 impl Operation {
     pub fn new(value: impl Into<String>) -> Result<Self, Invalid> {
-        Ok(Self::from(OperationValue::Legacy(Id::new(value)?)))
+        Ok(Self {
+            value: OperationValue::Legacy(Id::new(value)?),
+        })
     }
-    pub fn native(value: NativeOperation) -> Self {
-        Self::from(OperationValue::Native { native: value })
+    /// Erased to its vocabulary and the name it serializes as.
+    pub fn classified<V: Vocabulary>(operation: V::Operation) -> Self {
+        Self::erased(vocabulary::<V>(), operation_name::<V>(operation))
     }
-    pub fn native_kind(&self) -> Option<NativeOperation> {
-        match self.value {
-            OperationValue::Native { native } => Some(native),
-            _ => None,
+    fn erased(vocabulary: Id, name: Id) -> Self {
+        let label = alloc::format!("{}/{}", vocabulary.as_str(), name.as_str());
+        Self {
+            value: OperationValue::Classified(Box::new((vocabulary, name, label))),
         }
+    }
+    pub fn is_classified(&self) -> bool {
+        matches!(self.value, OperationValue::Classified(_))
     }
     pub fn as_str(&self) -> &str {
         match &self.value {
             OperationValue::Legacy(id) => id.as_str(),
-            OperationValue::Native { native } => native.as_str(),
+            OperationValue::Classified(n) => &n.2,
         }
     }
 }
-impl From<OperationValue> for Operation {
-    fn from(value: OperationValue) -> Self {
-        Self { value }
+/// A closed operation serializes as its name (a fieldless variant).
+pub(crate) fn operation_name<V: Vocabulary>(operation: V::Operation) -> Id {
+    match serde_json::to_value(operation) {
+        Ok(serde_json::Value::String(name)) => Id::new(name).ok(),
+        _ => None,
+    }
+    .expect("a closed operation serializes as its name")
+}
+impl TryFrom<OperationWire> for Operation {
+    type Error = Invalid;
+    fn try_from(wire: OperationWire) -> Result<Self, Invalid> {
+        match wire {
+            OperationWire::Legacy(id) => Ok(Self {
+                value: OperationValue::Legacy(id),
+            }),
+            OperationWire::Classified(map) => {
+                let mut one = map.into_iter();
+                match (one.next(), one.next()) {
+                    (Some((vocabulary, name)), None) => Ok(Self::erased(vocabulary, name)),
+                    _ => Err(Invalid::Context),
+                }
+            }
+        }
     }
 }
-impl From<Operation> for OperationValue {
+impl From<Operation> for OperationWire {
     fn from(o: Operation) -> Self {
-        o.value
+        match o.value {
+            OperationValue::Legacy(id) => Self::Legacy(id),
+            OperationValue::Classified(n) => {
+                let (vocabulary, name, _) = *n;
+                Self::Classified([(vocabulary, name)].into())
+            }
+        }
     }
 }
 impl TryFrom<String> for Operation {
@@ -333,44 +381,41 @@ pub enum ContextFailure {
 }
 pub(crate) fn check_context(e: &Exercise) -> Result<(), ContextFailure> {
     let (app, resource, operation) = (
-        e.application.authority(),
-        e.resource.identity(),
-        e.operation.native_kind(),
+        e.application.is_classified(),
+        e.resource.is_classified(),
+        e.operation.is_classified(),
     );
-    if app.is_none() && resource.is_none() && operation.is_none() {
+    if !app && !resource && !operation {
         return Ok(());
     }
-    let app = app.ok_or(ContextFailure::Missing(ContextNeed::ApplicationIdentity))?;
-    let resource = resource.ok_or(ContextFailure::Missing(ContextNeed::ResourceIdentity))?;
-    let operation = operation.ok_or(ContextFailure::Missing(ContextNeed::OperationMeaning))?;
-    classified::<Native>(app, operation, resource)
+    if !app {
+        return Err(ContextFailure::Missing(ContextNeed::ApplicationIdentity));
+    }
+    if !resource {
+        return Err(ContextFailure::Missing(ContextNeed::ResourceIdentity));
+    }
+    if !operation {
+        return Err(ContextFailure::Missing(ContextNeed::OperationMeaning));
+    }
+    // A key alone carries no vocabulary to decide a class by: a classified use
+    // is decided only through its vocabulary's typed request.
+    Err(ContextFailure::Missing(ContextNeed::ExecutionContext))
 }
 
-/// The class check, before any owner's approval counts: the class must allow
-/// the operation, which must act on its resource's family, bound to this
-/// application and to its realm where either is bound.
+/// The class check, before any owner's approval counts: the app's class must
+/// allow the operation, on a resource bound to no other application. Run where
+/// a typed request is built (`context::shaped`, which also binds the family,
+/// the subject and the realms) and again where each approval is derived.
 pub(crate) fn classified<V: Vocabulary>(
     app: &ApplicationAuthority<V>,
     operation: V::Operation,
     resource: &ResourceIdentity<V>,
 ) -> Result<(), ContextFailure> {
-    if !V::shape(operation).keyed() {
-        return Err(ContextFailure::Missing(ContextNeed::ExecutionContext));
-    }
     if !V::allows(app.class(), operation) {
         return Err(ContextFailure::ClassDenied);
     }
     let binding = V::binding(resource.definition());
-    if !V::targets(operation, resource.definition())
-        || binding.application.is_some_and(|id| id != app.identity())
-    {
-        return Err(ContextFailure::ResourceMismatch);
-    }
-    if let (Some(expected), Some(group)) = (
-        V::group(&app.realm()),
-        binding.realm.as_ref().and_then(V::group),
-    ) && expected != group
-    {
+    if binding.application.is_some_and(|id| id != app.identity()) {
         return Err(ContextFailure::ResourceMismatch);
     }
     Ok(())

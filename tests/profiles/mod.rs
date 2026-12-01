@@ -1,8 +1,10 @@
 #![allow(dead_code)]
 pub mod constitution;
 pub mod native;
+pub mod request;
 pub mod resource;
 pub mod transport;
+pub mod vocabulary;
 pub use eudoxia::OwnerProof as OwnerEvidence;
 use eudoxia::*;
 use sha2::{Digest, Sha256};

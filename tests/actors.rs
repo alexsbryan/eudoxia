@@ -1,43 +1,14 @@
-//! Native context witnesses.
+//! Classified context witnesses, over the kernel's test vocabulary.
 mod profiles;
 use eudoxia::*;
-use profiles::*;
-use std::{cell::Cell, collections::BTreeSet};
+use profiles::{
+    request::{basis_for, hand_built, run},
+    vocabulary::{self, Class, Op, Test},
+    *,
+};
+use std::cell::Cell;
 
-struct Read;
-struct Door<'a> {
-    basis: &'a Basis,
-    ingress: &'a Ingress,
-    calls: &'a Cell<usize>,
-}
-impl ResourceGuard<Request> for Door<'_> {
-    type Action = Read;
-    type Witness = Fingerprint;
-    type Output = DecisionRecord<Request>;
-    type Error = &'static str;
-    fn ingress(&self) -> Ingress {
-        self.ingress.clone()
-    }
-    fn current(&mut self) -> Result<Basis, Self::Error> {
-        Ok(self.basis.clone())
-    }
-    fn prepare(
-        &mut self,
-        e: &Effect<Read, Request>,
-        o: &BTreeSet<Obligation>,
-    ) -> Result<Fingerprint, Self::Error> {
-        if !o.is_empty() {
-            return Err("unknown obligation");
-        }
-        Ok(e.fingerprint())
-    }
-    fn commit(&mut self, a: Authorized<'_, Self, Request>) -> Result<Self::Output, Self::Error> {
-        let (e, w, r) = a.into_parts();
-        assert_eq!(e.fingerprint(), w);
-        self.calls.set(self.calls.get() + 1);
-        Ok(r)
-    }
-}
+type Asking = Request<Test>;
 fn group() -> AuthorityId {
     AuthorityId::from_bytes([1; 32])
 }
@@ -53,25 +24,21 @@ fn session(n: u8) -> Actor {
         id: AuthorityId::from_bytes([n; 32]),
     }
 }
-fn app() -> Application {
-    Application::classified(ApplicationAuthority::new(
-        AuthorityRealm::Group([1; 32]),
-        id("notes"),
-        ApplicationClass::Record,
-    ))
+fn app() -> vocabulary::App {
+    vocabulary::app(1, Class::Writer)
 }
-fn part() -> ResourceIdentity {
-    ResourceIdentity::record_part([1; 32], app().authority().unwrap())
+fn part() -> vocabulary::Identity {
+    vocabulary::part(1, &app())
 }
 fn request_(
     actor: Actor,
     subject: Subject,
-    authority: AuthorityUse,
-    operation: NativeOperation,
-    resource: ResourceIdentity,
-) -> Result<Request, Invalid> {
+    authority: AuthorityUse<vocabulary::App>,
+    operation: Op,
+    resource: vocabulary::Identity,
+) -> Result<Asking, Invalid> {
     Request::new(
-        id("native-request"),
+        id("classified-request"),
         actor,
         subject,
         authority,
@@ -79,114 +46,24 @@ fn request_(
         resource,
     )
 }
-fn write(actor: Actor) -> Request {
+fn write(actor: Actor) -> Asking {
     request_(
         actor,
         subject(),
         AuthorityUse::Application(app()),
-        NativeOperation::AppendRecord,
+        Op::Write,
         part(),
     )
     .unwrap()
 }
-fn ingress(actor: Actor) -> Ingress {
+fn ingress(actor: Actor) -> Ingress<Test> {
     Ingress::new(
         actor,
         subject(),
         AuthorityUse::Application(app()),
-        NativeOperation::AppendRecord,
+        Op::Write,
         part(),
     )
-}
-/// The exact-scope standing policy each required owner gets, as a hand-built
-/// basis would say it. Sealed: the kernel refuses it (`Basis::interpreted`).
-fn hand_built(r: &Request) -> Result<Basis, Invalid> {
-    let ps = r
-        .required_owners()
-        .unwrap()
-        .into_iter()
-        .map(|o| {
-            let mut p = policy(o.as_str());
-            p.scope.application = r.application().cloned();
-            p.scope.person = r.person();
-            p.scope.coverage = Coverage::Exact(r.resource().clone());
-            p.scope.operations = [r.operation().clone()].into();
-            p
-        })
-        .collect();
-    let facts = vec![];
-    Basis::interpreted(
-        id("reference-profile-v1"),
-        30,
-        ps,
-        facts,
-        vec![],
-        Recheck::OnSourceChange,
-    )
-}
-/// Every required owner permits by rule; with `omit`, the person owner's permit
-/// reads a fact the request lacks, so that owner stays undetermined.
-fn basis_for(r: &Request, omit: bool) -> Basis {
-    let fact = |name: &str| Term::Fact(id(name));
-    let person = r
-        .required_owners()
-        .unwrap()
-        .into_iter()
-        .find(|o| o.as_str().starts_with("person:"));
-    let condition = match omit {
-        false => Condition::All(vec![]),
-        true => Condition::Any(vec![
-            Condition::Not(Box::new(Condition::Same(Term::Owner, fact("person-owner")))),
-            Condition::Holds(fact("person-agrees")),
-        ]),
-    };
-    let rules = Rules::new(vec![Rule {
-        id: id("test/permit"),
-        verdict: Verdict::Permit,
-        operations: [r.operation().clone()].into(),
-        condition,
-    }])
-    .unwrap();
-    let asked = Asked {
-        at: 30,
-        operation: r.operation().clone(),
-        resource: r.resource().clone(),
-        facts: person
-            .map(|o| (id("person-owner"), Value::Text(o.as_str().into())))
-            .into_iter()
-            .collect(),
-    };
-    let effect = Effect::<Read, Request>::from_bytes(r.clone(), vec![]);
-    let (basis, _) = rules
-        .basis(id("reference-profile-v1"), &effect, BTreeSet::new(), &asked)
-        .unwrap();
-    basis
-}
-fn run(
-    r: Result<Request, Invalid>,
-    i: &Ingress,
-    b: &Basis,
-    calls: &Cell<usize>,
-) -> Result<DecisionRecord<Request>, String> {
-    let r = r.map_err(|e| e.to_string())?;
-    with_resource(
-        Door {
-            basis: b,
-            ingress: i,
-            calls,
-        },
-        |live| {
-            let p = live
-                .derive(
-                    Effect::from_bytes(r, vec![0, 255, 42]),
-                    &Evidence::default(),
-                )
-                .map_err(|e| e.to_string())?;
-            let p = live.prepare(p).map_err(|e| e.to_string())?;
-            live.execute(p).map_err(|e| e.to_string())
-        },
-    )
-    .unwrap()
 }
 
 #[test]
@@ -200,7 +77,7 @@ fn an_anonymous_request_cannot_borrow_the_hosts_person_or_write_authority() {
                 Actor::Anonymous,
                 subject(),
                 AuthorityUse::Application(app()),
-                NativeOperation::AppendRecord,
+                Op::Write,
                 part()
             ),
             &ingress(session(1)),
@@ -228,17 +105,17 @@ fn two_same_person_sessions_are_not_the_same_authenticated_ingress() {
     assert_eq!(count.get(), 1);
 }
 
-/// A native issuer's personal key scope precedes group-standing resolution.
-/// Its holder is an authenticated protocol session, with literal native spelling
+/// An issuer's personal key scope precedes group-standing resolution.
+/// Its holder is an authenticated protocol session, with literal spelling
 /// retained in that session's identity, not an invented key or social group.
 #[test]
-fn native_key_scope_has_no_invented_group_and_binds_the_exact_session() {
+fn key_scope_has_no_invented_group_and_binds_the_exact_session() {
     let mut wire = serde_json::to_value(write(session(1))).unwrap();
     wire["subject"] = serde_json::json!({ "kind": "principal", "principal": person(2) });
     wire["authority"] = serde_json::json!({ "kind": "personal" });
     wire["operation"] = serde_json::json!("native-use");
     wire["resource"] = serde_json::json!("native-part");
-    let request: Request = serde_json::from_value(wire).unwrap();
+    let request: Asking = serde_json::from_value(wire).unwrap();
     assert_eq!(request.subject().group(), None);
     assert_eq!(request.person(), Some(person(2)));
     let mut p = policy("native-issuer");
@@ -279,22 +156,22 @@ fn native_key_scope_has_no_invented_group_and_binds_the_exact_session() {
         "a genuine second session is not the selected holder"
     );
 
-    let mut native = serde_json::to_value(write(session(1))).unwrap();
-    native["subject"] = serde_json::json!({ "kind": "principal", "principal": person(2) });
+    let mut classified = serde_json::to_value(write(session(1))).unwrap();
+    classified["subject"] = serde_json::json!({ "kind": "principal", "principal": person(2) });
     assert!(
-        serde_json::from_value::<Request>(native).is_err(),
-        "key scope cannot erase a native operation's required group"
+        serde_json::from_value::<Asking>(classified).is_err(),
+        "key scope cannot erase a classified operation's required group"
     );
 }
 
 #[test]
-fn a_native_operation_cannot_omit_the_person_owner_from_its_policy_set() {
+fn a_classified_operation_cannot_omit_the_person_owner_from_its_policy_set() {
     let r = write(session(1));
-    // No caller assembles a native request's owners by hand, omitted or not.
+    // No caller assembles a classified request's owners by hand, omitted or not.
     assert_eq!(hand_built(&r).unwrap_err(), Invalid::Policy);
     let count = Cell::new(0);
-    // An owner outside the required form may hold a native policy, but its
-    // permit cannot stand in for the required owners it omits.
+    // An owner outside the required form may hold a classified policy, but
+    // its permit cannot stand in for the required owners it omits.
     let mut stranger = policy("local-admin");
     stranger.scope.application = r.application().cloned();
     stranger.scope.person = r.person();
@@ -318,7 +195,7 @@ fn a_native_operation_cannot_omit_the_person_owner_from_its_policy_set() {
     let missing = basis_for(&r, true);
     let report = inspect(
         &missing,
-        &Effect::<Read, Request>::from_bytes(r.clone(), vec![]),
+        &Effect::<request::Read, Asking>::from_bytes(r.clone(), vec![]),
         &Evidence::default(),
     );
     assert_eq!(report.decision, Decision::Undetermined);
@@ -336,45 +213,6 @@ fn a_native_operation_cannot_omit_the_person_owner_from_its_policy_set() {
 }
 
 #[test]
-fn an_explicit_public_output_works_without_any_fabricated_person_or_key() {
-    let resource = ResourceIdentity::lend(person(6), id("on-air"));
-    for actor in [
-        Actor::Anonymous,
-        session(1),
-        Actor::Key { key: person(4) },
-        Actor::Bearer {
-            issuer: person(6),
-            id: AuthorityId::from_bytes([3; 32]),
-        },
-    ] {
-        let r = request_(
-            actor,
-            Subject::None,
-            AuthorityUse::Public,
-            NativeOperation::ReadPublicOutput,
-            resource.clone(),
-        )
-        .unwrap();
-        let b = basis_for(&r, false);
-        assert_eq!(b.policies().len(), 1);
-        let i = Ingress::new(
-            actor,
-            Subject::None,
-            AuthorityUse::Public,
-            NativeOperation::ReadPublicOutput,
-            resource.clone(),
-        );
-        let count = Cell::new(0);
-        let record = run(Ok(r), &i, &b, &count).unwrap();
-        assert_eq!(count.get(), 1);
-        assert_eq!(record.exercise.subject(), Subject::None);
-        let wire = serde_json::to_vec(&record).unwrap();
-        let restored: DecisionRecord<Request> = serde_json::from_slice(&wire).unwrap();
-        assert_eq!(restored.replay(&b, &Evidence::default()).unwrap(), record);
-    }
-}
-
-#[test]
 fn personal_authority_subject_and_actual_target_are_independent_ingress_bindings() {
     let r = write(session(1));
     let b = basis_for(&r, false);
@@ -383,7 +221,7 @@ fn personal_authority_subject_and_actual_target_are_independent_ingress_bindings
         session(1),
         subject(),
         AuthorityUse::Personal,
-        NativeOperation::AppendRecord,
+        Op::Write,
         part(),
     )
     .unwrap();
@@ -396,7 +234,7 @@ fn personal_authority_subject_and_actual_target_are_independent_ingress_bindings
         session(1),
         wrong_subject,
         AuthorityUse::Application(app()),
-        NativeOperation::AppendRecord,
+        Op::Write,
         part(),
     )
     .unwrap();
@@ -410,82 +248,72 @@ fn personal_authority_subject_and_actual_target_are_independent_ingress_bindings
                 person: person(2)
             },
             AuthorityUse::Application(app()),
-            NativeOperation::AppendRecord,
+            Op::Write,
             part()
         )
         .is_err()
     );
 }
 
+/// A resource another key owns needs that key's agreement as well as the
+/// subject's: the kernel names it from the vocabulary's owner.
 #[test]
-fn public_target_substitution_is_stopped_by_ingress_even_under_the_same_lender() {
-    let a = ResourceIdentity::lend(person(6), id("on-air"));
-    let b = ResourceIdentity::lend(person(6), id("other-output"));
+fn a_key_owned_resource_requires_its_holders_agreement() {
+    let reader = vocabulary::app(1, Class::Reader);
     let r = request_(
-        Actor::Anonymous,
-        Subject::None,
-        AuthorityUse::Public,
-        NativeOperation::ReadPublicOutput,
-        b,
+        session(1),
+        subject(),
+        AuthorityUse::Application(reader.clone()),
+        Op::Read,
+        vocabulary::shared(person(6)),
     )
     .unwrap();
-    let basis = basis_for(&r, false);
-    let count = Cell::new(0);
-    let i = Ingress::new(
-        Actor::Anonymous,
-        Subject::None,
-        AuthorityUse::Public,
-        NativeOperation::ReadPublicOutput,
-        a,
+    let owners: Vec<_> = r.required_owners().unwrap().into_iter().collect();
+    assert_eq!(owners.len(), 2);
+    let holder = AuthorityId::from_bytes(*person(6).bytes()).hex();
+    assert!(
+        owners
+            .iter()
+            .any(|o| o.as_str() == format!("lender:{holder}"))
     );
-    assert!(run(Ok(r), &i, &basis, &count).is_err());
-    assert_eq!(count.get(), 0);
+    let i = Ingress::new(
+        session(1),
+        subject(),
+        AuthorityUse::Application(reader),
+        Op::Read,
+        vocabulary::shared(person(6)),
+    );
+    let count = Cell::new(0);
+    run(Ok(r.clone()), &i, &basis_for(&r, false), &count).unwrap();
+    assert_eq!(count.get(), 1);
 }
 
 #[test]
-fn visits_are_their_own_subject_and_never_reach_another_host_or_group_record() {
-    let s = Subject::Visit {
-        group: group(),
-        visit: AuthorityId::from_bytes([7; 32]),
-        host: person(6),
-        guest: person(8),
-    };
-    let authority = AuthorityUse::Personal;
-    let actor = Actor::Key { key: person(8) };
-    let resource = ResourceIdentity::lend(person(6), id("film"));
-    let r = request_(
-        actor,
-        s,
-        authority.clone(),
-        NativeOperation::UseLend,
-        resource.clone(),
-    )
-    .unwrap();
-    let b = basis_for(&r, false);
-    let c = Cell::new(0);
-    run(
-        Ok(r),
-        &Ingress::new(
-            actor,
-            s,
-            authority.clone(),
-            NativeOperation::UseLend,
-            resource,
-        ),
-        &b,
-        &c,
-    )
-    .unwrap();
-    assert_eq!(c.get(), 1);
-    assert!(
+fn a_target_substitution_is_stopped_by_ingress() {
+    let reader = vocabulary::app(1, Class::Reader);
+    let asked = |owner| {
         request_(
-            actor,
-            s,
-            authority.clone(),
-            NativeOperation::UseLend,
-            ResourceIdentity::lend(person(9), id("film"))
+            session(1),
+            subject(),
+            AuthorityUse::Application(reader.clone()),
+            Op::Read,
+            vocabulary::shared(person(owner)),
         )
-        .is_err()
+    };
+    // The basis permits the request's own target, so only ingress can refuse.
+    let r = asked(6).unwrap();
+    let basis = basis_for(&r, false);
+    let count = Cell::new(0);
+    let i = Ingress::new(
+        session(1),
+        subject(),
+        AuthorityUse::Application(reader.clone()),
+        Op::Read,
+        vocabulary::shared(person(7)),
     );
-    assert!(request_(actor, s, authority, NativeOperation::AppendRecord, part()).is_err());
+    assert!(run(Ok(r), &i, &basis, &count).is_err());
+    assert_eq!(count.get(), 0);
+    let ok = asked(7).unwrap();
+    run(Ok(ok.clone()), &i, &basis_for(&ok, false), &count).unwrap();
+    assert_eq!(count.get(), 1);
 }

@@ -15,5 +15,6 @@ pub mod lend;
 pub mod pass;
 mod rule;
 mod schema;
+pub mod vocabulary;
 pub use history::*;
 pub use schema::*;

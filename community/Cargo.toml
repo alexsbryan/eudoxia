@@ -13,6 +13,10 @@ description = "Eudoxia's community profile: one interpreter of group history, an
 eudoxia = { path = "..", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 
+[dev-dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+
 [lints.rust]
 unsafe_code = "forbid"
 

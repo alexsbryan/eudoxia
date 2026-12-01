@@ -16,7 +16,6 @@ mod encoding;
 mod identity;
 mod judge;
 mod model;
-mod native;
 mod profile;
 mod record;
 mod rules;
@@ -44,9 +43,6 @@ pub use model::{
     Basis, Evidence, Exercise, Fingerprint, Id, Interval, Invalid, Obligation, Owner, OwnerProof,
     Phase, Principal,
 };
-pub use native::{
-    ApplicationClass, AuthorityRealm, Native, NativeOperation, ResourceDefinition, ResourceKind,
-};
 pub use profile::{
     AdmissionTime, ApprovalRule, Claim, Codec, Coverage, DecodeError, Fact, FactState,
     NativeEvidence, ObservationError, Policy, Purpose, Recheck, RootInterpreter, Scope, SourceRef,
@@ -58,4 +54,6 @@ pub use scaffold::{
     Ready, ResourceGuard, TransitionError, with_resource,
 };
 pub use statement::{NativeStatement, ParsedStatement, VerifiedStatement};
-pub use vocabulary::{Binding, Closed, Encoder, ResourceOwner, Shape, Vocabulary};
+pub use vocabulary::{
+    Binding, Closed, Encoder, Nothing, ResourceOwner, Shape, Unclassified, Vocabulary,
+};

@@ -1449,7 +1449,11 @@ fn family(index: usize, tally: &mut Tally) -> u64 {
     hash
 }
 
-/// Plant: a redemption counted though a newer Invite had closed its own.
+/// Plants, each turning a digest: a redemption counted though a newer
+/// Invite had closed its own; a line counted as before another on a fork's
+/// other branch; a binding found inside a proof kept for a key whose
+/// binding rests on itself, whether by an Admit of it, by the key that
+/// Admit stands as, or by the key the redeemed Invite stands as.
 #[test]
 fn every_answer_of_every_generated_history_is_as_recorded() {
     let mut tally = Tally::new();

@@ -21,6 +21,8 @@ use core::cell::{OnceCell, RefCell};
 use core::fmt::Debug;
 use serde::Serialize;
 
+#[path = "chains.rs"]
+mod chains;
 #[path = "guest.rs"]
 mod guest;
 pub use guest::{GUESTS_DEFAULT, GUESTS_MOST, VISIT_LONGEST};
@@ -334,30 +336,41 @@ pub struct Community<'a, C: Vocabulary> {
     roots: &'a Roots<C>,
     evidence: &'a Evidence<C>,
     within: Option<BTreeSet<Id<C>>>,
-    memo: Memo<C>,
+    memo: Memo<'a, C>,
 }
 /// What one interpreter has resolved over its fixed held set, so a fold of
-/// every statement resolves the office, the exits, each key's binding and
-/// support, and each chain's coverage once (P8). Each is a pure function of
-/// the roots and the held set; only top-level calls (no cycle marks) keep.
-struct Memo<C: Vocabulary> {
+/// every statement walks each chain, proves each Admit, and resolves the
+/// office, the exits, each key's binding and support, and each chain's
+/// coverage once (P8). Each is a pure function of the roots and the held
+/// set. A binding found inside a proof is kept only for a key no proof of
+/// whose binding can ask for it again (`tangled`): there a cycle mark cannot
+/// have shaped it.
+struct Memo<'a, C: Vocabulary> {
+    chains: OnceCell<chains::Chains<'a, C>>,
+    tangled: OnceCell<BTreeSet<&'a str>>,
     office: OnceCell<OfficeResult<C>>,
     exits: OnceCell<Vec<SourceExit<C>>>,
     fills: OnceCell<guest::Fills<C>>,
+    members: OnceCell<BTreeMap<String, Member<C>>>,
     bound: Kept<String, Judged<C, Member<C>>>,
+    proved: Kept<(String, Ref<C>), Judged<C, Member<C>>>,
     support: Kept<String, Judged<C, BTreeSet<Id<C>>>>,
     coverage: Kept<Heads<C>, Rc<DataCoverage<C>>>,
 }
 type Kept<K, T> = RefCell<BTreeMap<K, T>>;
 /// A chain's key and the heads its coverage is read from.
 type Heads<C> = (String, Vec<Id<C>>);
-impl<C: Vocabulary> Default for Memo<C> {
+impl<C: Vocabulary> Default for Memo<'_, C> {
     fn default() -> Self {
         Self {
+            chains: OnceCell::new(),
+            tangled: OnceCell::new(),
             office: OnceCell::new(),
             exits: OnceCell::new(),
             fills: OnceCell::new(),
+            members: OnceCell::new(),
             bound: RefCell::default(),
+            proved: RefCell::default(),
             support: RefCell::default(),
             coverage: RefCell::default(),
         }
@@ -470,27 +483,18 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     /// G2: an authority act counts only with its author's chain held from
     /// the first line to it.
     fn chained(&self, op: &Statement<C>) -> Judged<C, ()> {
-        let mut at = op.prev.clone();
-        let mut seen = BTreeSet::new();
-        while let Some(id) = at {
-            if !seen.insert(id.clone()) {
-                return refused(SourceFault::Cycle);
-            }
-            at = self.get(&id)?.prev.clone();
+        let Some(prev) = &op.prev else {
+            return Ok(());
+        };
+        match self.chains().end(prev) {
+            Some(end) => end.clone(),
+            None => self.get(prev).map(drop),
         }
-        Ok(())
     }
     /// Whether `ancestor` is on `op`'s own chain before it.
     fn descends(&self, ancestor: &Id<C>, op: &Statement<C>) -> bool {
-        let mut at = op.prev.clone();
-        let mut seen = BTreeSet::new();
-        while let Some(id) = at.filter(|id| seen.insert(id.clone())) {
-            if id == *ancestor {
-                return true;
-            }
-            at = self.lookup(&id).and_then(|p| p.prev.clone());
-        }
-        false
+        let chains = self.chains();
+        (op.prev.as_ref()).is_some_and(|prev| chains.reaches(prev, ancestor))
     }
     fn person(
         &self,
@@ -507,7 +511,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     }
     /// G1: a key's binding is the roots' or its counting Admits', never cited.
     fn bound(&self, key: &str, seen: &mut BTreeSet<(String, Ref<C>)>) -> Judged<C, Member<C>> {
-        if !seen.is_empty() {
+        if !seen.is_empty() && self.tangled(key) {
             return self.binding_of(key, seen);
         }
         kept(&self.memo.bound, key.into(), || self.binding_of(key, seen))
@@ -517,10 +521,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             return Ok(member.clone());
         }
         let mut first = None;
-        for (id, op) in self.held() {
-            if !matches!(&op.act, Act::Admit { key: target, .. } if target == key) {
-                continue;
-            }
+        for &id in self.chains().admits(key) {
             match self.checked_binding(key, &AuthorityRef::Act(id.clone()), seen) {
                 Ok(member) => return Ok(member),
                 Err(failure) => {
@@ -568,6 +569,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         id: &Id<C>,
         seen: &mut BTreeSet<(String, Ref<C>)>,
     ) -> Judged<C, Member<C>> {
+        chains::proof();
         let op = self.get(id)?;
         let Act::Admit {
             person,
@@ -629,10 +631,8 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if !self.descends(invite, admit) {
             return refused(SourceFault::Invitation);
         }
-        for (newer, candidate) in self.held() {
+        for &(newer, candidate) in self.chains().invites(&admit.author) {
             if newer == invite
-                || candidate.author != admit.author
-                || !matches!(candidate.act, Act::Invite { .. })
                 || !self.descends(invite, candidate)
                 || self.invitation(newer, &mut BTreeSet::new()).is_err()
             {
@@ -660,14 +660,25 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         source: &Ref<C>,
         seen: &mut BTreeSet<(String, Ref<C>)>,
     ) -> Judged<C, Member<C>> {
+        if !seen.is_empty() && self.tangled(key) {
+            return self.proved(key, source, seen);
+        }
+        let proof = (key.into(), source.clone());
+        kept(&self.memo.proved, proof, || self.proved(key, source, seen))
+    }
+    fn proved(
+        &self,
+        key: &str,
+        source: &Ref<C>,
+        seen: &mut BTreeSet<(String, Ref<C>)>,
+    ) -> Judged<C, Member<C>> {
         let member = self.binding(key, source, seen)?;
         let AuthorityRef::Act(id) = source else {
             return Ok(member);
         };
         let mut conflicts = BTreeSet::from([id.clone()]);
-        for (other_id, op) in self.held() {
-            if other_id == id || !matches!(&op.act, Act::Admit { key: target, .. } if target == key)
-            {
+        for &other_id in self.chains().admits(key) {
+            if other_id == id {
                 continue;
             }
             // A later attempt cannot invalidate the source it acknowledges.
@@ -695,7 +706,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
         Ok(member)
     }
-    fn raw_members(&self) -> BTreeMap<String, Member<C>> {
+    fn raw_members(&self) -> &BTreeMap<String, Member<C>> {
+        self.memo.members.get_or_init(|| self.every_binding())
+    }
+    fn every_binding(&self) -> BTreeMap<String, Member<C>> {
         let mut members = self.roots.members.clone();
         let mut conflicts = BTreeSet::new();
         for (id, op) in self.held() {
@@ -739,9 +753,9 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             let source = self.bound(key, &mut BTreeSet::new())?.source;
             self.identity_support(&source, seen)
         };
-        if !seen.is_empty() {
-            return support(seen);
-        }
+        // Kept whoever asks. Every failure below returns at once, so a
+        // support a cycle mark cuts short inside another's is one that,
+        // asked alone, comes round to its own mark: the same refusal.
         kept(&self.memo.support, key.into(), || support(seen))
     }
     fn identity_support(
@@ -1314,7 +1328,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             };
             if choice.snapshot.people.contains_key(&member.first)
                 || departed.contains(&member.first)
-                || base.cuts.iter().any(|cut| cut.key == key)
+                || base.cuts.iter().any(|cut| cut.key == *key)
             {
                 continue;
             }
@@ -1453,7 +1467,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         self.resolution().state.clone()
     }
     pub fn members(&self) -> BTreeMap<String, Member<C>> {
-        let mut members = self.raw_members();
+        let mut members = self.raw_members().clone();
         let resolution = self.resolution();
         let exits = self.final_exits();
         members.retain(|_, member| match &member.source {
@@ -1494,7 +1508,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         for cut in &whole {
             cuts.entry(cut.key.clone()).or_insert(cut.by.clone());
         }
-        let bound = self.raw_members();
+        let bound = self.raw_members().clone();
         let retracted = (bound.iter())
             .filter(|(_, member)| self.retracted(member, &whole, &resolution.support))
             .map(|(key, _)| key.clone())

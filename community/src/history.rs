@@ -342,12 +342,9 @@ pub struct Community<'a, C: Vocabulary> {
 /// every statement walks each chain, proves each Admit, and resolves the
 /// office, the exits, each key's binding and support, and each chain's
 /// coverage once (P8). Each is a pure function of the roots and the held
-/// set. A binding found inside a proof is kept only for a key no proof of
-/// whose binding can ask for it again (`tangled`): there a cycle mark cannot
-/// have shaped it.
+/// set.
 struct Memo<'a, C: Vocabulary> {
     chains: OnceCell<chains::Chains<'a, C>>,
-    tangled: OnceCell<BTreeSet<&'a str>>,
     office: OnceCell<OfficeResult<C>>,
     exits: OnceCell<Vec<SourceExit<C>>>,
     fills: OnceCell<guest::Fills<C>>,
@@ -356,10 +353,11 @@ struct Memo<'a, C: Vocabulary> {
     proved: Kept<(String, Ref<C>), Judged<C, Member<C>>>,
     support: Kept<String, Supported<C>>,
     coverage: Kept<Heads<C>, Rc<DataCoverage<C>>>,
-    /// Keys whose binding, or whose support, a settling walk is proving
-    /// now: asked again meanwhile, they are proved where asked.
-    settling: RefCell<BTreeSet<String>>,
-    supporting: RefCell<BTreeSet<String>>,
+    /// For each key in a knot, a number its knot's keys share and no other
+    /// key does, and its binding as shown inside the knot
+    /// ([`Community::untie`]).
+    knots: Kept<String, usize>,
+    shown: Kept<String, Judged<C, Member<C>>>,
 }
 type Kept<K, T> = RefCell<BTreeMap<K, T>>;
 /// A key's support, shared, or why it has none.
@@ -370,7 +368,6 @@ impl<C: Vocabulary> Default for Memo<'_, C> {
     fn default() -> Self {
         Self {
             chains: OnceCell::new(),
-            tangled: OnceCell::new(),
             office: OnceCell::new(),
             exits: OnceCell::new(),
             fills: OnceCell::new(),
@@ -379,8 +376,8 @@ impl<C: Vocabulary> Default for Memo<'_, C> {
             proved: RefCell::default(),
             support: RefCell::default(),
             coverage: RefCell::default(),
-            settling: RefCell::default(),
-            supporting: RefCell::default(),
+            knots: RefCell::default(),
+            shown: RefCell::default(),
         }
     }
 }
@@ -504,37 +501,136 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         let chains = self.chains();
         (op.prev.as_ref()).is_some_and(|prev| chains.reaches(prev, ancestor))
     }
-    fn person(
-        &self,
-        op: &'a Statement<C>,
-        seen: &mut BTreeSet<(String, Ref<C>)>,
-    ) -> Judged<C, Member<C>> {
+    /// The binding `op` counts under. `of`: the key whose binding is being
+    /// proved, if `op` is read for that proof.
+    fn person(&self, op: &'a Statement<C>, of: Option<&str>) -> Judged<C, Member<C>> {
         if op.delegated {
             return refused(SourceFault::Use);
         }
         if !op.readable {
             return refused(SourceFault::Version);
         }
-        self.bound(&op.stands_as, seen)
+        self.asked(&op.stands_as, of)
+    }
+    /// The binding of `key` as a proof of `of`'s binding reads it: as shown
+    /// so far if the two are in one knot (see [`Self::untie`]), otherwise
+    /// decided.
+    fn asked(&self, key: &str, of: Option<&str>) -> Judged<C, Member<C>> {
+        let knots = self.memo.knots.borrow();
+        if let Some(of) = of
+            && let Some(knot) = knots.get(key)
+            && knots.get(of) == Some(knot)
+        {
+            return self.memo.shown.borrow()[key].clone();
+        }
+        drop(knots);
+        self.bound(key)
     }
     /// G1: a key's binding is the roots' or its counting Admits', never cited.
-    fn bound(&self, key: &str, seen: &mut BTreeSet<(String, Ref<C>)>) -> Judged<C, Member<C>> {
-        if !seen.is_empty() && self.tangled(key) {
-            return self.binding_of(key, seen);
+    /// [`Self::decide`] is the one place a binding is decided: once per key,
+    /// after every binding its proof asks for, so a proof never asks for a
+    /// binding whose proof is under way.
+    fn bound(&self, key: &str) -> Judged<C, Member<C>> {
+        if let Some(found) = self.memo.bound.borrow().get(key) {
+            return found.clone();
         }
-        let kept_already = self.memo.bound.borrow().contains_key(key);
-        if seen.is_empty() && !kept_already && !self.memo.settling.borrow().contains(key) {
-            self.settle(self.rests(key));
-        }
-        kept(&self.memo.bound, key.into(), || self.binding_of(key, seen))
+        self.decide(key);
+        let decided = self.memo.bound.borrow().get(key).cloned();
+        decided.unwrap_or(refused(SourceFault::Binding))
     }
-    fn binding_of(&self, key: &str, seen: &mut BTreeSet<(String, Ref<C>)>) -> Judged<C, Member<C>> {
+    /// Decides the binding of `key` and of every key it rests on not yet
+    /// decided: [`chains::knots`] walks what each rests on with its own
+    /// stack and gives them knot by knot, each after every knot it rests on.
+    /// A key alone is proved once; a knot, keys whose bindings rest on one
+    /// another, is untied.
+    fn decide(&self, key: &str) {
+        let decided = |key: &str| {
+            self.memo.bound.borrow().contains_key(key) || self.memo.knots.borrow().contains_key(key)
+        };
+        let rests = |key: &str| {
+            let mut on = self.rests(key);
+            on.retain(|on| !decided(on));
+            on
+        };
+        for knot in chains::knots(key, rests) {
+            match knot.keys.as_slice() {
+                [alone] if !knot.tied => {
+                    let found = self.binding_of(alone);
+                    self.memo.bound.borrow_mut().insert((*alone).into(), found);
+                }
+                keys => self.untie(keys),
+            }
+        }
+    }
+    /// Decides a knot. Inside it, a proof reads another binding of the knot
+    /// as shown so far, and counts only on one shown to stand. Each key
+    /// starts unshown, as resting on itself (a cycle), and is proved again
+    /// each time a key it rests on is shown to stand: a key whose every
+    /// binding rests on itself, directly or through the knot, is never
+    /// shown to stand. Then each key not shown to stand starts unshown again
+    /// and is proved again each time a key it rests on is shown a refusal of
+    /// its own, so a refusal is the one its proof meets, not that it was
+    /// asked before. Last, each key's binding is decided by proofs that read
+    /// the knot as shown: a second Admit of a key, which a proof meets only
+    /// once the key is shown, can freeze it. The keys are proved in their
+    /// order, so a knot is decided the same whichever key was asked first.
+    fn untie(&self, knot: &[&str]) {
+        let index = self.memo.knots.borrow().len();
+        let mut leaning: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let keys: BTreeSet<&str> = knot.iter().copied().collect();
+        let unshown = || refused(SourceFault::Cycle);
+        for &key in knot {
+            self.memo.knots.borrow_mut().insert(key.into(), index);
+            self.memo.shown.borrow_mut().insert(key.into(), unshown());
+            for on in self.rests(key) {
+                if keys.contains(on) {
+                    leaning.entry(on).or_default().push(key);
+                }
+            }
+        }
+        let stand = self.show(keys.clone(), BTreeSet::new(), &leaning, Result::is_ok);
+        let fallen: BTreeSet<&str> = keys.difference(&stand).copied().collect();
+        for key in &fallen {
+            let mut shown = self.memo.shown.borrow_mut();
+            shown.insert((*key).into(), unshown());
+        }
+        self.show(fallen, stand, &leaning, |found| *found != unshown());
+        let decided: Vec<_> = (keys.iter())
+            .map(|key| (String::from(*key), self.binding_of(key)))
+            .collect();
+        self.memo.bound.borrow_mut().extend(decided);
+    }
+    /// Proves each key of `pending` and keeps what it shows, and proves
+    /// again each key resting on one whose proof `settles`, until none is
+    /// left. A key whose proof settles, or in `settled`, is proved no more,
+    /// so each is proved at most once more per key of the knot it rests on.
+    /// The keys settled.
+    fn show<'k>(
+        &self,
+        mut pending: BTreeSet<&'k str>,
+        mut settled: BTreeSet<&'k str>,
+        leaning: &BTreeMap<&'k str, Vec<&'k str>>,
+        settles: impl Fn(&Judged<C, Member<C>>) -> bool,
+    ) -> BTreeSet<&'k str> {
+        while let Some(key) = pending.pop_first() {
+            let found = self.binding_of(key);
+            let settles = settles(&found);
+            self.memo.shown.borrow_mut().insert(key.into(), found);
+            if settles {
+                settled.insert(key);
+                let lean = leaning.get(key).into_iter().flatten().copied();
+                pending.extend(lean.filter(|on| !settled.contains(on)));
+            }
+        }
+        settled
+    }
+    fn binding_of(&self, key: &str) -> Judged<C, Member<C>> {
         if let Some(member) = self.roots.members.get(key) {
             return Ok(member.clone());
         }
         let mut first = None;
         for &id in self.chains().admits(key) {
-            match self.checked_binding(key, &AuthorityRef::Act(id.clone()), seen) {
+            match self.checked_binding(key, &AuthorityRef::Act(id.clone())) {
                 Ok(member) => return Ok(member),
                 Err(failure) => {
                     first.get_or_insert(failure);
@@ -545,12 +641,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             why: SourceFault::Binding,
         }))
     }
-    fn binding(
-        &self,
-        key: &str,
-        source: &Ref<C>,
-        seen: &mut BTreeSet<(String, Ref<C>)>,
-    ) -> Judged<C, Member<C>> {
+    fn binding(&self, key: &str, source: &Ref<C>) -> Judged<C, Member<C>> {
         if *source == AuthorityRef::Genesis {
             return self
                 .roots
@@ -567,20 +658,9 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if self.roots.members.contains_key(key) {
             return refused(SourceFault::Rebound);
         }
-        let mark = (key.into(), source.clone());
-        if !seen.insert(mark.clone()) {
-            return refused(SourceFault::Cycle);
-        }
-        let result = self.admitted_binding(key, id, seen);
-        seen.remove(&mark);
-        result
+        self.admitted_binding(key, id)
     }
-    fn admitted_binding(
-        &self,
-        key: &str,
-        id: &Id<C>,
-        seen: &mut BTreeSet<(String, Ref<C>)>,
-    ) -> Judged<C, Member<C>> {
+    fn admitted_binding(&self, key: &str, id: &Id<C>) -> Judged<C, Member<C>> {
         chains::proof();
         let op = self.get(id)?;
         let Act::Admit {
@@ -596,7 +676,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             return refused(SourceFault::Binding);
         }
         self.chained(op)?;
-        let issuer = self.person(op, seen)?;
+        let issuer = self.person(op, Some(key))?;
         let Some(redemption) = redemption else {
             return refused(SourceFault::BareAdmit);
         };
@@ -607,8 +687,8 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if offered.author != op.author {
             return refused(SourceFault::Invitation);
         }
-        self.invitation(&redemption.invite, seen)?;
-        self.open_link(id, op, &redemption.invite)?;
+        self.invitation(&redemption.invite, Some(key))?;
+        self.open_link(key, id, op, &redemption.invite)?;
         if op.at >= *until {
             return refused(SourceFault::Expired);
         }
@@ -627,26 +707,32 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             source: AuthorityRef::Act(id.clone()),
         })
     }
-    fn invitation(&self, id: &Id<C>, seen: &mut BTreeSet<(String, Ref<C>)>) -> Judged<C, ()> {
+    fn invitation(&self, id: &Id<C>, of: Option<&str>) -> Judged<C, ()> {
         let op = self.get(id)?;
         if !matches!(op.act, Act::Invite { .. }) {
             return refused(SourceFault::Invitation);
         }
         self.chained(op)?;
-        self.person(op, seen)?;
+        self.person(op, of)?;
         Ok(())
     }
     /// The open link at an Admit's position is its issuer's newest Invite
     /// before it on the issuer's chain. Both are the issuer's lines, so only a
     /// fork of that chain makes a redemption concurrent with its close.
-    fn open_link(&self, id: &Id<C>, admit: &Statement<C>, invite: &Id<C>) -> Judged<C, ()> {
+    fn open_link(
+        &self,
+        key: &str,
+        id: &Id<C>,
+        admit: &Statement<C>,
+        invite: &Id<C>,
+    ) -> Judged<C, ()> {
         if !self.descends(invite, admit) {
             return refused(SourceFault::Invitation);
         }
         for &(newer, candidate) in self.chains().invites(&admit.author) {
             if newer == invite
                 || !self.descends(invite, candidate)
-                || self.invitation(newer, &mut BTreeSet::new()).is_err()
+                || self.invitation(newer, Some(key)).is_err()
             {
                 continue;
             }
@@ -668,12 +754,15 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if let AuthorityRef::Act(id) = source {
             rests.extend(self.line_rests(id));
         }
-        self.settle(rests);
-        self.checked_binding(key, source, &mut BTreeSet::new())
+        for on in rests {
+            let _ = self.bound(on);
+        }
+        self.checked_binding(key, source)
     }
-    /// The keys whose bindings a proof of `key`'s binding can ask for, at
-    /// once or through a fresh ask: those [`Self::line_rests`] gives for
-    /// each of its Admits. None for a root's key.
+    /// Every key whose binding a proof of `key`'s binding asks for: those
+    /// [`Self::line_rests`] gives for each of its Admits. None for a root's
+    /// key. [`Self::decide`] reads no other, so a key a proof asks for and
+    /// this leaves out would be proved inside another's proof.
     fn rests(&self, key: &str) -> Vec<&'a str> {
         if self.roots.members.contains_key(key) {
             return Vec::new();
@@ -700,54 +789,19 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         rests.extend(self.chains().invite_keys(&op.author));
         rests
     }
-    /// Proves the binding of each of `keys`, and first of each key it rests
-    /// on, deepest first, by a walk with its own stack. Each proof then
-    /// finds the bindings it asks for already kept, so how deep a proof
-    /// recurses does not grow with how long a line of keys, each let in by
-    /// the one before, the held set holds. Every answer kept is the one a
-    /// first ask from the top would keep; only the order of asking changes.
-    fn settle(&self, keys: Vec<&'a str>) {
-        let mut walked = BTreeSet::new();
-        let mut walk: Vec<(&'a str, bool)> = keys.into_iter().map(|key| (key, false)).collect();
-        while let Some((key, rested)) = walk.pop() {
-            let busy = |key: &str| {
-                self.memo.bound.borrow().contains_key(key)
-                    || self.memo.settling.borrow().contains(key)
-            };
-            if rested {
-                if !busy(key) {
-                    self.memo.settling.borrow_mut().insert(key.into());
-                    let _ = self.bound(key, &mut BTreeSet::new());
-                    self.memo.settling.borrow_mut().remove(key);
-                }
-                continue;
-            }
-            if busy(key) || !walked.insert(key) {
-                continue;
-            }
-            walk.push((key, true));
-            walk.extend(self.rests(key).into_iter().map(|on| (on, false)));
-        }
-    }
-    fn checked_binding(
-        &self,
-        key: &str,
-        source: &Ref<C>,
-        seen: &mut BTreeSet<(String, Ref<C>)>,
-    ) -> Judged<C, Member<C>> {
-        if !seen.is_empty() && self.tangled(key) {
-            return self.proved(key, source, seen);
+    /// A proof is kept once every binding it reads is decided: not while
+    /// its key's knot is being untied, whose bindings may yet be shown.
+    fn checked_binding(&self, key: &str, source: &Ref<C>) -> Judged<C, Member<C>> {
+        let untying = self.memo.knots.borrow().contains_key(key)
+            && !self.memo.bound.borrow().contains_key(key);
+        if untying {
+            return self.proved(key, source);
         }
         let proof = (key.into(), source.clone());
-        kept(&self.memo.proved, proof, || self.proved(key, source, seen))
+        kept(&self.memo.proved, proof, || self.proved(key, source))
     }
-    fn proved(
-        &self,
-        key: &str,
-        source: &Ref<C>,
-        seen: &mut BTreeSet<(String, Ref<C>)>,
-    ) -> Judged<C, Member<C>> {
-        let member = self.binding(key, source, seen)?;
+    fn proved(&self, key: &str, source: &Ref<C>) -> Judged<C, Member<C>> {
+        let member = self.binding(key, source)?;
         let AuthorityRef::Act(id) = source else {
             return Ok(member);
         };
@@ -761,7 +815,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 continue;
             }
             let other_source = AuthorityRef::Act(other_id.clone());
-            let Ok(other) = self.binding(key, &other_source, seen) else {
+            let Ok(other) = self.binding(key, &other_source) else {
                 continue;
             };
             if self.known_dependency(other_id, id) {
@@ -819,97 +873,69 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
     }
     /// The lines a key's binding rests on: its Admit, that Admit's invite, and
-    /// their issuer's own binding, recursively.
-    /// Kept once per key and shared: a support links the supports it takes
-    /// in rather than copying them.
-    fn key_support(&self, key: &str, seen: &mut BTreeSet<Ref<C>>) -> Supported<C> {
-        if self.roots.members.contains_key(key) {
-            return Ok(Rc::default());
-        }
-        let support = |seen: &mut BTreeSet<Ref<C>>| {
-            let source = self.bound(key, &mut BTreeSet::new())?.source;
-            self.identity_support(&source, seen)
-        };
-        let kept_already = self.memo.support.borrow().contains_key(key);
-        if !kept_already && !self.memo.supporting.borrow().contains(key) {
-            self.support_first(self.support_rests(key));
-        }
-        // Kept whoever asks. Every failure below returns at once, so a
-        // support a cycle mark cuts short inside another's is one that,
-        // asked alone, comes round to its own mark: the same refusal.
-        kept(&self.memo.support, key.into(), || support(seen))
-    }
-    /// The keys whose support `key`'s support takes in: the author of the
-    /// line that binds it, and of the line that line redeems.
-    fn support_rests(&self, key: &str) -> Vec<&'a str> {
-        if self.roots.members.contains_key(key) {
-            return Vec::new();
-        }
-        let Ok(member) = self.bound(key, &mut BTreeSet::new()) else {
-            return Vec::new();
-        };
-        let AuthorityRef::Act(id) = member.source else {
-            return Vec::new();
-        };
-        let Some(op) = self.lookup(&id) else {
-            return Vec::new();
-        };
-        let mut rests = vec![op.author.as_str()];
-        if let Act::Admit {
-            redemption: Some(r),
-            ..
-        } = &op.act
-            && let Some(redeemed) = self.lookup(&r.invite)
-        {
-            rests.push(redeemed.author.as_str());
-        }
-        rests
-    }
-    /// What [`Self::settle`] is for bindings, for supports: each key's
-    /// support kept before a support that takes it in is asked for.
-    fn support_first(&self, keys: Vec<&'a str>) {
-        let mut walked = BTreeSet::new();
-        let mut walk: Vec<(&'a str, bool)> = keys.into_iter().map(|key| (key, false)).collect();
-        while let Some((key, rested)) = walk.pop() {
-            let busy = |key: &str| {
-                self.memo.support.borrow().contains_key(key)
-                    || self.memo.supporting.borrow().contains(key)
+    /// their issuer's own binding, back to the roots. Kept once per key and
+    /// shared: a support links its author's rather than copying it.
+    /// The walk follows each binding's author with its own stack, to a key
+    /// whose support is known, a root, or a failure; a key met twice has a
+    /// binding that rests on itself, and no support (a cycle). Each key on
+    /// the way is given its support from the far end back.
+    fn key_support(&self, key: &str) -> Supported<C> {
+        let mut way: Vec<(&str, Id<C>, &'a Statement<C>)> = Vec::new();
+        let mut met = BTreeSet::new();
+        let mut at = key;
+        let end: Supported<C> = loop {
+            if self.roots.members.contains_key(at) {
+                break Ok(Rc::default());
+            }
+            if let Some(known) = self.memo.support.borrow().get(at) {
+                break known.clone();
+            }
+            if !met.insert(at) {
+                break refused(SourceFault::Cycle);
+            }
+            let source = match self.bound(at) {
+                Ok(member) => member.source,
+                Err(failure) => break Err(failure),
             };
-            if rested {
-                if !busy(key) {
-                    self.memo.supporting.borrow_mut().insert(key.into());
-                    let _ = self.key_support(key, &mut BTreeSet::new());
-                    self.memo.supporting.borrow_mut().remove(key);
-                }
-                continue;
-            }
-            if busy(key) || !walked.insert(key) {
-                continue;
-            }
-            walk.push((key, true));
-            walk.extend(self.support_rests(key).into_iter().map(|on| (on, false)));
-        }
-    }
-    fn identity_support(&self, source: &Ref<C>, seen: &mut BTreeSet<Ref<C>>) -> Supported<C> {
-        let AuthorityRef::Act(id) = source else {
-            return Ok(Rc::default());
+            let AuthorityRef::Act(id) = source else {
+                break Ok(Rc::default());
+            };
+            let op = match self.get(&id) {
+                Ok(op) => op,
+                Err(failure) => break Err(failure),
+            };
+            way.push((at, id, op));
+            at = &op.author;
         };
-        if !seen.insert(source.clone()) {
-            return refused(SourceFault::Cycle);
+        let mut below = end;
+        for (key, id, op) in way.into_iter().rev() {
+            below = below.and_then(|author| self.own_support(&id, op, author));
+            (self.memo.support.borrow_mut()).insert(key.into(), below.clone());
         }
-        let op = self.get(id)?;
+        below
+    }
+    /// A support from its own line, `id`, and its author's: and for an
+    /// Admit, the support of the Invite it redeems, which is its author's.
+    fn own_support(
+        &self,
+        id: &Id<C>,
+        op: &Statement<C>,
+        author: Rc<Support<Id<C>>>,
+    ) -> Supported<C> {
         let mut support = Support::of(id.clone());
-        support.on.push(self.key_support(&op.author, seen)?);
         if let Act::Admit {
             redemption: Some(r),
             ..
         } = &op.act
         {
-            support
-                .on
-                .push(self.identity_support(&AuthorityRef::Act(r.invite.clone()), seen)?);
+            self.get(&r.invite)?;
+            let mut invite = Support::of(r.invite.clone());
+            invite.on.push(author.clone());
+            support.on.push(author);
+            support.on.push(Rc::new(invite));
+        } else {
+            support.on.push(author);
         }
-        seen.remove(source);
         Ok(Rc::new(support))
     }
     /// Every id a statement names: its previous line, then what its act names.
@@ -996,7 +1022,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     /// The lines a statement rests on: itself and its key's support.
     fn checked(&self, id: &Id<C>) -> Supported<C> {
         let op = self.get(id)?;
-        self.key_support(&op.stands_as, &mut BTreeSet::new())
+        self.key_support(&op.stands_as)
     }
     /// A cut retracts its key's lines outside its `through` coverage, except a
     /// line that supports the cut's own power: without that exemption a cut
@@ -1075,7 +1101,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     /// A Remove of a key of the signer's own person: always lawful.
     fn exit(&self, id: &Id<C>) -> Judged<C, SourceExit<C>> {
         let op = self.get(id)?;
-        let person = self.person(op, &mut BTreeSet::new())?;
+        let person = self.person(op, None)?;
         let Act::Remove { key, through } = &op.act else {
             return refused(SourceFault::Use);
         };
@@ -1153,13 +1179,13 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if op.author != holder {
             return refused(SourceFault::Office);
         }
-        let actor = self.person(op, &mut BTreeSet::new())?;
+        let actor = self.person(op, None)?;
         if !C::computer(&actor.device) {
             return refused(SourceFault::Computer);
         }
         match &op.act {
             Act::HandOn { key } => {
-                let recipient = self.bound(key, &mut BTreeSet::new())?;
+                let recipient = self.bound(key)?;
                 if !C::computer(&recipient.device) {
                     return refused(SourceFault::Computer);
                 }
@@ -1169,7 +1195,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 Ok(Step::HandOn(key.clone()))
             }
             Act::Remove { key, through } => {
-                let removed = self.bound(key, &mut BTreeSet::new())?;
+                let removed = self.bound(key)?;
                 if removed.first == actor.first {
                     return refused(SourceFault::Use);
                 }
@@ -1286,12 +1312,11 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                                 selected.insert(id.clone());
                                 let mut support = node.support.clone();
                                 support.extend([id.clone(), accept.clone()]);
-                                let recipient = self.key_support(&key, &mut BTreeSet::new());
+                                let recipient = self.key_support(&key);
                                 if let Ok(recipient) = recipient {
                                     support.extend(recipient.lines().iter().cloned());
                                 }
-                                let person =
-                                    self.bound(&key, &mut BTreeSet::new()).map(|m| m.first);
+                                let person = self.bound(&key).map(|m| m.first);
                                 break Reached::Next(OfficeNode {
                                     source: AuthorityRef::Act(id.clone()),
                                     person: person.unwrap_or_else(|_| key.clone()),
@@ -1407,7 +1432,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     ) -> Judged<C, RecoveryPlan<'a, C>> {
         let op = self.get(proposal)?;
         self.chained(op)?;
-        let actor = self.person(op, &mut BTreeSet::new())?;
+        let actor = self.person(op, None)?;
         let Act::Change(AuthorityChange::RecoveryProposal { choice }) = &op.act else {
             return refused(SourceFault::Recovery);
         };
@@ -1426,7 +1451,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if people::<C>(&members) != choice.snapshot.people {
             return refused(SourceFault::Snapshot);
         }
-        let target = self.bound(&choice.target, &mut BTreeSet::new())?;
+        let target = self.bound(&choice.target)?;
         if !C::computer(&target.device) || !members.contains_key(&choice.target) {
             return refused(SourceFault::Computer);
         }
@@ -1508,7 +1533,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             return refused(SourceFault::Recovery);
         }
         self.chained(op)?;
-        let actor = self.person(op, &mut BTreeSet::new())?;
+        let actor = self.person(op, None)?;
         self.allowed_by_cuts(vote, &base.cuts, &base.support)?;
         if !plan.eligible.contains(&actor.first) {
             return refused(SourceFault::Recovery);
@@ -1518,7 +1543,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     fn recovery_node(&self, id: &Id<C>, base: &OfficeNode<C>) -> Judged<C, OfficeNode<C>> {
         let op = self.get(id)?;
         self.chained(op)?;
-        let actor = self.person(op, &mut BTreeSet::new())?;
+        let actor = self.person(op, None)?;
         let Act::Change(AuthorityChange::RecoveryCommit {
             proposal,
             votes,
@@ -1552,7 +1577,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 return refused(SourceFault::Recovery);
             }
             support.insert(vote.clone());
-            let voter = self.key_support(&self.get(vote)?.author, &mut BTreeSet::new())?;
+            let voter = self.key_support(&self.get(vote)?.author)?;
             support.extend(voter.lines().iter().cloned());
         }
         if !missing.is_empty() {
@@ -1565,7 +1590,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             return refused(SourceFault::Recovery);
         }
         support.extend(plan.choice.departed.iter().cloned());
-        let author = self.key_support(&op.author, &mut BTreeSet::new())?;
+        let author = self.key_support(&op.author)?;
         support.extend(author.lines().iter().cloned());
         support.insert(id.clone());
         Ok(OfficeNode {
@@ -1697,7 +1722,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     /// standing after the whole held set's office, cuts and exits.
     pub fn assess(&self, id: &Id<C>) -> Judged<C, ()> {
         let op = self.get(id)?;
-        let actor = self.person(op, &mut BTreeSet::new())?;
+        let actor = self.person(op, None)?;
         let resolution = self.resolution();
         self.allowed_by_cuts(id, &resolution.cuts, &resolution.support)?;
         // An exit counts whatever another exit says (`exits`).
@@ -1723,7 +1748,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 replacement,
             } => {
                 let target = self.get(corrects)?;
-                let author = self.person(target, &mut BTreeSet::new())?;
+                let author = self.person(target, None)?;
                 if author.first != actor.first {
                     return refused(SourceFault::Correction);
                 }
@@ -1753,7 +1778,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 }
                 Ok(())
             }
-            Act::Invite { .. } => self.invitation(id, &mut BTreeSet::new()),
+            Act::Invite { .. } => self.invitation(id, None),
             Act::Admit { key, .. } => self.identity(key, &AuthorityRef::Act(id.clone())).map(drop),
             Act::Accept { .. } => self.chained(op),
             Act::Fill { .. } if !C::computer(&actor.device) => refused(SourceFault::Computer),
@@ -1774,7 +1799,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 if let Act::HandOn { key } | Act::Remove { key, .. } = &op.act
                     && *key != op.author
                 {
-                    self.bound(key, &mut BTreeSet::new())?;
+                    self.bound(key)?;
                 }
                 if let Some(failure) = office_failure(&resolution.state) {
                     return Err(failure);

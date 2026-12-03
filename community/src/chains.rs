@@ -165,90 +165,65 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
         chains
     }
-    /// Whether a proof of `key`'s binding can come to ask for that binding
-    /// again. Every other key's binding is one answer whatever proof asks.
-    pub(super) fn tangled(&self, key: &str) -> bool {
-        let tangled = self.memo.tangled.get_or_init(|| self.knots());
-        tangled.contains(key)
-    }
-    /// A key's binding rests on the key each Admit of it stands as, and on
-    /// the key the line that Admit redeems stands as: the bindings its proof
-    /// asks for. The roots' keys rest on none.
-    fn knots(&self) -> BTreeSet<&'a str> {
-        let mut knots = Knots {
-            rests: BTreeMap::new(),
-            low: BTreeMap::new(),
-            open: Vec::new(),
-            tangled: BTreeSet::new(),
-        };
-        for (key, admits) in &self.chains().admits {
-            if self.roots.members.contains_key(*key) {
-                continue;
-            }
-            let on = knots.rests.entry(key).or_default();
-            for admit in admits {
-                let Some(op) = self.lookup(admit) else {
-                    continue;
-                };
-                on.push(op.stands_as.as_str());
-                if let Act::Admit {
-                    redemption: Some(r),
-                    ..
-                } = &op.act
-                    && let Some(redeemed) = self.lookup(&r.invite)
-                {
-                    on.push(redeemed.stands_as.as_str());
-                }
-            }
-        }
-        let keys: Vec<&'a str> = knots.rests.keys().copied().collect();
-        for key in keys {
-            if !knots.low.contains_key(key) {
-                knots.visit(key);
-            }
-        }
-        knots.tangled
-    }
 }
 
-/// The keys that rest on themselves, by a walk that closes each knot of
-/// keys resting on one another as it leaves the knot's first key.
+/// The keys `start` rests on, through `rests`, and `start` itself, in knots:
+/// each knot the keys that rest on one another, given after every knot its
+/// keys rest on. A key alone is a knot of one unless it rests on itself.
+/// One walk with its own stack, so its depth is not the length of a line
+/// of keys or of a loop of them.
+pub(super) fn knots<'k>(start: &'k str, rests: impl Fn(&'k str) -> Vec<&'k str>) -> Vec<Knot<'k>> {
+    let mut knots = Knots {
+        rests: BTreeMap::new(),
+        low: BTreeMap::new(),
+        open: Vec::new(),
+        closed: Vec::new(),
+    };
+    let mut frames = vec![knots.enter(start, &rests)];
+    while let Some(frame) = frames.last_mut() {
+        if let Some(&on) = knots.rests[frame.key].get(frame.next) {
+            frame.next += 1;
+            match knots.low.get(on) {
+                Some(low) => frame.low = frame.low.min(*low),
+                None => {
+                    let entered = knots.enter(on, &rests);
+                    frames.push(entered);
+                }
+            }
+            continue;
+        }
+        let Some(done) = frames.pop() else { break };
+        let reached = knots.leave(&done);
+        if let Some(parent) = frames.last_mut() {
+            parent.low = parent.low.min(reached);
+        }
+    }
+    knots.closed
+}
+
+/// Keys whose bindings rest on one another: more than one, or one that
+/// rests on itself.
+pub(super) struct Knot<'k> {
+    pub(super) keys: Vec<&'k str>,
+    pub(super) tied: bool,
+}
+
+/// Tarjan's walk: it closes each knot of keys resting on one another as it
+/// leaves the knot's first key, and only once it has closed every knot
+/// those keys rest on.
 struct Knots<'k> {
     rests: BTreeMap<&'k str, Vec<&'k str>>,
     /// The earliest key still open that each visited key reaches; past
     /// every key once its knot is closed.
     low: BTreeMap<&'k str, usize>,
     open: Vec<&'k str>,
-    tangled: BTreeSet<&'k str>,
+    closed: Vec<Knot<'k>>,
 }
 impl<'k> Knots<'k> {
-    /// Visits `start` and every key it rests on not yet visited, by a walk
-    /// with its own stack, so its depth is not the length of a line of keys.
-    fn visit(&mut self, start: &'k str) {
-        let mut frames = vec![self.enter(start)];
-        while let Some(frame) = frames.last_mut() {
-            let rests = self.rests.get(frame.key).map_or(&[][..], Vec::as_slice);
-            if let Some(&on) = rests.get(frame.next) {
-                frame.next += 1;
-                match self.low.get(on) {
-                    Some(low) => frame.low = frame.low.min(*low),
-                    None => {
-                        let entered = self.enter(on);
-                        frames.push(entered);
-                    }
-                }
-                continue;
-            }
-            let Some(done) = frames.pop() else { break };
-            let reached = self.leave(&done);
-            if let Some(parent) = frames.last_mut() {
-                parent.low = parent.low.min(reached);
-            }
-        }
-    }
-    fn enter(&mut self, key: &'k str) -> Frame<'k> {
+    fn enter(&mut self, key: &'k str, rests: impl Fn(&'k str) -> Vec<&'k str>) -> Frame<'k> {
         let index = self.low.len();
         self.low.insert(key, index);
+        self.rests.insert(key, rests(key));
         self.open.push(key);
         Frame {
             key,
@@ -268,14 +243,12 @@ impl<'k> Knots<'k> {
             return low;
         }
         let from = self.open.iter().rposition(|open| *open == key);
-        let knot = self.open.split_off(from.unwrap_or(0));
-        let alone = knot.len() == 1 && !self.rests.get(key).is_some_and(|on| on.contains(&key));
-        for key in knot {
+        let keys = self.open.split_off(from.unwrap_or(0));
+        let tied = keys.len() > 1 || self.rests[key].contains(&key);
+        for key in &keys {
             self.low.insert(key, usize::MAX);
-            if !alone {
-                self.tangled.insert(key);
-            }
         }
+        self.closed.push(Knot { keys, tied });
         usize::MAX
     }
 }

@@ -27,6 +27,8 @@ pub(super) struct Chains<'a, C: Vocabulary> {
     ends: Vec<Judged<C, ()>>,
     admits: BTreeMap<&'a str, Vec<&'a Id<C>>>,
     invites: BTreeMap<&'a str, Vec<Line<'a, C>>>,
+    /// The keys each author's held Invites stand as, each once.
+    invite_keys: BTreeMap<&'a str, Vec<&'a str>>,
 }
 
 impl<'a, C: Vocabulary> Chains<'a, C> {
@@ -49,6 +51,10 @@ impl<'a, C: Vocabulary> Chains<'a, C> {
     /// The held Invites `author` wrote, in the held set's order.
     pub(super) fn invites(&self, author: &str) -> &[Line<'a, C>] {
         self.invites.get(author).map_or(&[], Vec::as_slice)
+    }
+    /// The keys `author`'s held Invites stand as, each once.
+    pub(super) fn invite_keys(&self, author: &str) -> impl Iterator<Item = &'a str> + '_ {
+        self.invite_keys.get(author).into_iter().flatten().copied()
     }
     /// The lines after `tops` on their chain, each given its span; `tops`
     /// are a chain's end: one line, or the lines of a loop, which share one
@@ -100,6 +106,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             ends: Vec::new(),
             admits: BTreeMap::new(),
             invites: BTreeMap::new(),
+            invite_keys: BTreeMap::new(),
         };
         let mut next: Next<'a, C> = BTreeMap::new();
         let mut firsts = Vec::new();
@@ -113,6 +120,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 Act::Invite { .. } => {
                     let invites = chains.invites.entry(&op.author).or_default();
                     invites.push((id, op));
+                    let keys = chains.invite_keys.entry(&op.author).or_default();
+                    if !keys.contains(&op.stands_as.as_str()) {
+                        keys.push(&op.stands_as);
+                    }
                 }
                 _ => {}
             }
@@ -211,19 +222,47 @@ struct Knots<'k> {
     tangled: BTreeSet<&'k str>,
 }
 impl<'k> Knots<'k> {
-    fn visit(&mut self, key: &'k str) -> usize {
+    /// Visits `start` and every key it rests on not yet visited, by a walk
+    /// with its own stack, so its depth is not the length of a line of keys.
+    fn visit(&mut self, start: &'k str) {
+        let mut frames = vec![self.enter(start)];
+        while let Some(frame) = frames.last_mut() {
+            let rests = self.rests.get(frame.key).map_or(&[][..], Vec::as_slice);
+            if let Some(&on) = rests.get(frame.next) {
+                frame.next += 1;
+                match self.low.get(on) {
+                    Some(low) => frame.low = frame.low.min(*low),
+                    None => {
+                        let entered = self.enter(on);
+                        frames.push(entered);
+                    }
+                }
+                continue;
+            }
+            let Some(done) = frames.pop() else { break };
+            let reached = self.leave(&done);
+            if let Some(parent) = frames.last_mut() {
+                parent.low = parent.low.min(reached);
+            }
+        }
+    }
+    fn enter(&mut self, key: &'k str) -> Frame<'k> {
         let index = self.low.len();
         self.low.insert(key, index);
         self.open.push(key);
-        let mut low = index;
-        for i in 0..self.rests.get(key).map_or(0, Vec::len) {
-            let on = self.rests[key][i];
-            let reached = match self.low.get(on) {
-                Some(low) => *low,
-                None => self.visit(on),
-            };
-            low = low.min(reached);
+        Frame {
+            key,
+            index,
+            low: index,
+            next: 0,
         }
+    }
+    /// The earliest key still open that `frame`'s key reaches; past every
+    /// key once its knot is closed here.
+    fn leave(&mut self, frame: &Frame<'k>) -> usize {
+        let Frame {
+            key, index, low, ..
+        } = *frame;
         if low < index {
             self.low.insert(key, low);
             return low;
@@ -239,6 +278,15 @@ impl<'k> Knots<'k> {
         }
         usize::MAX
     }
+}
+/// A key being visited: its place in the walk, the earliest open key it
+/// reaches so far, and the next of the keys it rests on to look at.
+#[derive(Clone, Copy)]
+struct Frame<'k> {
+    key: &'k str,
+    index: usize,
+    low: usize,
+    next: usize,
 }
 
 #[cfg(test)]
@@ -289,6 +337,21 @@ mod tests {
     }
     use Inviting::{Founder, Previous};
 
+    /// How a fold's ids and keys sort against the order lines were written.
+    #[derive(Debug, Clone, Copy)]
+    enum Sorted {
+        /// Each id and key after every earlier one's.
+        AsWritten,
+        /// Each line's id before every earlier line's: the held set's order
+        /// meets each Admit before the Admit of the key that let it in, as
+        /// hashed ids may.
+        NewestIds,
+        /// Each person's key, too, before every earlier person's, as hashed
+        /// keys may.
+        NewestIdsAndKeys,
+    }
+    use Sorted::{AsWritten, NewestIds, NewestIdsAndKeys};
+
     fn key(person: u32) -> String {
         format!("p{person}")
     }
@@ -296,16 +359,24 @@ mod tests {
     /// One fold of a group of `people`, the founder having written `before`
     /// other records ahead of its first Invite: the lines held, the steps
     /// the fold took along chains, and the proofs of an Admit it began.
-    fn fold(people: u32, inviting: Inviting, before: u32) -> (usize, usize, usize) {
+    fn fold(people: u32, inviting: Inviting, before: u32, sorted: Sorted) -> (usize, usize, usize) {
+        let key = |person: u32| match sorted {
+            NewestIdsAndKeys => format!("p{}", u32::MAX - person),
+            AsWritten | NewestIds => key(person),
+        };
         let mut held = BTreeMap::new();
         let mut tips: BTreeMap<String, u32> = BTreeMap::new();
         let mut write = |by: String, act: Act<V>| {
-            let id = held.len() as u32 + 1;
+            let written = held.len() as u32 + 1;
+            let id = match sorted {
+                AsWritten => written,
+                NewestIds | NewestIdsAndKeys => u32::MAX - written,
+            };
             let line = Statement {
                 stands_as: by.clone(),
                 prev: tips.insert(by.clone(), id),
                 author: by,
-                at: i64::from(id),
+                at: i64::from(written),
                 readable: true,
                 delegated: false,
                 act,
@@ -371,7 +442,7 @@ mod tests {
             (42, Previous, 0),
         ];
         for (people, inviting, before) in shapes {
-            let (lines, steps, proofs) = fold(people, inviting, before);
+            let (lines, steps, proofs) = fold(people, inviting, before, AsWritten);
             let shape = format!("{people} people, {inviting:?}, {before} records before");
             assert!(steps <= lines, "{shape}: {steps} steps for {lines} lines");
             let admits = people as usize - 1;
@@ -379,6 +450,28 @@ mod tests {
                 proofs <= admits,
                 "{shape}: {proofs} proofs of {admits} Admits"
             );
+        }
+    }
+
+    /// A line of 2,000, then 10,000 people, each let in by the one before,
+    /// the newest lines first in the held set's order, and the newest keys
+    /// first or last, folds on a thread with a 2 MiB stack, the stack an
+    /// embedding's worker thread is commonly given: how deep the fold
+    /// recurses does not grow with how deep the line is.
+    #[test]
+    fn a_line_of_ten_thousand_people_each_let_in_by_the_one_before_folds_on_a_small_stack() {
+        for sorted in [NewestIds, NewestIdsAndKeys] {
+            for people in [2_000, 10_000] {
+                let folded = std::thread::Builder::new()
+                    .stack_size(2 << 20)
+                    .spawn(move || fold(people, Previous, 0, sorted))
+                    .unwrap()
+                    .join();
+                let (lines, steps, proofs) = folded.unwrap();
+                let shape = format!("{people} deep, {sorted:?}");
+                assert!(steps <= lines, "{shape}: {steps} steps for {lines} lines");
+                assert!(proofs < people as usize, "{shape}: {proofs} proofs");
+            }
         }
     }
 }

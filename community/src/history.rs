@@ -354,10 +354,16 @@ struct Memo<'a, C: Vocabulary> {
     members: OnceCell<BTreeMap<String, Member<C>>>,
     bound: Kept<String, Judged<C, Member<C>>>,
     proved: Kept<(String, Ref<C>), Judged<C, Member<C>>>,
-    support: Kept<String, Judged<C, BTreeSet<Id<C>>>>,
+    support: Kept<String, Supported<C>>,
     coverage: Kept<Heads<C>, Rc<DataCoverage<C>>>,
+    /// Keys whose binding, or whose support, a settling walk is proving
+    /// now: asked again meanwhile, they are proved where asked.
+    settling: RefCell<BTreeSet<String>>,
+    supporting: RefCell<BTreeSet<String>>,
 }
 type Kept<K, T> = RefCell<BTreeMap<K, T>>;
+/// A key's support, shared, or why it has none.
+type Supported<C> = Judged<C, Rc<Support<Id<C>>>>;
 /// A chain's key and the heads its coverage is read from.
 type Heads<C> = (String, Vec<Id<C>>);
 impl<C: Vocabulary> Default for Memo<'_, C> {
@@ -373,6 +379,8 @@ impl<C: Vocabulary> Default for Memo<'_, C> {
             proved: RefCell::default(),
             support: RefCell::default(),
             coverage: RefCell::default(),
+            settling: RefCell::default(),
+            supporting: RefCell::default(),
         }
     }
 }
@@ -514,6 +522,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if !seen.is_empty() && self.tangled(key) {
             return self.binding_of(key, seen);
         }
+        let kept_already = self.memo.bound.borrow().contains_key(key);
+        if seen.is_empty() && !kept_already && !self.memo.settling.borrow().contains(key) {
+            self.settle(self.rests(key));
+        }
         kept(&self.memo.bound, key.into(), || self.binding_of(key, seen))
     }
     fn binding_of(&self, key: &str, seen: &mut BTreeSet<(String, Ref<C>)>) -> Judged<C, Member<C>> {
@@ -652,7 +664,70 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     }
     /// The binding `source` establishes for `key`, or why it does not.
     pub fn identity(&self, key: &str, source: &Ref<C>) -> Judged<C, Member<C>> {
+        let mut rests = self.rests(key);
+        if let AuthorityRef::Act(id) = source {
+            rests.extend(self.line_rests(id));
+        }
+        self.settle(rests);
         self.checked_binding(key, source, &mut BTreeSet::new())
+    }
+    /// The keys whose bindings a proof of `key`'s binding can ask for, at
+    /// once or through a fresh ask: those [`Self::line_rests`] gives for
+    /// each of its Admits. None for a root's key.
+    fn rests(&self, key: &str) -> Vec<&'a str> {
+        if self.roots.members.contains_key(key) {
+            return Vec::new();
+        }
+        let admits = self.chains().admits(key).iter();
+        admits.flat_map(|id| self.line_rests(id)).collect()
+    }
+    /// The keys a proof of the Admit `id` asks for: the key it stands as,
+    /// the key the line it redeems stands as, and each key its author's
+    /// Invites stand as, which its open link asks about.
+    fn line_rests(&self, id: &Id<C>) -> Vec<&'a str> {
+        let Some(op) = self.lookup(id) else {
+            return Vec::new();
+        };
+        let mut rests = vec![op.stands_as.as_str()];
+        if let Act::Admit {
+            redemption: Some(r),
+            ..
+        } = &op.act
+            && let Some(redeemed) = self.lookup(&r.invite)
+        {
+            rests.push(redeemed.stands_as.as_str());
+        }
+        rests.extend(self.chains().invite_keys(&op.author));
+        rests
+    }
+    /// Proves the binding of each of `keys`, and first of each key it rests
+    /// on, deepest first, by a walk with its own stack. Each proof then
+    /// finds the bindings it asks for already kept, so how deep a proof
+    /// recurses does not grow with how long a line of keys, each let in by
+    /// the one before, the held set holds. Every answer kept is the one a
+    /// first ask from the top would keep; only the order of asking changes.
+    fn settle(&self, keys: Vec<&'a str>) {
+        let mut walked = BTreeSet::new();
+        let mut walk: Vec<(&'a str, bool)> = keys.into_iter().map(|key| (key, false)).collect();
+        while let Some((key, rested)) = walk.pop() {
+            let busy = |key: &str| {
+                self.memo.bound.borrow().contains_key(key)
+                    || self.memo.settling.borrow().contains(key)
+            };
+            if rested {
+                if !busy(key) {
+                    self.memo.settling.borrow_mut().insert(key.into());
+                    let _ = self.bound(key, &mut BTreeSet::new());
+                    self.memo.settling.borrow_mut().remove(key);
+                }
+                continue;
+            }
+            if busy(key) || !walked.insert(key) {
+                continue;
+            }
+            walk.push((key, true));
+            walk.extend(self.rests(key).into_iter().map(|on| (on, false)));
+        }
     }
     fn checked_binding(
         &self,
@@ -745,42 +820,97 @@ impl<'a, C: Vocabulary> Community<'a, C> {
     }
     /// The lines a key's binding rests on: its Admit, that Admit's invite, and
     /// their issuer's own binding, recursively.
-    fn key_support(&self, key: &str, seen: &mut BTreeSet<Ref<C>>) -> Judged<C, BTreeSet<Id<C>>> {
+    /// Kept once per key and shared: a support links the supports it takes
+    /// in rather than copying them.
+    fn key_support(&self, key: &str, seen: &mut BTreeSet<Ref<C>>) -> Supported<C> {
         if self.roots.members.contains_key(key) {
-            return Ok(BTreeSet::new());
+            return Ok(Rc::default());
         }
         let support = |seen: &mut BTreeSet<Ref<C>>| {
             let source = self.bound(key, &mut BTreeSet::new())?.source;
             self.identity_support(&source, seen)
         };
+        let kept_already = self.memo.support.borrow().contains_key(key);
+        if !kept_already && !self.memo.supporting.borrow().contains(key) {
+            self.support_first(self.support_rests(key));
+        }
         // Kept whoever asks. Every failure below returns at once, so a
         // support a cycle mark cuts short inside another's is one that,
         // asked alone, comes round to its own mark: the same refusal.
         kept(&self.memo.support, key.into(), || support(seen))
     }
-    fn identity_support(
-        &self,
-        source: &Ref<C>,
-        seen: &mut BTreeSet<Ref<C>>,
-    ) -> Judged<C, BTreeSet<Id<C>>> {
+    /// The keys whose support `key`'s support takes in: the author of the
+    /// line that binds it, and of the line that line redeems.
+    fn support_rests(&self, key: &str) -> Vec<&'a str> {
+        if self.roots.members.contains_key(key) {
+            return Vec::new();
+        }
+        let Ok(member) = self.bound(key, &mut BTreeSet::new()) else {
+            return Vec::new();
+        };
+        let AuthorityRef::Act(id) = member.source else {
+            return Vec::new();
+        };
+        let Some(op) = self.lookup(&id) else {
+            return Vec::new();
+        };
+        let mut rests = vec![op.author.as_str()];
+        if let Act::Admit {
+            redemption: Some(r),
+            ..
+        } = &op.act
+            && let Some(redeemed) = self.lookup(&r.invite)
+        {
+            rests.push(redeemed.author.as_str());
+        }
+        rests
+    }
+    /// What [`Self::settle`] is for bindings, for supports: each key's
+    /// support kept before a support that takes it in is asked for.
+    fn support_first(&self, keys: Vec<&'a str>) {
+        let mut walked = BTreeSet::new();
+        let mut walk: Vec<(&'a str, bool)> = keys.into_iter().map(|key| (key, false)).collect();
+        while let Some((key, rested)) = walk.pop() {
+            let busy = |key: &str| {
+                self.memo.support.borrow().contains_key(key)
+                    || self.memo.supporting.borrow().contains(key)
+            };
+            if rested {
+                if !busy(key) {
+                    self.memo.supporting.borrow_mut().insert(key.into());
+                    let _ = self.key_support(key, &mut BTreeSet::new());
+                    self.memo.supporting.borrow_mut().remove(key);
+                }
+                continue;
+            }
+            if busy(key) || !walked.insert(key) {
+                continue;
+            }
+            walk.push((key, true));
+            walk.extend(self.support_rests(key).into_iter().map(|on| (on, false)));
+        }
+    }
+    fn identity_support(&self, source: &Ref<C>, seen: &mut BTreeSet<Ref<C>>) -> Supported<C> {
         let AuthorityRef::Act(id) = source else {
-            return Ok(BTreeSet::new());
+            return Ok(Rc::default());
         };
         if !seen.insert(source.clone()) {
             return refused(SourceFault::Cycle);
         }
         let op = self.get(id)?;
-        let mut support = BTreeSet::from([id.clone()]);
-        support.extend(self.key_support(&op.author, seen)?);
+        let mut support = Support::of(id.clone());
+        support.on.push(self.key_support(&op.author, seen)?);
         if let Act::Admit {
             redemption: Some(r),
             ..
         } = &op.act
         {
-            support.extend(self.identity_support(&AuthorityRef::Act(r.invite.clone()), seen)?);
+            support
+                .on
+                .push(self.identity_support(&AuthorityRef::Act(r.invite.clone()), seen)?);
         }
         seen.remove(source);
-        Ok(support)
+        Ok(Rc::new(support))
     }
     /// Every id a statement names: its previous line, then what its act names.
     /// The order fixes which missing source a closure reports first.
@@ -863,11 +993,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
         DataCoverage { known, missing }
     }
-    fn checked(&self, id: &Id<C>) -> Judged<C, BTreeSet<Id<C>>> {
+    /// The lines a statement rests on: itself and its key's support.
+    fn checked(&self, id: &Id<C>) -> Supported<C> {
         let op = self.get(id)?;
-        let mut checked = BTreeSet::from([id.clone()]);
-        checked.extend(self.key_support(&op.stands_as, &mut BTreeSet::new())?);
-        Ok(checked)
+        self.key_support(&op.stands_as, &mut BTreeSet::new())
     }
     /// A cut retracts its key's lines outside its `through` coverage, except a
     /// line that supports the cut's own power: without that exemption a cut
@@ -881,10 +1010,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if power.contains(id) {
             return Ok(());
         }
-        let checked = self.checked(id)?;
+        let support = self.checked(id)?;
         for cut in cuts {
             let coverage = self.data_coverage(&cut.key, cut.through.clone());
-            for source in &checked {
+            for source in sources(id, support.lines()) {
                 let entry = self.get(source)?;
                 if entry.stands_as != cut.key
                     || coverage.known.contains(source)
@@ -915,7 +1044,14 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         if power.contains(id) {
             return Ok(());
         }
-        for source in self.checked(id)?.difference(power) {
+        let support = self.checked(id)?;
+        // Every line of a support was held when the support was made, so
+        // with no exit the walk below can neither refuse nor fail.
+        if exits.is_empty() {
+            return Ok(());
+        }
+        let lines = support.lines();
+        for source in sources(id, lines).filter(|source| !power.contains(*source)) {
             let op = self.get(source)?;
             for exit in exits {
                 if exit.by == *source || exit.key != op.stands_as {
@@ -1151,7 +1287,9 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                                 let mut support = node.support.clone();
                                 support.extend([id.clone(), accept.clone()]);
                                 let recipient = self.key_support(&key, &mut BTreeSet::new());
-                                support.extend(recipient.unwrap_or_default());
+                                if let Ok(recipient) = recipient {
+                                    support.extend(recipient.lines().iter().cloned());
+                                }
                                 let person =
                                     self.bound(&key, &mut BTreeSet::new()).map(|m| m.first);
                                 break Reached::Next(OfficeNode {
@@ -1414,7 +1552,8 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 return refused(SourceFault::Recovery);
             }
             support.insert(vote.clone());
-            support.extend(self.key_support(&self.get(vote)?.author, &mut BTreeSet::new())?);
+            let voter = self.key_support(&self.get(vote)?.author, &mut BTreeSet::new())?;
+            support.extend(voter.lines().iter().cloned());
         }
         if !missing.is_empty() {
             return Err(SourceFailure::MissingApprovals {
@@ -1426,7 +1565,8 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             return refused(SourceFault::Recovery);
         }
         support.extend(plan.choice.departed.iter().cloned());
-        support.extend(self.key_support(&op.author, &mut BTreeSet::new())?);
+        let author = self.key_support(&op.author, &mut BTreeSet::new())?;
+        support.extend(author.lines().iter().cloned());
         support.insert(id.clone());
         Ok(OfficeNode {
             source: AuthorityRef::Act(id.clone()),
@@ -1672,6 +1812,74 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             _ => Ok(()),
         }
     }
+}
+
+/// The lines a key's binding rests on: its own, and the supports of the
+/// keys those rest on, linked, not copied. A key's support is made once,
+/// whatever its depth; its lines are gathered, once, only where read.
+struct Support<I> {
+    own: Option<I>,
+    on: Vec<Rc<Support<I>>>,
+    lines: OnceCell<BTreeSet<I>>,
+}
+impl<I> Default for Support<I> {
+    fn default() -> Self {
+        Self {
+            own: None,
+            on: Vec::new(),
+            lines: OnceCell::new(),
+        }
+    }
+}
+/// Let go of a long line of supports one at a time, not by a drop that
+/// recurses once for each support it frees.
+impl<I> Drop for Support<I> {
+    fn drop(&mut self) {
+        let mut freed = core::mem::take(&mut self.on);
+        while let Some(on) = freed.pop() {
+            if let Ok(mut on) = Rc::try_unwrap(on) {
+                freed.append(&mut on.on);
+            }
+        }
+    }
+}
+impl<I: Ord + Clone> Support<I> {
+    fn of(line: I) -> Self {
+        Self {
+            own: Some(line),
+            on: Vec::new(),
+            lines: OnceCell::new(),
+        }
+    }
+    /// Every line of this support, gathered by a walk with its own stack.
+    fn lines(&self) -> &BTreeSet<I> {
+        self.lines.get_or_init(|| {
+            let mut lines = BTreeSet::new();
+            let mut met = BTreeSet::new();
+            let mut walk = vec![self];
+            while let Some(support) = walk.pop() {
+                if !met.insert(core::ptr::from_ref(support)) {
+                    continue;
+                }
+                if let Some(gathered) = support.lines.get() {
+                    lines.extend(gathered.iter().cloned());
+                    continue;
+                }
+                lines.extend(support.own.iter().cloned());
+                walk.extend(support.on.iter().map(|on| &**on));
+            }
+            lines
+        })
+    }
+}
+
+/// `id` and the lines of `support`, each once, in order: the lines a
+/// statement rests on, read in place.
+fn sources<'s, I: Ord>(id: &'s I, support: &'s BTreeSet<I>) -> impl Iterator<Item = &'s I> {
+    use core::ops::Bound::{Excluded, Unbounded};
+    let before = support.range::<I, _>(..id);
+    let after = support.range::<I, _>((Excluded(id), Unbounded));
+    before.chain(core::iter::once(id)).chain(after)
 }
 
 fn finish<C: Vocabulary>(

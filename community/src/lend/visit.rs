@@ -21,6 +21,17 @@ pub struct Span {
     pub cut: Option<i64>,
 }
 
+impl Span {
+    pub const fn new(begun: i64, until: i64, stopped: Option<i64>, cut: Option<i64>) -> Self {
+        Self {
+            begun,
+            until,
+            stopped,
+            cut,
+        }
+    }
+}
+
 /// What the carrier states of a visit asking for a lend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Visit {

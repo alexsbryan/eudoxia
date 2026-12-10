@@ -305,3 +305,14 @@ fn a_hold_lets_its_lender_in_and_others_wait_or_share() {
         "one place cuts nobody"
     );
 }
+
+/// A lend at its limit has no room for someone new; one already counted
+/// keeps theirs; with no limit there is always room.
+#[test]
+fn a_lend_at_its_limit_has_no_room_for_someone_new() {
+    let two = core::num::NonZeroU16::new(2);
+    assert_eq!(lend::full(false, 2, two), two, "at it");
+    assert_eq!(lend::full(false, 1, two), None, "under it");
+    assert_eq!(lend::full(true, 2, two), None, "already counted");
+    assert_eq!(lend::full(false, 9, None), None, "no limit");
+}

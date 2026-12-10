@@ -108,6 +108,17 @@ pub fn cut(held: Held, own: bool, ends: Option<i64>, now: Option<i64>) -> bool {
     !own && held == Held::Lock && past
 }
 
+/// Whether a lend has room for one more: none when `using` people are
+/// counted at its `limit` and the one asking is not among them (`known`).
+/// The limit it is full at, if it is; with no limit, never full.
+pub fn full(
+    known: bool,
+    using: usize,
+    limit: Option<core::num::NonZeroU16>,
+) -> Option<core::num::NonZeroU16> {
+    limit.filter(|l| !known && using >= usize::from(l.get()))
+}
+
 /// What a person says of an app using a lend as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -2,8 +2,9 @@
 //! What a person's pass lets its holder do, decided by rules as data
 //! (`eudoxia::Rules`). A pass is a person's signed word that a holder key may act as them for
 //! an app until a time: reach the app and the lends it reads, write the app's
-//! own part of the record, or have one exact entry approved. A link carries a
-//! pass on to another key, never wider.
+//! own part of the record, or have one exact entry approved. A holder's line
+//! counts in the record only by its person's approval of that exact line. A
+//! link carries a pass on to another key, never wider.
 //!
 //! The carrier reads its original pass into [`Pass`], verifying its
 //! signatures, and an entry into [`Entry`] with the parts its own labels name;
@@ -164,6 +165,7 @@ checks!(
     Decides,
     Named,
     Wider,
+    NoApproval,
     Reaches,
     Writes,
     Opened,
@@ -229,6 +231,9 @@ impl Check {
                     not(Condition::Before(term("until"), term("link/until"))),
                 ]))),
             ),
+            // A group reads a holder's line only by its person's approval of that exact line: a pass naming none
+            // records nothing, whatever else would let it.
+            NoApproval => forbid(&[Record], not(holds("approval"))),
             // A pass reaches the lends it names, and writes its app's own part.
             Reaches => (Verdict::Permit, &[Reach], named("lends")),
             Writes => (
@@ -407,7 +412,7 @@ pub fn entry<T>(pass: &Pass, entry: &Entry, apply: impl FnOnce() -> T) -> Result
     );
     judged.map_err(|check| match check {
         Some(Check::Unsigned) => Why::Unsigned,
-        Some(Check::Unapproved) => Why::Unapproved,
+        Some(Check::Unapproved | Check::NoApproval) => Why::Unapproved,
         Some(Check::Unheld) => Why::Unheld,
         Some(Check::Holder) => Why::NotTheHolder,
         Some(Check::Lapsed) => Why::Lapsed,

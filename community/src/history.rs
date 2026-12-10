@@ -188,6 +188,14 @@ pub enum Act<C: Vocabulary> {
         part: String,
     },
     Change(Change<C>),
+    /// A member's word of the relay its computer is reached by: its own, so
+    /// a register act no Correct undoes.
+    Relay,
+    /// An older keeper's cutover, deciding nothing here: what it names still
+    /// orders history, and it is a register act no Correct undoes.
+    Cutover {
+        through: Vec<C::Id>,
+    },
     /// Not interpreted here; what it names still orders history.
     Other {
         through: Vec<C::Id>,
@@ -201,6 +209,14 @@ pub struct Redemption<C: Vocabulary> {
     pub consent: bool,
 }
 impl<C: Vocabulary> Act<C> {
+    /// Whether this act moves the register: membership, its office, its
+    /// relays and its guests. A Correct of one voids nothing.
+    fn registers(&self) -> bool {
+        !matches!(
+            self,
+            Self::Correct { .. } | Self::Data { .. } | Self::Other { .. }
+        )
+    }
     fn part(&self) -> Option<&String> {
         match self {
             Self::Data { part } => Some(part),
@@ -407,6 +423,7 @@ pub struct Facts<C: Vocabulary> {
     verdicts: BTreeMap<Id<C>, Judged<C, ()>>,
     stops: BTreeMap<Id<C>, Id<C>>,
     setting: Option<(Id<C>, u8)>,
+    voided: BTreeSet<Id<C>>,
 }
 impl<C: Vocabulary> Facts<C> {
     pub fn office(&self) -> &SourceOffice<Id<C>> {
@@ -444,6 +461,12 @@ impl<C: Vocabulary> Facts<C> {
     /// while the keeper has set none ([`GUESTS_DEFAULT`]).
     pub fn setting(&self) -> Option<(&Id<C>, u8)> {
         self.setting.as_ref().map(|(id, n)| (id, *n))
+    }
+    /// What counting Corrects take back: each one's target, unless it moves
+    /// the register, which no Correct undoes. A voided statement no longer
+    /// counts, whatever its own verdict.
+    pub fn voided(&self) -> &BTreeSet<Id<C>> {
+        &self.voided
     }
 }
 
@@ -956,7 +979,7 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             } => refs.push(r.invite.clone()),
             Act::Accept { hand_on } => refs.push(hand_on.clone()),
             Act::Fill { under, .. } => refs.extend(under.iter().cloned()),
-            Act::Remove { through, .. } | Act::Other { through } => {
+            Act::Remove { through, .. } | Act::Cutover { through } | Act::Other { through } => {
                 refs.extend(through.iter().cloned())
             }
             Act::Change(AuthorityChange::RecoveryProposal { choice }) => {
@@ -1678,6 +1701,9 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             .filter(|(_, member)| self.retracted(member, &whole, &resolution.support))
             .map(|(key, _)| key.clone())
             .collect();
+        let verdicts: BTreeMap<_, _> = (self.held())
+            .map(|(id, _)| (id.clone(), self.assess(id)))
+            .collect();
         Facts {
             office: resolution.state.clone(),
             bound,
@@ -1685,10 +1711,16 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             out,
             cuts,
             retracted,
-            verdicts: self
-                .held()
-                .map(|(id, _)| (id.clone(), self.assess(id)))
+            voided: (verdicts.iter())
+                .filter(|(_, verdict)| verdict.is_ok())
+                .filter_map(|(id, _)| match &self.lookup(id)?.act {
+                    Act::Correct { corrects, .. } => Some(corrects),
+                    _ => None,
+                })
+                .filter(|target| !self.lookup(target).is_some_and(|t| t.act.registers()))
+                .cloned()
                 .collect(),
+            verdicts,
             stops: self.fills().stops.clone(),
             setting: (resolution.setting.clone())
                 .and_then(|id| Some((id.clone(), self.setting(&id).ok()?))),
@@ -1754,8 +1786,10 @@ impl<'a, C: Vocabulary> Community<'a, C> {
                 }
                 // A person's word against their own line no app states (a
                 // visit's Stop): it counts, and moves no app's part.
-                if matches!(target.act, Act::Other { .. } | Act::Fill { .. })
-                    && replacement.is_none()
+                if matches!(
+                    target.act,
+                    Act::Other { .. } | Act::Relay | Act::Cutover { .. } | Act::Fill { .. }
+                ) && replacement.is_none()
                 {
                     return Ok(());
                 }

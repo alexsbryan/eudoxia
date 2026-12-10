@@ -6,7 +6,8 @@
 //! first rule in the module's table that forbade for any owner.
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
 use eudoxia::{
-    Asked, Condition, Evidence, Id, Ingress, Owner, Purpose, Rule, Ruled, Rules, Term, Value,
+    Actor, Asked, AuthorityId, AuthorityUse, Condition, Evidence, Id, Ingress, Operation, Owner,
+    Principal, Purpose, Resource, Rule, Ruled, Rules, Subject, Term, Unclassified, Value,
     Vocabulary, atomic,
 };
 
@@ -122,4 +123,29 @@ pub(crate) fn decide<C: Check, V: Vocabulary, T>(
         apply()
     })
     .map_err(|_| first(&ruled))
+}
+
+/// The deciding computer, whose key is `node`, acting under its own key for
+/// its own `resource` in `profile`; none when the key does not read as one.
+pub(crate) fn under(
+    node: &[u8; 32],
+    profile: &str,
+    operation: Operation,
+    resource: Resource,
+) -> Option<Ingress<Unclassified>> {
+    let principal = Principal::new(*node).ok()?;
+    let profile = Id::new(profile).expect("fixed");
+    let id = AuthorityId::session(principal, &profile, resource.as_str().as_bytes());
+    let actor = Actor::Session {
+        issuer: principal,
+        id,
+    };
+    let subject = Subject::Principal { principal };
+    Some(Ingress::<Unclassified>::profile(
+        actor,
+        subject,
+        AuthorityUse::Personal,
+        operation,
+        resource,
+    ))
 }

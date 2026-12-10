@@ -16,11 +16,10 @@
 //! in the record: the carrier reads it there and states it as a fact of the
 //! request, as it states every other. A rule reads only what one request
 //! binds, so a refusal is the first rule in [`Check`]'s order that forbade.
-use crate::rule::{Check as _, Facts, all, any, decide, flag, holds, not, put, term, text};
+use crate::rule::{Check as _, Facts, all, any, decide, flag, holds, not, put, term, text, under};
 use alloc::{format, vec::Vec};
 use eudoxia::{
-    Actor, Asked as Request, AuthorityId, AuthorityUse, Condition, Ingress, Operation, Principal,
-    Purpose, Resource, Rule, Subject, Term, Unclassified, Value, Verdict,
+    Asked as Request, Condition, Operation, Purpose, Resource, Rule, Term, Value, Verdict,
 };
 use serde::{Deserialize, Serialize};
 
@@ -268,23 +267,7 @@ fn judged<T>(
         resource: resource.clone(),
         facts,
     };
-    // The deciding computer acts under its own key, for its own resource.
-    let ingress = Principal::new(*node).ok().map(|principal| {
-        let profile = eudoxia::Id::new("community-lend-v1").expect("fixed");
-        let id = AuthorityId::session(principal, &profile, resource.as_str().as_bytes());
-        let actor = Actor::Session {
-            issuer: principal,
-            id,
-        };
-        let subject = Subject::Principal { principal };
-        Ingress::<Unclassified>::profile(
-            actor,
-            subject,
-            AuthorityUse::Personal,
-            operation,
-            resource,
-        )
-    });
+    let ingress = under(node, "community-lend-v1", operation, resource);
     decide(ingress, asked, &OWNERS, Purpose::Live, apply).map_err(|r| refused(r.rule()))
 }
 

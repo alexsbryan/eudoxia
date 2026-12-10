@@ -26,6 +26,28 @@ use serde::{Deserialize, Serialize};
 mod visit;
 pub use visit::{Span, Unvisited, Visit, live, visit};
 
+/// Which groups a lend is lent to, as its lender's declaration says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Audience<'a> {
+    /// A declaration from before its lender chose groups: it reaches none
+    /// until they do, never all.
+    Legacy,
+    /// The groups its lender chose, by stable id; none chosen is paused.
+    Selected(&'a [alloc::string::String]),
+    /// An app a group carries: that group alone.
+    Carried(&'a str),
+}
+
+/// Whether `group` may reach a lend lent to `audience`: a carried app only
+/// its own group, a declared lend only a group its lender chose.
+pub fn reaches(audience: Audience<'_>, group: &str) -> bool {
+    match audience {
+        Audience::Legacy => false,
+        Audience::Selected(ids) => ids.iter().any(|id| id == group),
+        Audience::Carried(own) => own == group,
+    }
+}
+
 /// What a person says of an app using a lend as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

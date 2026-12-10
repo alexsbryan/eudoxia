@@ -224,3 +224,26 @@ fn a_lapsed_pass_is_refused() {
     };
     assert_eq!(vouch(lapsed), Err(Refusal::Lapsed));
 }
+
+/// A lend reaches only the groups its declaration names: a legacy one
+/// none, a chosen one its choices, a carried app its own group.
+#[test]
+fn a_lend_reaches_only_the_groups_its_lender_chose() {
+    use lend::Audience;
+    let chosen = ["house".to_string(), "trip".to_string()];
+    let rows = [
+        (Audience::Legacy, "house", false),
+        (Audience::Selected(&[]), "house", false),
+        (Audience::Selected(&chosen), "trip", true),
+        (Audience::Selected(&chosen), "yard", false),
+        (Audience::Carried("house"), "house", true),
+        (Audience::Carried("house"), "trip", false),
+    ];
+    for (audience, group, reaches) in rows {
+        assert_eq!(
+            lend::reaches(audience, group),
+            reaches,
+            "{audience:?} {group}"
+        );
+    }
+}

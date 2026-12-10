@@ -23,6 +23,9 @@ use eudoxia::{
 };
 use serde::{Deserialize, Serialize};
 
+mod visit;
+pub use visit::{Span, Unvisited, Visit, live, visit};
+
 /// What a person says of an app using a lend as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -1,7 +1,9 @@
 //! Laws of a holder's line under a pass: it counts in its person's place
 //! only by their approval of that exact line. A pass naming no approval
 //! records nothing, and is refused last, so any other refusal is named first.
-use eudoxia_community::pass::{self, Act, Entry, Part, Pass, Why};
+//! A carried app that reads others' lends is approved nothing live, while
+//! what was approved for one before still counts.
+use eudoxia_community::pass::{self, Act, ApprovalFault, Entry, Part, Pass, Why};
 
 /// The Ed25519 base point: a key that reads as one.
 const PERSON: [u8; 32] = [
@@ -76,4 +78,45 @@ fn a_pass_naming_no_approval_is_refused_last() {
         ..line("line", write())
     };
     assert_eq!(pass::entry(&broad, &late, || ()), Err(Why::Lapsed));
+}
+
+/// A carried app's pass naming the lends it reads.
+fn reading(approves: Option<&str>) -> Pass<'static> {
+    Pass {
+        reads: vec!["shelf"],
+        ..pass(approves)
+    }
+}
+
+/// An entry an older page had approved for a carried app that read others'
+/// lends (its pass naming both reads and an approver) still counts: the
+/// record judges as it did.
+#[test]
+fn an_entry_approved_before_for_a_reading_app_still_counts() {
+    let approved = reading(Some("line"));
+    assert_eq!(
+        pass::entry(&approved, &line("line", write()), || ()),
+        Ok(())
+    );
+}
+
+/// Live approval refuses a carried app that reads others' lends, and only
+/// that: the same pass reading nothing, or a lent app's reading, is approved.
+#[test]
+fn live_approval_refuses_a_carried_app_that_reads_others_lends() {
+    let entry = line("line", write());
+    let open = |p: &Pass| pass::open("approver", p, Some((p, true)), &entry, 100);
+    assert_eq!(
+        open(&reading(None)),
+        Err(ApprovalFault::Reads),
+        "carried, reading"
+    );
+    assert!(!pass::approving(&reading(None), &entry, 100));
+    assert_eq!(open(&pass(None)), Ok(()), "carried, reading nothing");
+    assert!(pass::approving(&pass(None), &entry, 100));
+    let lent = Pass {
+        lender: Some(PERSON),
+        ..reading(None)
+    };
+    assert_eq!(open(&lent), Ok(()), "a lent app reading others");
 }

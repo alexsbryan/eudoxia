@@ -113,6 +113,9 @@ pub enum ApprovalFault {
     Open,
     /// The entry was not approved.
     Entry,
+    /// The open's app is one its group carries that reads others' lends: it
+    /// is approved no entry, though entries approved before still count.
+    Reads,
 }
 
 /// What a request asks of a pass: the profile's closed operations.
@@ -163,6 +166,7 @@ checks!(
     Lapsed,
     Stale,
     Decides,
+    Reads,
     Named,
     Wider,
     NoApproval,
@@ -222,6 +226,8 @@ impl Check {
             ),
             Stale => forbid(&[Approve], lapsed(term("written"), "until")),
             Decides => forbid(&[Approve], not(holds("writes"))),
+            // Live approval only: `entry` never reads it, so what was approved before counts as it did.
+            Reads => forbid(&[Approve], holds("reader")),
             Named => forbid(&[Reach], linked(not(named("lends")))),
             Wider => forbid(
                 &[Reach],
@@ -262,6 +268,9 @@ fn stated(facts: &mut Facts, pass: &Pass, prefix: &str) {
     let mut fact = |name: &str, value| put(facts, &format!("{prefix}{name}"), value);
     fact("approval", Value::Flag(pass.approves.is_some()));
     fact("approvable", Value::Flag(pass.approver.is_some()));
+    // A carried app that reads others' lends: no approval is live for it.
+    let reader = pass.lender.is_none() && !pass.reads.is_empty();
+    fact("reader", Value::Flag(reader));
     fact(
         "signed",
         Value::Flag(pass.signed && principal(pass).is_some()),
@@ -422,8 +431,13 @@ pub fn entry<T>(pass: &Pass, entry: &Entry, apply: impl FnOnce() -> T) -> Result
 }
 
 /// Whether the approver `pass` names may approve `entry` at `at`, its own
-/// clock: before the pass lapses, by its holder, writing only its app's part.
+/// clock: before the pass lapses, by its holder, writing only its app's part,
+/// never for a carried app that reads others' lends.
 pub fn approving(pass: &Pass, entry: &Entry, at: i64) -> bool {
+    approved(pass, entry, at).is_ok()
+}
+
+fn approved(pass: &Pass, entry: &Entry, at: i64) -> Result<(), Option<Check>> {
     let part = match &entry.act {
         Act::Write(part) => Some(part),
         Act::Correct { replacement, .. } => replacement.as_ref(),
@@ -441,7 +455,6 @@ pub fn approving(pass: &Pass, entry: &Entry, at: i64) -> bool {
         Purpose::Live,
         || (),
     )
-    .is_ok()
 }
 
 /// Whether the signer of the open `reach`, whose approver is `asking`,
@@ -481,9 +494,10 @@ pub fn open(
     })?;
     reach(reach_pass, None, entry.actor, app, at, || ()).map_err(|_| ApprovalFault::Open)?;
     let (pass, _) = grant.ok_or(ApprovalFault::Missing)?;
-    approving(pass, entry, at)
-        .then_some(())
-        .ok_or(ApprovalFault::Entry)
+    approved(pass, entry, at).map_err(|check| match check {
+        Some(Check::Reads) => ApprovalFault::Reads,
+        _ => ApprovalFault::Entry,
+    })
 }
 
 /// Whether `holder` holds `pass`, signed: a carrier's authentication of a

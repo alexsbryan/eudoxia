@@ -48,6 +48,66 @@ pub fn reaches(audience: Audience<'_>, group: &str) -> bool {
     }
 }
 
+/// What a lender's hold on their own lend ("I'm using it") does to everyone
+/// else, by the lend's limit now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Held {
+    /// No limit, or a limit of 1: the lender's alone. Others wait, and
+    /// what they had open is cut once its grace ends.
+    Lock,
+    /// A limit of N > 1: the lender keeps one place, and others share
+    /// these N-1; nothing is cut.
+    #[serde(rename = "place")]
+    OnePlace(core::num::NonZeroU16),
+}
+
+impl Held {
+    /// A lock with no limit or a limit of 1 (an unset limit is the lender's
+    /// machine whole); one place of any more.
+    pub fn of(limit: Option<core::num::NonZeroU16>) -> Self {
+        let others = limit.and_then(|l| core::num::NonZeroU16::new(l.get() - 1));
+        others.map_or(Held::Lock, Held::OnePlace)
+    }
+}
+
+/// How a request meets its lender's hold. `W` is what the carrier keeps of
+/// a hold it waits on, `E` why a hold could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Facing<W, E> {
+    /// No hold: counted as ever.
+    Counted,
+    /// Counted against the places the lender's one leaves the others.
+    Kept(core::num::NonZeroU16),
+    /// The lender's own request, held or unread: let in uncounted.
+    Own,
+    /// Another's, on a lock or a hold that could not be read: it waits.
+    Waits(Result<W, E>),
+}
+
+/// How a request, the lender's `own` or not, meets the lend's `hold`: none,
+/// kept with what it does, or unread, which another waits on as a lock.
+pub fn facing<W, E>(hold: Result<Option<(W, Held)>, E>, own: bool) -> Facing<W, E> {
+    match (hold, own) {
+        (Ok(None), _) => Facing::Counted,
+        (Ok(Some(_)) | Err(_), true) => Facing::Own,
+        (Ok(Some((kept, Held::Lock))), false) => Facing::Waits(Ok(kept)),
+        (Err(e), false) => Facing::Waits(Err(e)),
+        (Ok(Some((_, Held::OnePlace(others)))), false) => Facing::Kept(others),
+    }
+}
+
+/// Whether a use let in is cut by its lender's hold at `now`: a lock, or
+/// one that could not be read, once its grace `ends` (none known: ended, as
+/// with no clock), never the lender's `own`.
+pub fn cut(held: Held, own: bool, ends: Option<i64>, now: Option<i64>) -> bool {
+    let past = match (ends, now) {
+        (Some(ends), Some(now)) => now >= ends,
+        _ => true,
+    };
+    !own && held == Held::Lock && past
+}
+
 /// What a person says of an app using a lend as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

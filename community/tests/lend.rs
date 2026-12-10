@@ -247,3 +247,61 @@ fn a_lend_reaches_only_the_groups_its_lender_chose() {
         );
     }
 }
+
+/// A hold locks a lend with no limit or a limit of 1, and keeps the lender
+/// one place of more; its wire names are `lock` and `place`.
+#[test]
+fn a_hold_locks_or_keeps_one_place_by_the_limit() {
+    use core::num::NonZeroU16;
+    let n = |n| NonZeroU16::new(n);
+    assert_eq!(lend::Held::of(None), lend::Held::Lock);
+    assert_eq!(lend::Held::of(n(1)), lend::Held::Lock);
+    assert_eq!(lend::Held::of(n(3)), lend::Held::OnePlace(n(2).unwrap()));
+    let wire = serde_json::to_string(&[lend::Held::Lock, lend::Held::OnePlace(n(2).unwrap())]);
+    assert_eq!(wire.unwrap(), r#"["lock",{"place":2}]"#);
+}
+
+/// Each way a request meets a hold, and when a lock cuts a use.
+#[test]
+fn a_hold_lets_its_lender_in_and_others_wait_or_share() {
+    use lend::{Facing, Held};
+    let two = core::num::NonZeroU16::new(2).unwrap();
+    let face = |hold: Result<Option<((), Held)>, ()>, own| lend::facing(hold, own);
+    assert_eq!(face(Ok(None), false), Facing::Counted);
+    assert_eq!(face(Ok(None), true), Facing::Counted);
+    assert_eq!(face(Ok(Some(((), Held::Lock))), true), Facing::Own);
+    assert_eq!(face(Err(()), true), Facing::Own);
+    assert_eq!(
+        face(Ok(Some(((), Held::Lock))), false),
+        Facing::Waits(Ok(()))
+    );
+    assert_eq!(face(Err(()), false), Facing::Waits(Err(())));
+    assert_eq!(
+        face(Ok(Some(((), Held::OnePlace(two)))), false),
+        Facing::Kept(two)
+    );
+    assert!(
+        lend::cut(Held::Lock, false, Some(100), Some(100)),
+        "at its grace's end"
+    );
+    assert!(
+        !lend::cut(Held::Lock, false, Some(100), Some(99)),
+        "within its grace"
+    );
+    assert!(
+        lend::cut(Held::Lock, false, None, Some(99)),
+        "unread: ended"
+    );
+    assert!(
+        lend::cut(Held::Lock, false, Some(100), None),
+        "no clock: ended"
+    );
+    assert!(
+        !lend::cut(Held::Lock, true, None, None),
+        "never the lender's own"
+    );
+    assert!(
+        !lend::cut(Held::OnePlace(two), false, None, None),
+        "one place cuts nobody"
+    );
+}

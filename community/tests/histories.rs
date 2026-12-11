@@ -20,12 +20,12 @@
 use eudoxia_community::{
     Act, AuthorityChange, AuthorityRef, Community, Evidence, OfficeConflict, OfficeDispute,
     PeopleSnapshot, RecoveryChoice, Redemption, Roots, SourceFailure, SourceMember, SourceOffice,
-    Statement, Vocabulary,
+    Statement, Vocabulary, Whole,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Write as _};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct V;
 impl Vocabulary for V {
     type Id = u32;
@@ -1471,5 +1471,177 @@ fn every_answer_of_every_generated_history_is_as_recorded() {
     }
     for outcome in REACHED {
         assert!(tally.contains_key(*outcome), "never reached: {outcome}");
+    }
+}
+
+impl World {
+    /// Lines written after a history: mostly an app's statements and acts
+    /// naming nothing, at their authors' tips, from keys bound, cut, out or
+    /// never bound; among them what must fold whole: a line beside its
+    /// author's newest, one naming held lines, a correction, a Remove, one
+    /// signed on another's behalf or standing as another key, one unread.
+    /// Plain: only statements and acts naming nothing, by keys the history
+    /// binds, at their tips.
+    fn late(&mut self, plain: bool) {
+        let mut stranger = None;
+        let lines = 8 + self.rng.below(10);
+        for _ in 0..lines {
+            if plain {
+                let by = self.anyone();
+                self.write(
+                    &by,
+                    Act::Data {
+                        part: "notes".into(),
+                    },
+                );
+                continue;
+            }
+            let by = match self.rng.below(12) {
+                0 => stranger.get_or_insert_with(|| self.name("s")).clone(),
+                _ => self.anyone(),
+            };
+            let part = ["notes", "money"][self.rng.below(2)].into();
+            let act = match self.rng.below(20) {
+                0 => {
+                    let corrects = self.a_line();
+                    Act::Correct {
+                        corrects,
+                        replacement: None,
+                    }
+                }
+                1 => Act::Other {
+                    through: self.some_lines(2),
+                },
+                2 => {
+                    let key = self.anyone();
+                    self.remove(&by, &key);
+                    continue;
+                }
+                3..=6 => Act::Other {
+                    through: Vec::new(),
+                },
+                _ => Act::Data { part },
+            };
+            let id = match self.rng.below(16) {
+                // Beside the author's newest: a fork.
+                0 => {
+                    let tip = self.tips.get(&by).copied();
+                    let before = tip.and_then(|t| self.held.get(&t)).and_then(|l| l.prev);
+                    self.put(&by, before, act)
+                }
+                _ => self.write(&by, act),
+            };
+            let line = self.held.get_mut(&id).unwrap();
+            match self.rng.below(24) {
+                0 => line.delegated = true,
+                1 => line.readable = false,
+                2 => line.stands_as = KEEPER.into(),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Facts kept, then extended by each line [`Facts::extend`] takes, equal a
+/// fold of the held set with it, over every family's histories, as written
+/// and damaged, with lines delivered in the order written or any other: a
+/// child before its parent, a fork, a Remove before or after the lines it
+/// takes. A line refused is folded whole. Of an undamaged history's plain
+/// lines delivered as written, statements by keys it binds, nine in ten
+/// extend.
+/// Plants: a line beside its author's newest taken (no tip check); a
+/// correction taken as inert; a line taken though a held line names it.
+#[test]
+fn facts_extended_by_a_line_are_the_facts_of_the_held_set_with_it() {
+    let (mut extended, mut whole) = (0usize, BTreeMap::<Whole, usize>::new());
+    let mut refused = 0usize;
+    let (mut plains, mut plain_extended) = (0usize, 0usize);
+    for (index, (_, write, histories, _, spared, _)) in FAMILIES.iter().enumerate() {
+        for seed in 0..(*histories).min(60) {
+            let mut world = World::new(seed * 1_000 + index as u64 + 7);
+            write(&mut world);
+            let damaged = seed % 5 >= 2;
+            let (as_written, plain) = (seed % 3 != 1, seed % 3 == 0 && !damaged);
+            if damaged {
+                world.damage(*spared);
+            }
+            let before: BTreeSet<u32> = world.held.keys().copied().collect();
+            let mut order = Vec::new();
+            let mut written = world.clone_held();
+            world.late(plain);
+            for id in world.held.keys() {
+                if !before.contains(id) {
+                    order.push(*id);
+                }
+            }
+            // Ids fall in no order of writing; the order written is by time.
+            order.sort_by_key(|id| (world.held[id].at, *id));
+            if !as_written {
+                for i in (1..order.len()).rev() {
+                    order.swap(i, world.rng.below(i + 1));
+                }
+            }
+            let roots = world.genesis();
+            let mut evidence = Evidence {
+                held: std::mem::take(&mut written),
+                forged: world.forged.clone(),
+            };
+            let mut facts = Community::new(&roots, &evidence).facts();
+            for id in order {
+                let line = world.held[&id].clone();
+                let kind = match &line.act {
+                    Act::Data { .. } => true,
+                    Act::Other { through } => through.is_empty(),
+                    _ => false,
+                };
+                let inert = kind && !line.delegated && line.stands_as == line.author;
+                evidence.held.insert(id, line.clone());
+                let folded = Community::new(&roots, &evidence).facts();
+                let tried = facts.extend(&id, &line);
+                if plain && inert {
+                    plains += 1;
+                    plain_extended += usize::from(tried.is_ok());
+                }
+                match tried {
+                    Ok(()) => {
+                        extended += 1;
+                        refused += usize::from(facts.verdicts()[&id].is_err());
+                        assert_eq!(
+                            facts, folded,
+                            "family {index}, seed {seed}: line {id} extended"
+                        );
+                    }
+                    Err(why) => {
+                        *whole.entry(why).or_default() += 1;
+                        facts = folded;
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "{extended} extended, {refused} of them refused, {plain_extended} of {plains} plain; whole: {whole:?}"
+    );
+    assert!(refused > 0, "no line extended as one that does not count");
+    let enough = plain_extended * 10 >= plains * 9;
+    assert!(enough, "{plain_extended} of {plains} plain lines extended");
+    for why in [
+        Whole::Held,
+        Whole::Named,
+        Whole::Granted,
+        Whole::Kind,
+        Whole::Tip,
+        Whole::Unbound,
+    ] {
+        if why != Whole::Held {
+            assert!(whole.contains_key(&why), "never folded whole as {why:?}");
+        }
+    }
+}
+
+impl World {
+    /// The lines held now, apart from what is written next.
+    fn clone_held(&self) -> BTreeMap<u32, Statement<V>> {
+        self.held.clone()
     }
 }

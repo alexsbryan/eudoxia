@@ -413,6 +413,7 @@ fn kept<K: Ord, T: Clone>(memo: &Kept<K, T>, key: K, f: impl FnOnce() -> T) -> T
 /// Standing and out can turn as lines arrive (P5); two answers never do,
 /// short of the office's own disputes: each key cut by a cut whose reach
 /// the record holds whole, and each key bound by a line such a cut retracts.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts<C: Vocabulary> {
     office: SourceOffice<Id<C>>,
     bound: BTreeMap<String, Member<C>>,
@@ -424,6 +425,7 @@ pub struct Facts<C: Vocabulary> {
     stops: BTreeMap<Id<C>, Id<C>>,
     setting: Option<(Id<C>, u8)>,
     voided: BTreeSet<Id<C>>,
+    inert: Inert<C>,
 }
 impl<C: Vocabulary> Facts<C> {
     pub fn office(&self) -> &SourceOffice<Id<C>> {
@@ -467,6 +469,101 @@ impl<C: Vocabulary> Facts<C> {
     /// counts, whatever its own verdict.
     pub fn voided(&self) -> &BTreeSet<Id<C>> {
         &self.voided
+    }
+    /// These facts with `line` held too, as a fold of the held set with it gives them, when it moves no earlier
+    /// verdict: under no grant, an app's statement or an act naming nothing, at its author's one newest line, and
+    /// named by no held line. Otherwise unchanged, with why the held set must be folded whole.
+    pub fn extend(&mut self, id: &Id<C>, line: &Statement<C>) -> Result<(), Whole> {
+        let inert = &self.inert;
+        let ends = inert.ends.get(&line.author);
+        let at_tip = match (&line.prev, ends) {
+            (None, None) => true,
+            (Some(prev), Some(ends)) => ends.len() == 1 && ends.contains(prev),
+            _ => false,
+        };
+        let reading = inert.readings.get(&line.stands_as);
+        let why = match () {
+            _ if self.verdicts.contains_key(id) => Whole::Held,
+            _ if inert.unheld.contains(id) => Whole::Named,
+            _ if line.delegated || line.stands_as != line.author => Whole::Granted,
+            _ if !Inert::<C>::kind(&line.act) => Whole::Kind,
+            _ if !at_tip => Whole::Tip,
+            _ => match reading {
+                None => Whole::Unbound,
+                Some(reading) => {
+                    let verdict = match line.readable {
+                        true => reading.verdict(id),
+                        false => refused(SourceFault::Version),
+                    };
+                    self.verdicts.insert(id.clone(), verdict);
+                    let ends = self.inert.ends.entry(line.author.clone()).or_default();
+                    ends.clear();
+                    ends.insert(id.clone());
+                    return Ok(());
+                }
+            },
+        };
+        Err(why)
+    }
+}
+
+/// Why a line cannot extend kept [`Facts`] ([`Facts::extend`]), so the held set with it is folded whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Whole {
+    /// The line is held already.
+    Held,
+    /// A held line names it: as the line before it, or in what its act names.
+    Named,
+    /// It is signed under a grant, or on another's behalf.
+    Granted,
+    /// Its act is one the interpreter reads: neither an app's statement nor one naming nothing.
+    Kind,
+    /// It is not at its author's one newest line: a fork, a hole, or a first line beside others.
+    Tip,
+    /// No key these facts read the binding of signed it.
+    Unbound,
+}
+
+/// What [`Facts::extend`] reads: each id a held line names that is not held, each author's held lines no held line
+/// names as the line before it, and each bound key's [`Reading`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Inert<C: Vocabulary> {
+    unheld: BTreeSet<Id<C>>,
+    ends: BTreeMap<String, BTreeSet<Id<C>>>,
+    readings: BTreeMap<String, Reading<C>>,
+}
+impl<C: Vocabulary> Inert<C> {
+    /// An app's statement, or an act naming nothing: [`Community::assess`] reads neither past its key's standing.
+    fn kind(act: &Act<C>) -> bool {
+        match act {
+            Act::Data { .. } => true,
+            Act::Other { through } => through.is_empty(),
+            _ => false,
+        }
+    }
+}
+
+/// [`Community::assess`]'s verdict on an inert line of one key that no held line names: the same for every such
+/// line, but for where its id sorts among the lines its key's binding rests on, which an exit reads in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Reading<C: Vocabulary> {
+    /// Its key's binding and support, then the office's cuts, each of which takes a line nothing names.
+    cuts: Judged<C, ()>,
+    /// The first exit of its own key, which takes it, a line no exit's reach holds.
+    own: Option<SourceFailure<Id<C>>>,
+    /// The least line of its key's support an exit takes, with why.
+    support: Option<(Id<C>, SourceFailure<Id<C>>)>,
+}
+impl<C: Vocabulary> Reading<C> {
+    fn verdict(&self, id: &Id<C>) -> Judged<C, ()> {
+        self.cuts.clone()?;
+        match (&self.own, &self.support) {
+            (Some(own), Some((line, _))) if id < line => Err(own.clone()),
+            (_, Some((_, taken))) => Err(taken.clone()),
+            (Some(own), None) => Err(own.clone()),
+            (None, None) => Ok(()),
+        }
     }
 }
 
@@ -1061,23 +1158,31 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
         let support = self.checked(id)?;
         for cut in cuts {
-            let coverage = self.data_coverage(&cut.key, cut.through.clone());
-            for source in sources(id, support.lines()) {
-                let entry = self.get(source)?;
-                if entry.stands_as != cut.key
-                    || coverage.known.contains(source)
-                    || cut.support.contains(source)
-                    || power.contains(source)
-                {
-                    continue;
-                }
-                if !coverage.missing.is_empty() {
-                    return Err(SourceFailure::Missing {
-                        sources: coverage.missing.clone(),
-                    });
-                }
-                return refused(SourceFault::Binding);
+            self.cut_spares(cut, sources(id, support.lines()), power)?;
+        }
+        Ok(())
+    }
+    /// Whether `cut` retracts none of `lines`.
+    fn cut_spares<'s>(
+        &self,
+        cut: &SourceCut<C>,
+        lines: impl Iterator<Item = &'s Id<C>>,
+        power: &BTreeSet<Id<C>>,
+    ) -> Judged<C, ()>
+    where
+        Id<C>: 's,
+    {
+        let coverage = self.data_coverage(&cut.key, cut.through.clone());
+        for source in lines {
+            let entry = self.get(source)?;
+            if entry.stands_as != cut.key
+                || coverage.known.contains(source)
+                || cut.support.contains(source)
+                || power.contains(source)
+            {
+                continue;
             }
+            return Err(beyond(&coverage));
         }
         Ok(())
     }
@@ -1101,25 +1206,65 @@ impl<'a, C: Vocabulary> Community<'a, C> {
         }
         let lines = support.lines();
         for source in sources(id, lines).filter(|source| !power.contains(*source)) {
-            let op = self.get(source)?;
-            for exit in exits {
-                if exit.by == *source || exit.key != op.stands_as {
-                    continue;
-                }
-                let own = (exit.actor == exit.key).then(|| exit.by.clone());
-                let heads = exit.through.iter().cloned().chain(own);
-                let coverage = self.data_coverage(&op.stands_as, heads);
-                if !coverage.known.contains(source) {
-                    if !coverage.missing.is_empty() {
-                        return Err(SourceFailure::Missing {
-                            sources: coverage.missing.clone(),
-                        });
-                    }
-                    return refused(SourceFault::Binding);
-                }
+            self.exit_spares(source, exits)?;
+        }
+        Ok(())
+    }
+    /// Whether every exit spares `source`: none of its key's, but its own,
+    /// whose coverage lacks it.
+    fn exit_spares(&self, source: &Id<C>, exits: &[SourceExit<C>]) -> Judged<C, ()> {
+        let op = self.get(source)?;
+        for exit in exits {
+            if exit.by == *source || exit.key != op.stands_as {
+                continue;
+            }
+            let coverage = self.exit_coverage(exit);
+            if !coverage.known.contains(source) {
+                return Err(beyond(&coverage));
             }
         }
         Ok(())
+    }
+    /// The lines of its key an exit covers.
+    fn exit_coverage(&self, exit: &SourceExit<C>) -> Rc<DataCoverage<C>> {
+        let own = (exit.actor == exit.key).then(|| exit.by.clone());
+        let heads = exit.through.iter().cloned().chain(own);
+        self.data_coverage(&exit.key, heads)
+    }
+    /// What [`Self::assess`] gives a line of `key`'s under no grant, of a
+    /// kind it reads no further, that no held line names (`Facts::extend`).
+    /// No cut's or exit's coverage holds such a line, so each cut and each
+    /// exit of `key` takes it.
+    fn reading(&self, key: &str) -> Reading<C> {
+        let resolution = self.resolution();
+        let power = &resolution.support;
+        let cuts = self.bound(key).and_then(|_| {
+            let support = self.key_support(key)?;
+            for cut in &resolution.cuts {
+                if cut.key == key {
+                    return Err(beyond(&self.data_coverage(&cut.key, cut.through.clone())));
+                }
+                self.cut_spares(cut, support.lines().iter(), power)?;
+            }
+            Ok(support)
+        });
+        let exits = self.final_exits();
+        let (own, support) = match &cuts {
+            Ok(support) => {
+                let own = exits.iter().find(|exit| exit.key == key);
+                let mut lines = support.lines().iter().filter(|line| !power.contains(*line));
+                let taken =
+                    |line: &Id<C>| Some((line.clone(), self.exit_spares(line, exits).err()?));
+                let own = own.map(|exit| beyond(&self.exit_coverage(exit)));
+                (own, lines.find_map(taken))
+            }
+            Err(_) => (None, None),
+        };
+        Reading {
+            cuts: cuts.map(drop),
+            own,
+            support,
+        }
     }
     /// A Remove of a key of the signer's own person: always lawful.
     fn exit(&self, id: &Id<C>) -> Judged<C, SourceExit<C>> {
@@ -1724,6 +1869,31 @@ impl<'a, C: Vocabulary> Community<'a, C> {
             stops: self.fills().stops.clone(),
             setting: (resolution.setting.clone())
                 .and_then(|id| Some((id.clone(), self.setting(&id).ok()?))),
+            inert: self.inert(),
+        }
+    }
+    /// What [`Facts::extend`] reads of the held set.
+    fn inert(&self) -> Inert<C> {
+        let mut unheld = BTreeSet::new();
+        let mut followed = BTreeSet::new();
+        for (_, op) in self.held() {
+            followed.extend(op.prev.iter());
+            let named = Self::references(op).into_iter();
+            unheld.extend(named.filter(|id| self.lookup(id).is_none()));
+        }
+        let mut ends: BTreeMap<String, BTreeSet<Id<C>>> = BTreeMap::new();
+        for (id, op) in self.held() {
+            let ends = ends.entry(op.author.clone()).or_default();
+            if !followed.contains(id) {
+                ends.insert(id.clone());
+            }
+        }
+        let keys = self.raw_members().keys();
+        let readings = keys.map(|key| (key.clone(), self.reading(key))).collect();
+        Inert {
+            unheld,
+            ends,
+            readings,
         }
     }
     /// Whether the record holds `cut`'s reach whole: every line of its key it
@@ -1929,6 +2099,19 @@ impl<I: Ord + Clone> Support<I> {
             }
             lines
         })
+    }
+}
+
+/// Why a line a coverage lacks is retracted: what the coverage lacks, else
+/// for good.
+fn beyond<C: Vocabulary>(coverage: &DataCoverage<C>) -> SourceFailure<Id<C>> {
+    match coverage.missing.is_empty() {
+        true => SourceFailure::Refused {
+            why: SourceFault::Binding,
+        },
+        false => SourceFailure::Missing {
+            sources: coverage.missing.clone(),
+        },
     }
 }
 

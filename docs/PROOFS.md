@@ -151,6 +151,26 @@ stand until the keeper cuts it.
 This is a design obligation for the actual native interpreter; the RootInterpreter
 trait name or an append-only journal does not establish it.
 
+Where incremental interpretation is sound without retraction, the community
+profile extends kept facts instead of folding again (`Facts::extend`). It takes
+a line under no grant whose act `assess` reads no further than its key's
+standing, an app's statement or an act naming nothing; at its author's one
+newest line, or first when the author holds none; and named by no held line.
+Every walk of the held set starts at a held line and follows only what lines
+name: `prev`, a correction's target, a Remove's `through`, a redemption, an
+Accept's hand-on, a visit's setting, a recovery's frame. None reaches such a
+line. A line at its author's one tip is no fork and fills no hole, and comes
+after every visit on its author's chain. So the office, cuts, exits, bindings,
+supports and visits are what they were, and every held verdict stands. The
+line's own verdict is `assess` over that resolution: its key's binding and
+support, each cut, then each exit, and a cut or exit of its key always takes
+it, since no coverage holds a line nothing names. What differs between two
+such lines of one key is only where the id sorts among the support's lines an
+exit takes, which the kept reading records. Any other line is folded whole.
+`community/tests/histories.rs` holds the extended facts equal to a fold of the
+held set with the line, over every generated history, damaged or not, in any
+order of delivery.
+
 ### P6. An authority fork cannot restore the seed by exclusion
 
 Define office state as distinct cases Held, Frozen, Missing and Vacant, with

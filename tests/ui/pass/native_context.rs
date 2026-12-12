@@ -12,17 +12,16 @@ fn lawful<G: ResourceGuard<Request>>(guard: G, request: Request, evidence: &Evid
     });
 }
 
-/// The measured path: the resource states its amounts, then derives over them.
-fn measured<G: ResourceGuard<Request>>(
-    guard: G,
-    ingress: &Ingress,
-    amounts: Bounds,
-    evidence: &Evidence,
-) {
+/// A guard's ingress carries what it measured of the body; the effect is built
+/// from that same ingress, so derive compares the amounts like the target.
+fn measure(acquired: Ingress, amounts: Bounds) -> Ingress {
+    acquired.measured(amounts)
+}
+fn measured<G: ResourceGuard<Request>>(guard: G, evidence: &Evidence) {
+    let Ok(effect) = guard.ingress().effect(Id::new("job").unwrap(), vec![]) else {
+        return;
+    };
     let _ = with_resource(guard, |live| {
-        let Ok(effect) = ingress.measured_effect(Id::new("job").unwrap(), vec![], amounts) else {
-            return;
-        };
         if let Ok(proof) = live.derive(effect, evidence) {
             if let Ok(ready) = live.prepare(proof) {
                 let _ = live.execute(ready);

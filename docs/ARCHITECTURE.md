@@ -60,9 +60,11 @@ the quantity and its unit (`hotend.celsius`); the kernel never scales one. A
 child restates every ceiling its parent names, at or below it. Leaving one out
 is unbounded, so wider, and nothing is inherited by absence; a child may add
 keys. The scope of a chain's last step therefore holds the lowest ceiling any
-step named, and approval judges that scope. A `Request` states what its effect
-commands per named quantity (`Ingress::measured_effect`), as the resource
-measured the body it will commit. An amount over a ceiling is refused with
+step named, and approval judges that scope. The resource measures what the body
+it will commit commands per named quantity and builds its ingress with those
+amounts (`Ingress::measured`); the request built from that ingress states them,
+and derive and refresh compare them with the guard's ingress as they do the
+operation and target. An amount over a ceiling is refused with
 `Reason::Exceeds { key, limit }`, an unstated one is an Undetermined need
 naming the key, and an amount no ceiling names is ignored. A key-only
 `Exercise` states none, so a bounded scope never permits one. The kernel refuses

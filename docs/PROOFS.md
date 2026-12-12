@@ -81,8 +81,9 @@ the rest. Because every step restates and lowers, the last scope's S.b[k] is
 the minimum over the chain for every key any step named; approval judges that
 scope, and with several required owners the lowest of theirs decides (P2). The
 amounts are part of the request the effect fingerprint binds (P4), so a Ready
-or Lease cannot change them. The premise is P1's own: the resource states the
-amounts its body actually commands.
+or Lease cannot change them, and derive and refresh compare them with the
+guard's ingress like the target. The premise is P1's own: the resource builds
+that ingress from the amounts its body actually commands.
 
 ### P2. Combining owner approvals cannot manufacture a missing owner
 

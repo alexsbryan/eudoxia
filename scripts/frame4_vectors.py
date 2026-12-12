@@ -95,7 +95,7 @@ def basis(ceilings):
 
 
 # A profile request (Request::profile, Personal, a key acting for its own
-# principal) and an empty body, through Ingress::measured_effect. An internally
+# principal) and an empty body, through Ingress::measured(..).effect. An internally
 # tagged enum's tag is a string field; an adjacently tagged one's is a unit
 # variant. Empty amounts write no field.
 def request(amounts):

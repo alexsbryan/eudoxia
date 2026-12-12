@@ -21,7 +21,7 @@ claim that user-supplied history or clocks authenticate themselves.
 | Explicit roots | A canon-backed basis comes from explicit initial arrangements and admitted standing, not an empty/open scope or raw Projection. |
 | No self-adoption | A proposed grant cannot supply its own voter; an existing authorized person's approval is the positive control. |
 | Attenuation | Signed delegation reaches a distinct execution key; changing any signature-covered term or widening target, operation, identity, time or delegation is refused. |
-| Ceilings only lower | A child that raises a parent's ceiling, or leaves it out, is a wider grant; an amount over the chain's last ceiling is refused with that limit, an unstated one is undetermined, and an amount no ceiling names is ignored (`tests/bounds.rs`). |
+| Ceilings only lower | A child that raises a parent's ceiling, or leaves it out, is a wider grant; an amount over the chain's last ceiling is refused with that limit, an unstated one is undetermined, and an amount no ceiling names is ignored. The guard's ingress carries the amounts it measured; a request stating others does not derive (`tests/bounds.rs`). |
 | Complete ownership | Both independently required owners must permit; caller omission cannot remove an owner, and zero owners cannot permit. |
 | Explicit outcomes | Refused, NotApplicable, Undetermined and Permitted remain distinct. Needs identify owners, issuers, source references, conflicts, unsupported codecs, missing admission or unstated amounts. |
 | Mandatory means mandatory | Unknown and understood-but-unenforceable conditions prevent any execution. Advice cannot supply a missing permission. |
@@ -122,7 +122,8 @@ and anonymous input; Subject distinguishes none, unscoped principal and
 group-bound person.
 AuthorityUse explicitly selects personal, application or public authority.
 The guard supplies an independent complete Ingress binding at derive and refresh;
-same-person sessions, application/personal use and different targets cannot swap.
+same-person sessions, application/personal use, different targets and amounts
+the guard did not measure cannot swap.
 Operation/target meaning supplies required owner identities, not the proof subset.
 Missing owner policy produces an Undetermined owner need; extra policies do not
 replace it. An anonymous public profile operation needs no invented person or

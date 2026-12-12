@@ -107,8 +107,8 @@ fn vector_request(amounts: &[(&str, i64)]) -> String {
         Operation::new("print").unwrap(),
         Resource::new("printer/1").unwrap(),
     );
-    let effect = ingress
-        .measured_effect::<()>(Id::new("vector").unwrap(), vec![], named(amounts))
+    let effect = (ingress.measured(named(amounts)))
+        .effect::<()>(Id::new("vector").unwrap(), vec![])
         .unwrap();
     hex(&effect.fingerprint().0)
 }

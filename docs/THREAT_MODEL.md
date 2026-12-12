@@ -122,7 +122,7 @@ application label does not attest which code a remote machine executed.
 |---|---|
 | Native root interpreter / `Basis::interpreted` | Legitimate roots, entitlement, required-owner set, causal/conflict/cut rules, complete *relevant* evidence or a named need. The constructor checks structure, not truth of facts. |
 | Installed carrier parser/projection | One owned native statement supplies original signing bytes and is verified before consuming its projection. The concrete projection must faithfully preserve native meaning and only root-validated normalization. A trait cannot prove this semantic obligation. |
-| Ingress / resource `actor` and `operation` | Actual authenticated execution key, stable person under the eligible group, actual target/action, and for a measured effect the amounts its body actually commands. Claimed headers/names/operation strings are not authentication. |
+| Ingress / resource `actor` and `operation` | Actual authenticated execution key, stable person under the eligible group, actual target/action, and on an ingress it measured, the amounts its body actually commands. Claimed headers/names/operation strings are not authentication. |
 | `current`, clock and source snapshot | Coherent, sufficiently current inputs and explicit cache deadlines; no frozen requester time or mixed versions that never coexisted. |
 | Resource `prepare`/`commit` / async owner | Real correctly bound witnesses, every mandatory condition, atomic final checks, exact owned target/body/stream, correct effect/outcome and ongoing termination. |
 | Key storage and execution environment | Worker gets only its execution key/scoped evidence; person/approver/backend keys remain confined according to their actual trust model. |

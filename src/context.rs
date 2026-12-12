@@ -502,21 +502,15 @@ impl<V: Vocabulary> Ingress<V> {
         request: Id,
         bytes: alloc::vec::Vec<u8>,
     ) -> Result<Effect<A, Request<V>>, Invalid> {
-        self.measured_effect(request, bytes, BTreeMap::new())
-    }
-    /// The same, stating what `bytes` command per named quantity, as this
-    /// resource measured them. Scope ceilings are judged against these amounts;
-    /// that they are the ones the body commands is the resource's to prove.
-    pub fn measured_effect<A>(
-        &self,
-        request: Id,
-        bytes: alloc::vec::Vec<u8>,
-        amounts: BTreeMap<Id, i64>,
-    ) -> Result<Effect<A, Request<V>>, Invalid> {
-        let mut meaning = self.meaning.clone();
-        meaning.amounts = amounts;
-        let value = Request::checked(request, meaning)?;
+        let value = Request::checked(request, self.meaning.clone())?;
         Ok(Effect::from_bytes(value, bytes))
+    }
+    /// This ingress, with what the body it admits commands per named quantity,
+    /// as the resource measured it. Scope ceilings are judged against these
+    /// amounts, and a request must state exactly them to match this ingress.
+    pub fn measured(mut self, amounts: BTreeMap<Id, i64>) -> Self {
+        self.meaning.amounts = amounts;
+        self
     }
     pub fn profile(
         actor: Actor,
@@ -605,7 +599,12 @@ impl<V: Vocabulary> AuthorityContext for Request<V> {
         if r.operation != i.operation {
             return Err(IngressMismatch::Action);
         }
-        if r.subject != i.subject || r.authority != i.authority || r.resource != i.resource {
+        // Amounts are judged against ceilings, so they are bound here like the target.
+        if r.subject != i.subject
+            || r.authority != i.authority
+            || r.resource != i.resource
+            || r.amounts != i.amounts
+        {
             return Err(IngressMismatch::Context);
         }
         Ok(())

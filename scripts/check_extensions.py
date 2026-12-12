@@ -89,6 +89,7 @@ cases += [
     ("a standing owner's ceiling is skipped", "src/derivation.rs", "for (key, &ceiling) in &scope.bounds {", "for (key, &ceiling) in scope.bounds.iter().filter(|_| !grants.is_empty()) {", "bounds", "a_standing_owners_ceiling_binds_with_no_chain"),
     ("a lease's next unit is not held to the lowered ceiling", "src/derivation.rs", "amount <= ceiling", "true", "bounds", "a_continuing_lease_keeps_its_amount_and_a_lowered_ceiling_refuses_the_next_unit"),
     ("an effect's fingerprint leaves out its amounts", "src/context.rs", '#[serde(skip_serializing_if = "BTreeMap::is_empty")]', "#[serde(skip)]", "bounds", "the_effect_fingerprint_and_its_record_carry_the_amount"),
+    ("a request's amounts are not bound by the ingress", "src/context.rs", "\n            || r.amounts != i.amounts", "", "bounds", "a_wire_descriptor_stating_amounts_the_guard_did_not_measure_never_derives"),
     ("one owner's approval stands for two", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "", "bounds", "with_two_owners_the_lower_ceiling_decides_and_each_reports_its_own"),
     ("empty ceilings write a field", "src/profile.rs", '#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]', "#[serde(default)]", "encoding", "a_basis_with_and_without_ceilings_matches_the_independent_producer"),
     ("empty amounts write a field", "src/context.rs", '#[serde(skip_serializing_if = "BTreeMap::is_empty")]', "", "encoding", "a_request_effect_with_and_without_amounts_matches_the_independent_producer"),

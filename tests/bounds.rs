@@ -68,10 +68,11 @@ fn policy(owner: &str, scope: Scope, approval: ApprovalRule) -> Policy {
         obligations: Default::default(),
     }
 }
-/// A key acting for the person on the printer, its print job stating `amounts`.
+/// A key acting for the person on the printer, its print job measured at `amounts`.
 fn job(actor: u8, amounts: Named) -> Effect<(), Request> {
     ingress(actor)
-        .measured_effect(id("print-job"), b"G28\nM104".to_vec(), map(amounts))
+        .measured(map(amounts))
+        .effect(id("print-job"), b"G28\nM104".to_vec())
         .unwrap()
 }
 fn ingress(actor: u8) -> Ingress {
@@ -307,6 +308,8 @@ fn a_standing_owners_ceiling_binds_with_no_chain() {
 struct Printer {
     basis: Rc<RefCell<Basis>>,
     clock: Rc<Cell<i64>>,
+    /// What the printer measured the job it holds to command.
+    measured: Bounds,
     /// The amounts each committed unit commanded.
     ran: Rc<RefCell<Vec<Bounds>>>,
 }
@@ -319,7 +322,7 @@ impl ResourceGuard<Request> for Printer {
     type Output = Unit;
     type Error = &'static str;
     fn ingress(&self) -> Ingress {
-        ingress(PERSON)
+        ingress(PERSON).measured(self.measured.clone())
     }
     fn current(&mut self) -> Result<Basis, Self::Error> {
         (self.basis.borrow())
@@ -350,6 +353,7 @@ fn a_continuing_lease_keeps_its_amount_and_a_lowered_ceiling_refuses_the_next_un
     let printer = Printer {
         basis: Rc::new(RefCell::new(owner(260))),
         clock: Rc::new(Cell::new(30)),
+        measured: map(&[(HOTEND, 250)]),
         ran: Rc::default(),
     };
     let first = with_resource(printer.clone(), |live| {
@@ -372,6 +376,67 @@ fn a_continuing_lease_keeps_its_amount_and_a_lowered_ceiling_refuses_the_next_un
     };
     assert_eq!(refused(&record), Some(&exceeds(HOTEND, 240)));
     assert_eq!(printer.ran.borrow().len(), 2);
+}
+
+/// A client's request descriptor, decoded from the wire, stating `amounts`.
+fn descriptor(amounts: Named) -> Request {
+    let mut wire = serde_json::json!({
+        "version": 2,
+        "request": "print-job",
+        "actor": Actor::Key { key: person(PERSON) },
+        "subject": Subject::Principal { principal: person(PERSON) },
+        "authority": {"kind": "personal"},
+        "operation": "print",
+        "resource": "printer/1",
+    });
+    if !amounts.is_empty() {
+        wire["amounts"] = serde_json::to_value(map(amounts)).unwrap();
+    }
+    serde_json::from_value(wire).unwrap()
+}
+/// A printer under a 260 ceiling that measured its job at `measured`.
+fn measuring(measured: Named) -> Printer {
+    Printer {
+        basis: Rc::new(RefCell::new(standing_basis(&[(
+            "printer",
+            &[(HOTEND, 260)],
+        )]))),
+        clock: Rc::new(Cell::new(30)),
+        measured: map(measured),
+        ran: Rc::default(),
+    }
+}
+fn derives(printer: &Printer, effect: Effect<(), Request>) -> Result<(), DeriveError<Request>> {
+    with_resource(printer.clone(), |live| {
+        live.derive(effect, &Evidence::default()).map(|_| ())
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_wire_descriptor_stating_amounts_the_guard_did_not_measure_never_derives() {
+    let body = || b"G28\nM104".to_vec();
+    let printer = measuring(&[(HOTEND, 200)]);
+    let measured = printer.ingress().effect(id("print-job"), body()).unwrap();
+    assert!(derives(&printer, measured).is_ok());
+    let same = Effect::from_bytes(descriptor(&[(HOTEND, 200)]), body());
+    assert!(derives(&printer, same).is_ok());
+    // Stated against an unmeasured ingress, against other amounts, or left out.
+    for (guard, stated) in [
+        (&[][..], &[(HOTEND, 200)][..]),
+        (&[(HOTEND, 250)], &[(HOTEND, 200)]),
+        (&[(HOTEND, 250)], &[]),
+    ] {
+        let claimed = Effect::from_bytes(descriptor(stated), body());
+        let refused = derives(&measuring(guard), claimed);
+        assert!(matches!(refused, Err(DeriveError::ContextMismatch)));
+    }
+    // An unmeasured ingress meeting a ceiling stays undetermined.
+    let unstated = Effect::from_bytes(descriptor(&[]), body());
+    let Err(DeriveError::Judgment(record)) = derives(&measuring(&[]), unstated) else {
+        panic!("a ceiling permitted an unmeasured job");
+    };
+    assert_eq!(needs(&record), Some(&keys(&[HOTEND])));
 }
 
 #[test]

@@ -82,18 +82,26 @@ impl Failure {
         }
     }
 }
-fn need(policy: &Policy) -> Need {
+/// An owner's need that names nothing yet.
+fn unknown(owner: Owner) -> Need {
     Need {
-        owner: policy.owner.clone(),
-        issuers: match &policy.approval {
-            ApprovalRule::Standing => BTreeSet::new(),
-            ApprovalRule::Delegated(is) => is.clone(),
-        },
+        owner,
+        issuers: BTreeSet::new(),
         sources: BTreeSet::new(),
         codecs: BTreeSet::new(),
         conflicts: BTreeSet::new(),
         admission: false,
         context: BTreeSet::new(),
+        amounts: BTreeSet::new(),
+    }
+}
+fn need(policy: &Policy) -> Need {
+    Need {
+        issuers: match &policy.approval {
+            ApprovalRule::Standing => BTreeSet::new(),
+            ApprovalRule::Delegated(is) => is.clone(),
+        },
+        ..unknown(policy.owner.clone())
     }
 }
 fn sources(basis: &Basis, policy: &Policy, refs: &BTreeSet<SourceRef>) -> Result<(), Failure> {
@@ -308,6 +316,30 @@ impl Root {
         }
         if !scope.operations.contains(e.operation()) {
             return Err(Failure::NotApplicable);
+        }
+        // Each step restates and lowers every ceiling above it, so the scope of
+        // a chain's last step holds the lowest; an amount over it is refused.
+        let mut unstated = BTreeSet::new();
+        for (key, &ceiling) in &scope.bounds {
+            match e.amounts().get(key) {
+                Some(&amount) if amount <= ceiling => {}
+                Some(_) => {
+                    let key = key.clone();
+                    return Err(Failure::Refused(Reason::Exceeds {
+                        key,
+                        limit: ceiling,
+                    }));
+                }
+                None => {
+                    unstated.insert(key.clone());
+                }
+            }
+        }
+        if !unstated.is_empty() {
+            return Err(Failure::Missing(Box::new(Need {
+                amounts: unstated,
+                ..unknown(self.owner)
+            })));
         }
         Ok(Approval {
             basis: self.basis,
@@ -557,15 +589,7 @@ pub(crate) fn evaluate_for<A, C: AuthorityContext>(
             owners_complete = false;
             reports.push(OwnerJudgment {
                 owner: owner.clone(),
-                decision: OwnerDecision::Undetermined(Need {
-                    owner: owner.clone(),
-                    issuers: BTreeSet::new(),
-                    sources: BTreeSet::new(),
-                    codecs: BTreeSet::new(),
-                    conflicts: BTreeSet::new(),
-                    admission: false,
-                    context: BTreeSet::new(),
-                }),
+                decision: OwnerDecision::Undetermined(unknown(owner.clone())),
             });
         }
         for report in &mut reports {

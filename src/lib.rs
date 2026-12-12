@@ -44,7 +44,7 @@ pub use model::{
     Phase, Principal,
 };
 pub use profile::{
-    AdmissionTime, ApprovalRule, Claim, Codec, Coverage, DecodeError, Fact, FactState,
+    AdmissionTime, ApprovalRule, Bounds, Claim, Codec, Coverage, DecodeError, Fact, FactState,
     NativeEvidence, ObservationError, Policy, Purpose, Recheck, RootInterpreter, Scope, SourceRef,
 };
 pub use record::{DecisionRecord, ReplayError};

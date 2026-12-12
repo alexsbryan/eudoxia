@@ -1,6 +1,9 @@
 //! Inputs owned by an installed authority profile, never execution proofs.
 use crate::*;
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    vec::Vec,
+};
 use serde::{Deserialize, Serialize};
 
 /// Native identity: equal digest bytes in different namespaces/algorithms differ.
@@ -70,6 +73,11 @@ impl Coverage {
     }
 }
 
+/// Named ceilings. An exercise is inside only if, for every key here, the amount
+/// it states for that key is at most the ceiling. Inclusive integers, in the
+/// unit the key's name fixes; the kernel never scales. Absent is unbounded.
+pub type Bounds = BTreeMap<Id, i64>;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scope {
     /// None is an owner policy applicable to independently established people.
@@ -80,6 +88,9 @@ pub struct Scope {
     pub operations: BTreeSet<Operation>,
     pub interval: Interval,
     pub redelegations: u8,
+    /// Empty leaves every fingerprint of a scope without ceilings unchanged.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bounds: Bounds,
 }
 impl Scope {
     /// A relation between scope data, not a proof of authority. The derivation
@@ -94,6 +105,10 @@ impl Scope {
             && !child.operations.is_empty()
             && child.operations.is_subset(&self.operations)
             && self.interval.covers(child.interval)
+            // A child restates each ceiling at or below; one left out is unbounded, so wider.
+            && self.bounds.iter().all(|(key, ceiling)| {
+                child.bounds.get(key).is_some_and(|c| c <= ceiling)
+            })
             && if delegated {
                 child.redelegations < self.redelegations
             } else {

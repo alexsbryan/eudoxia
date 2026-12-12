@@ -105,6 +105,7 @@ fn basis(missing: bool) -> Basis {
                 .into(),
                 interval: Interval::new(0, 50).unwrap(),
                 redelegations: 0,
+                bounds: Bounds::new(),
             },
             approval: ApprovalRule::Standing,
             actor: None,

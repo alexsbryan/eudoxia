@@ -41,6 +41,7 @@ fn establish(acts: &[Act]) -> Result<Basis, CanonError> {
             operations: [Operation::new("read").unwrap()].into(),
             interval: Interval::new(0, 100).unwrap(),
             redelegations: 0,
+            bounds: Bounds::new(),
         },
         carriers: Default::default(),
         obligations: Default::default(),

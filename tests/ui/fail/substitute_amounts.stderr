@@ -1,0 +1,16 @@
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+  --> tests/ui/fail/substitute_amounts.rs:10:18
+   |
+10 |     let _ = live.prepare(proof, unjudged);
+   |                  ^^^^^^^        -------- unexpected argument #2 of type `eudoxia::Effect<<G as eudoxia::ResourceGuard<eudoxia::Request>>::Action, eudoxia::Request>`
+   |
+note: method defined here
+  --> src/scaffold.rs
+   |
+   |     pub fn prepare(
+   |            ^^^^^^^
+help: remove the extra argument
+   |
+10 -     let _ = live.prepare(proof, unjudged);
+10 +     let _ = live.prepare(proof);
+   |

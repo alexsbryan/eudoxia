@@ -31,6 +31,11 @@ pub enum Reason {
     ResourceContextMismatch,
     UnexpectedOwner,
     Profile(Id),
+    /// The amount stated for `key` is above the scope's ceiling, `limit`.
+    Exceeds {
+        key: Id,
+        limit: i64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,6 +47,9 @@ pub struct Need {
     pub conflicts: BTreeSet<SourceRef>,
     pub admission: bool,
     pub context: BTreeSet<ContextNeed>,
+    /// Keys a ceiling bounds that the request states no amount for.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub amounts: BTreeSet<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

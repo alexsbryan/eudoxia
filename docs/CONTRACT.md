@@ -21,8 +21,9 @@ claim that user-supplied history or clocks authenticate themselves.
 | Explicit roots | A canon-backed basis comes from explicit initial arrangements and admitted standing, not an empty/open scope or raw Projection. |
 | No self-adoption | A proposed grant cannot supply its own voter; an existing authorized person's approval is the positive control. |
 | Attenuation | Signed delegation reaches a distinct execution key; changing any signature-covered term or widening target, operation, identity, time or delegation is refused. |
+| Ceilings only lower | A child that raises a parent's ceiling, or leaves it out, is a wider grant; an amount over the chain's last ceiling is refused with that limit, an unstated one is undetermined, and an amount no ceiling names is ignored (`tests/bounds.rs`). |
 | Complete ownership | Both independently required owners must permit; caller omission cannot remove an owner, and zero owners cannot permit. |
-| Explicit outcomes | Refused, NotApplicable, Undetermined and Permitted remain distinct. Needs identify owners, issuers, source references, conflicts, unsupported codecs or missing admission. |
+| Explicit outcomes | Refused, NotApplicable, Undetermined and Permitted remain distinct. Needs identify owners, issuers, source references, conflicts, unsupported codecs, missing admission or unstated amounts. |
 | Mandatory means mandatory | Unknown and understood-but-unenforceable conditions prevent any execution. Advice cannot supply a missing permission. |
 | Exact time | Start is inclusive, expiry exclusive; parent limits and later delivery do not extend live rights. |
 | Record is not authority | A serialized record replays only against its exact basis/evidence; replay cannot construct Justification, Ready or Authorized and never performs an effect. |
@@ -54,7 +55,7 @@ There is no fallback from a delegated actor to its host's personal authority.
 |---|---|
 | Proofs are not verdicts | `record_is_not_a_justification`, `partial_owner_is_not_agreement` compiler cases; only derivation.rs constructs Agreement. |
 | Conditions cannot be skipped | `conditional_is_not_ready`, `forge_ready`; real opaque reservations in scaffold runtime tests. |
-| Exact effect, no substitution | `different_action`, `substitute_arguments`; mutable source arguments are frozen before derivation. |
+| Exact effect, no substitution | `different_action`, `substitute_arguments`, `substitute_amounts`; mutable source arguments are frozen before derivation, and stated amounts are part of the judged effect. |
 | Same owner context | `cross_session`, `foreign_guard_authorization`, `escape_scope`; invariant generative scope and guard types. |
 | No fabricated execution authority | `clone_ready`, `deserialize_ready`, `historical_is_not_live`; positive lawful path compiles. |
 | No legacy bypass | `retired_boolean_execution` must fail to compile; no production Enforcer/perform API remains. |
@@ -138,7 +139,8 @@ substitution and classification/resource downgrade controls. Request wire is v2.
 Frame 4 streams closed values and raw bytes into SHA-256 without a Value tree or
 second framed body buffer. Evidence is immutable/shared and captures its digest
 once. Independent Python vectors cover signed integers,
-Unicode, raw bytes, options, every enum representation and ordered fields/maps.
+Unicode, raw bytes, options, every enum representation and ordered fields/maps,
+and a basis and a request effect with and without ceilings and amounts.
 Malformed counts, unknown lengths and floats fail instead of producing a hash.
 Actual opened stream/blob handles and resource-specific admission budgets belong
 to their I/O owners; no in-core I/O abstraction is substituted for them.
@@ -194,7 +196,8 @@ acts and inclusive horizon boundaries. `tests/canon_extensions.rs` and
 behavioral failures, never compile errors or zero-test runs. It covers owner
 refusal, missing sources, native signatures, attenuation, receipt content/purpose,
 expiry, continuation/cache deadlines, interval coverage, actor/effect binding,
-last-slot reservation and the reference constitution's freeze/Admit/isolation rules.
+ceilings and the amounts judged against them, last-slot reservation and the
+reference constitution's freeze/Admit/isolation rules.
 The gate runs these controls with the normal tests and production boundary checks.
 
 ## Native-shaped adapter witnesses

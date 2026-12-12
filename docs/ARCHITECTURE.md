@@ -50,9 +50,25 @@ use, not a resent request or second reservation during rechecks.
 ## Profile and carrier boundary
 
 `Policy`/`Scope` is the one production representation. It binds person/app,
-structural resource coverage, operations, interval, onward budget, independent
-owner, source dependencies, allowed carrier versions and mandatory conditions.
-Factories reject empty/duplicate owners and malformed source structures.
+structural resource coverage, operations, interval, onward budget, named
+ceilings, independent owner, source dependencies, allowed carrier versions and
+mandatory conditions. Factories reject empty/duplicate owners and malformed
+source structures.
+
+A scope's `bounds` are named ceilings: inclusive `i64` limits whose key names
+the quantity and its unit (`hotend.celsius`); the kernel never scales one. A
+child restates every ceiling its parent names, at or below it. Leaving one out
+is unbounded, so wider, and nothing is inherited by absence; a child may add
+keys. The scope of a chain's last step therefore holds the lowest ceiling any
+step named, and approval judges that scope. A `Request` states what its effect
+commands per named quantity (`Ingress::measured_effect`), as the resource
+measured the body it will commit. An amount over a ceiling is refused with
+`Reason::Exceeds { key, limit }`, an unstated one is an Undetermined need
+naming the key, and an amount no ceiling names is ignored. A key-only
+`Exercise` states none, so a bounded scope never permits one. The kernel refuses
+and reports the limit; lowering a request to fit is the caller's, by asking
+again. A ceiling bounds each request: a running total is consumption, which the
+resource owns. Laws: `tests/bounds.rs`.
 
 `Rules` are a profile's request rules as data (`src/rules.rs`): each permits or
 forbids operations when a closed `Condition` holds over the request's time,

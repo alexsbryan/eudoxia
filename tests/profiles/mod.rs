@@ -49,6 +49,7 @@ pub fn policy(name: &str) -> Policy {
             operations: [op("read"), op("write")].into(),
             interval: Interval::new(0, 80).unwrap(),
             redelegations: 2,
+            bounds: Bounds::new(),
         },
         approval: ApprovalRule::Standing,
         actor: None,

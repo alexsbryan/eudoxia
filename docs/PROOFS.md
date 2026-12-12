@@ -71,6 +71,19 @@ Implementation correspondence: `Scope::covers`, `Root::{establish,issue,narrows}
 `Chain::{delegate,exercise}`. Stable identities/application constraints and
 interval/operation/coverage inclusion are all conjuncts of the subset relation.
 
+Named ceilings are one more conjunct. Write a_E for the amounts E states and
+S.b for a scope's ceilings: E is in S only if every k in dom(S.b) is in
+dom(a_E) with a_E[k] <= S.b[k]. covers(P, C) requires every k in dom(P.b) to be
+in dom(C.b) with C.b[k] <= P.b[k]. Take E in C and k in dom(P.b): k is in
+dom(C.b), so a_E[k] <= C.b[k] <= P.b[k], and <= on i64 is transitive. So C is
+a subset of P on this dimension, and the induction above carries ceilings with
+the rest. Because every step restates and lowers, the last scope's S.b[k] is
+the minimum over the chain for every key any step named; approval judges that
+scope, and with several required owners the lowest of theirs decides (P2). The
+amounts are part of the request the effect fingerprint binds (P4), so a Ready
+or Lease cannot change them. The premise is P1's own: the resource states the
+amounts its body actually commands.
+
 ### P2. Combining owner approvals cannot manufacture a missing owner
 
 **Proof.** Each Approval binds one owner, the same authority context and E.

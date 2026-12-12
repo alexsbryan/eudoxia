@@ -76,3 +76,55 @@ fn independently_produced_frame3_effect_vectors() {
         );
     }
 }
+fn zero() -> Principal {
+    Principal::new([0; 32]).unwrap()
+}
+fn vector_basis(scope: Scope) -> Basis {
+    let source = SourceRef {
+        namespace: Id::new("vector").unwrap(),
+        algorithm: Id::new("sha256").unwrap(),
+        digest: vec![1; 32],
+    };
+    let owner = Owner::new("printer").unwrap();
+    let policy = Policy::standing(owner, source, scope, None);
+    Basis::single(
+        Id::new("vector").unwrap(),
+        30,
+        policy,
+        FactState::Established,
+    )
+    .unwrap()
+}
+fn vector_scope() -> Scope {
+    Scope {
+        person: Some(zero()),
+        application: None,
+        coverage: Coverage::Exact(Resource::new("printer/1").unwrap()),
+        operations: [Operation::new("print").unwrap()].into(),
+        interval: Interval::new(0, 80).unwrap(),
+        redelegations: 1,
+    }
+}
+fn vector_ingress() -> Ingress {
+    Ingress::profile(
+        Actor::Key { key: zero() },
+        Subject::Principal { principal: zero() },
+        AuthorityUse::Personal,
+        Operation::new("print").unwrap(),
+        Resource::new("printer/1").unwrap(),
+    )
+}
+#[test]
+fn a_basis_and_a_request_effect_match_the_independent_producer() {
+    assert_eq!(
+        hex(&vector_basis(vector_scope()).fingerprint().0),
+        "cf23e7dfea104600464f2c6fe492e798dfe558c10746b0bcaa05c119e5c06d6e"
+    );
+    let effect = vector_ingress()
+        .effect::<()>(Id::new("vector").unwrap(), vec![])
+        .unwrap();
+    assert_eq!(
+        hex(&effect.fingerprint().0),
+        "2f230a9cdac1caf7301c9f2d8284baa6f93a3f853b0fd4acff671218b2e80120"
+    );
+}

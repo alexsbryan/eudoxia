@@ -47,4 +47,48 @@ for body in [b"", b'{"n":1.00,"s":"\\u0061"}\n\xff', "\u2603".encode()]:
     encoded = seq([context, number(8, len(body)) + body])
     pin = hashlib.sha256(b"eudoxia/frame/4\0" + len(effect_domain).to_bytes(8, "big") + effect_domain + encoded).hexdigest()
     effects.append({"body_hex": body.hex(), "effect_sha256": pin})
-print(json.dumps({"vector_bytes": len(vector), "vector_sha256": digest, "effects": effects}, indent=2))
+
+
+def pin(domain, encoded):
+    return hashlib.sha256(b"eudoxia/frame/4\0" + len(domain).to_bytes(8, "big") + domain + encoded).hexdigest()
+
+
+def unit(name):
+    return b"\x0c" + text(name)
+
+
+def newtype(name, value):
+    return b"\x0d" + text(name) + value
+
+
+key = number(8, 32) + bytes(32)
+# A basis of one standing policy (Basis::single): the authority/v3 tuple of
+# profile, policies, facts and codec ids.
+source = struct([("namespace", text("vector")), ("algorithm", text("sha256")),
+                 ("digest", number(8, 32) + b"\x01" * 32)])
+scope = [
+    ("person", b"\x0b" + key), ("application", b"\x0a"),
+    ("coverage", newtype("Exact", text("printer/1"))), ("operations", seq([text("print")])),
+    ("interval", seq([number(3, 0), number(3, 80)])), ("redelegations", number(3, 1)),
+]
+policy = [
+    ("owner", text("printer")), ("source", source), ("scope", struct(scope)),
+    ("approval", unit("Standing")), ("actor", b"\x0a"), ("effect", b"\x0a"),
+    ("requires", seq([])), ("admitters", seq([])), ("carriers", seq([])), ("obligations", seq([])),
+]
+basis = seq([text("vector"), seq([struct(policy)]),
+             seq([struct([("source", source), ("state", unit("Established"))])]), seq([])])
+authority = {"empty": pin(b"eudoxia/authority/v3", basis)}
+# A profile request (Request::profile, Personal, a key acting for its own
+# principal) and an empty body, through Ingress::effect. An internally tagged
+# enum's tag is a string field; an adjacently tagged one's is a unit variant.
+request = [
+    ("version", number(3, 2)), ("request", text("vector")),
+    ("actor", struct([("kind", text("key")), ("key", key)])),
+    ("subject", struct([("kind", text("principal")), ("principal", key)])),
+    ("authority", struct([("kind", unit("personal"))])),
+    ("operation", text("print")), ("resource", text("printer/1")),
+]
+requests = {"empty": pin(effect_domain, seq([struct(request), number(8, 0)]))}
+print(json.dumps({"vector_bytes": len(vector), "vector_sha256": digest, "effects": effects,
+                  "authority": authority, "requests": requests}, indent=2))

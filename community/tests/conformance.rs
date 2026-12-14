@@ -74,8 +74,8 @@ fn placed(id: &str, b: &Map<String, Value>) -> [Value; 2] {
 struct House {
     acts: Vec<Act>,
     complete: bool,
-    /// Entries the carrier couldn't tell, each with every act it could name.
-    unsure: Vec<Vec<String>>,
+    /// Entries the carrier couldn't tell, each as the act it is under every reading.
+    unsure: Vec<Vec<Act>>,
 }
 impl House {
     /// A house deciding by most of it, its room for lend rules decided by `room`, opted in by ana and bo.
@@ -393,40 +393,6 @@ fn door() -> Cases {
             assert_eq!(state(a, &id), State::NotInEffect(Why::Mismatch));
         },
     );
-    // An older page's answer that could name either of two acts freezes only what those could change (the review's
-    // rule for forks): never every lend, or one colliding entry would let any member shut the house.
-    let mut torn = House::majority();
-    let music = torn.propose(json!({"lend":"music","at_once":2}), 1300, 1300, None);
-    let games = torn.propose(json!({"lend":"games","at_once":3}), 1310, 1310, None);
-    let films = torn.propose(json!({"lend":"films","at_once":2}), 1320, 1320, None);
-    let room = torn.acts[1].id.to_string();
-    for (name, could, want) in [
-        (
-            "an answer that could name either of two rules for other lends",
-            vec![music.clone(), games.clone()],
-            Verdict::Permitted,
-        ),
-        (
-            "an answer that could name a rule for this lend",
-            vec![music.clone(), films.clone()],
-            Verdict::Unknown(Reason::Unsure),
-        ),
-        (
-            "an answer that could name how lend rules are made",
-            vec![music.clone(), room],
-            Verdict::Unknown(Reason::Unsure),
-        ),
-        (
-            "an answer that could name what this computer doesn't hold",
-            vec![music.clone(), "can-000000000000".into()],
-            Verdict::Unknown(Reason::Unsure),
-        ),
-    ] {
-        torn.unsure = vec![could];
-        case(name, torn.input(1400, ana(), None), &|a| {
-            assert_eq!(a.verdict, want)
-        });
-    }
     out
 }
 
@@ -571,6 +537,121 @@ fn the_reviewers_page_inputs_answer_as_the_vectors_say() {
     check("pages", pages());
 }
 
+/// An older page's entry that could name either of two acts (the review's rule for forks): every reading judged, a
+/// question answered where they all agree, unsure only where they don't; never dropped, never picked by order.
+fn unsure() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let mut h = House::majority();
+    let films2 = h.propose(json!({"lend":"films","at_once":2}), 1300, 1300, None);
+    let also2 = h.propose(json!({"lend":"films","at_once":2}), 1305, 1305, None);
+    let films3 = h.propose(json!({"lend":"films","at_once":3}), 1310, 1310, None);
+    let music = h.propose(json!({"lend":"music","at_once":2}), 1320, 1320, None);
+    let games = h.propose(json!({"lend":"games","at_once":3}), 1330, 1330, None);
+    let yes = |id: &str| act(agree(id), 1400, "bo");
+    let torn = |h: &House, of: [&str; 2]| House {
+        acts: h.acts.clone(),
+        complete: true,
+        unsure: vec![of.map(yes).to_vec()],
+    };
+    let other = torn(&h, [&music, &games]);
+    case(
+        "a yes to one of two rules for other lends leaves this one as it was",
+        other.input(1500, ana(), None),
+        &|a| {
+            assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(5)));
+            assert_eq!(
+                (state(a, &music), state(a, &games), state(a, &films2)),
+                (State::Unsure, State::Unsure, State::Proposed)
+            );
+        },
+    );
+    case(
+        "a yes to one of two rules that set films alike",
+        torn(&h, [&films2, &also2]).input(1500, ana(), None),
+        &|a| {
+            assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(2)));
+        },
+    );
+    let common = torn(&h, [&films2, &films3]);
+    let answer = ask(&common.input(1500, ana(), None));
+    case(
+        "a yes to one of two rules that set films differently",
+        common.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (a.verdict, &a.offer),
+                (Verdict::Unknown(Reason::Unsure), &None)
+            );
+        },
+    );
+    case(
+        "the same, the readings given the other way round",
+        torn(&h, [&films3, &films2]).input(1500, ana(), None),
+        &|a| {
+            assert_eq!(a.verdict, answer.verdict);
+            assert_eq!(a.proposals, answer.proposals);
+        },
+    );
+    let mut music_asked = common.input(1500, ana(), None);
+    music_asked["question"]["lend"] = json!("music");
+    case("the same yes, asked of music", music_asked, &|a| {
+        assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(5)))
+    });
+    let mut settled = House {
+        acts: h.acts.clone(),
+        complete: true,
+        unsure: vec![],
+    };
+    settled.acts.push(yes(&films3));
+    case(
+        "once it is told, it is answered",
+        settled.input(1500, ana(), None),
+        &|a| {
+            assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(3)));
+        },
+    );
+    let mut asked = House::majority();
+    asked.acts.truncate(2);
+    let room = asked.acts[1].id.to_string();
+    let tune = asked.propose(json!({"lend":"music","at_once":2}), 1300, 1300, None);
+    let later = asked.propose(json!({"lend":"films","at_once":2}), 1500, 1500, None);
+    asked.put(agree(&later), 1600, "bo");
+    let adoption = torn(&asked, [&room, &tune]);
+    case(
+        "a yes that could be the house agreeing to set limits",
+        adoption.input(1700, ana(), None),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsure));
+            assert_eq!((a.opted_in, state(a, &later)), (None, State::Unsure));
+        },
+    );
+    let mut quiet = House::consent();
+    let a2 = quiet.propose(json!({"lend":"films","at_once":2}), 1300, 1300, None);
+    let tune = quiet.propose(json!({"lend":"music","at_once":2}), 1310, 1310, None);
+    quiet.unsure = vec![vec![
+        act(object(&a2), 1400, "cy"),
+        act(object(&tune), 1400, "cy"),
+    ]];
+    case(
+        "an objection to one of two rules is never dropped",
+        quiet.input(1300 + DAY + 20, ana(), None),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsure));
+        },
+    );
+    out
+}
+
+#[test]
+fn the_unsure_cases_answer_as_the_vectors_say() {
+    check("unsure", unsure());
+}
+
 #[test]
 fn the_doors_cases_answer_as_the_vectors_say() {
     check("door", door());
@@ -583,7 +664,12 @@ fn airlocks_cases_answer_as_the_vectors_say() {
 
 #[test]
 fn an_answer_reads_back_as_itself() {
-    for (_, _, a) in pages().into_iter().chain(door()).chain(airlock()) {
+    for (_, _, a) in pages()
+        .into_iter()
+        .chain(door())
+        .chain(airlock())
+        .chain(unsure())
+    {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);
         assert!(a.request.len() == 64 && a.request.bytes().all(|b| b.is_ascii_hexdigit()));

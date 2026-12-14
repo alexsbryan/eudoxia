@@ -33,11 +33,11 @@ pub struct Slice {
     pub members: Vec<Act>,
     pub acts: Vec<Act>,
     pub complete: bool,
-    /// Each entry the carrier couldn't tell what it names (an older page's reference two acts share): the id of
-    /// every act it could name. It freezes only what those could reach ([`Reason::Unsure`]), so no one entry shuts
-    /// every lend; an id the slice doesn't hold could reach anything.
+    /// Each entry the carrier couldn't tell what it names (an older page's reference two acts share), as the act it
+    /// is under each reading: one per act it could name. Every reading is judged; a question all of them answer alike
+    /// is answered, any other waits as [`Reason::Unsure`]. None is dropped or picked by when it arrived.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub unsure: Vec<Vec<String>>,
+    pub unsure: Vec<Vec<Act>>,
 }
 
 /// Who asks to use the lend.
@@ -116,7 +116,7 @@ pub enum Reason {
     Unread,
     /// An act is missing from some author's chain in a house that writes House rules.
     Incomplete,
-    /// An entry that could name either of two acts could change a rule for this lend, or how rules are made.
+    /// An entry that could name either of two acts gives this question a different answer under each reading.
     Unsure,
     /// A rule in force names a value that has not arrived, so what it sets can't be known.
     Missing,
@@ -178,6 +178,8 @@ pub enum State {
     /// The house agreed it. Whether a lending computer applies it is that computer's to say.
     Agreed,
     NotInEffect(Why),
+    /// An entry that could name either of two acts gives it a different state under each reading.
+    Unsure,
 }
 
 /// One lend rule as the house's record holds it at the time asked.
@@ -260,61 +262,12 @@ fn evidence(slice: &Slice) -> String {
     let set: BTreeSet<_> = acts
         .map(|a| (a.id.to_string(), canon_core::sign::digest(a), a.sig.clone()))
         .collect();
-    let bytes = serde_json::to_vec(&(set, slice.complete)).expect("strings serialize");
-    hex(&bytes)
-}
-
-/// Whether an entry that could name any of `candidates` can change what the house sets for `lend`: through a lend
-/// rule, or a placement, value, answer or withdrawal about one, by the lends that rule and those it replaces govern;
-/// through a procedure, every lend; through an act the slice doesn't hold, every lend, since what it is can't be read.
-fn reaches(slice: &Slice, candidates: &[String], lend: &str) -> bool {
-    let all: Vec<&Act> = slice.members.iter().chain(&slice.acts).collect();
-    let find = |id: &str| all.iter().copied().find(|a| a.id.as_str() == id);
-    let about = |a: &'_ Act| -> Option<String> {
-        match &a.kind {
-            ActKind::Scoped { commitment, .. } => Some(commitment.to_string()),
-            ActKind::Retract { target, .. } => Some(target.to_string()),
-            ActKind::Position { about, .. } => Some(about.clone()),
-            ActKind::Annotation { body, .. } => {
-                body.get("about").and_then(Value::as_str).map(Into::into)
-            }
-            _ => None,
-        }
+    let digests = |acts: &Vec<Act>| -> BTreeSet<String> {
+        acts.iter().map(canon_core::sign::digest).collect()
     };
-    // A rule's lends: the one its value names, every lend with none or no value read, and those of what it replaces.
-    fn governs(all: &[&Act], rule: &Act, lend: &str) -> bool {
-        let value = all.iter().find_map(|v| match &v.kind {
-            ActKind::Annotation { body, .. }
-                if body.get("about").and_then(Value::as_str) == Some(rule.id.as_str())
-                    && named(rule) == Some(pin(LEND_TERMS, body).as_str()) =>
-            {
-                Some(body)
-            }
-            _ => None,
-        });
-        let named_lend = value.map(|b| b.get("lend").and_then(Value::as_str));
-        let replaced = match &rule.kind {
-            ActKind::Supersede { old, .. } => old.clone(),
-            _ => Vec::new(),
-        };
-        let replaces = |id: &canon_core::ActId| all.iter().find(|a| a.id == *id);
-        named_lend.is_none_or(|n| n.is_none_or(|n| n == lend))
-            || replaced
-                .iter()
-                .filter_map(replaces)
-                .any(|old| governs(all, old, lend))
-    }
-    candidates.is_empty()
-        || candidates.iter().any(|id| {
-            let target = find(id).map(|a| about(a).map_or(Some(a), |t| find(&t)));
-            match target {
-                None | Some(None) => true,
-                Some(Some(t)) => match &t.kind {
-                    ActKind::Ratification { .. } => true,
-                    _ => named(t).is_some() && governs(&all, t, lend),
-                },
-            }
-        })
+    let unsure: BTreeSet<_> = slice.unsure.iter().map(digests).collect();
+    let bytes = serde_json::to_vec(&(set, slice.complete, unsure)).expect("strings serialize");
+    hex(&bytes)
 }
 
 /// The house's values read for `lend`: each with the rule it was written with, or why the lend stays shut.
@@ -323,9 +276,6 @@ type Read = Result<(Agreed, Vec<(Terms, String)>), (Verdict, Option<String>)>;
 fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
     if !slice.complete && !slice.acts.is_empty() {
         return Err((Verdict::Unknown(Reason::Incomplete), None));
-    }
-    if slice.unsure.iter().any(|c| reaches(slice, c, lend)) {
-        return Err((Verdict::Unknown(Reason::Unsure), None));
     }
     let read = agreed(&slice.members, &slice.acts, room, at, LEND_TERMS);
     let read = read.map_err(|e| match e {
@@ -349,7 +299,125 @@ fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
 /// The answer to `question` about the house whose record is `slice`, its lend rules kept in `room`, at the reader's
 /// clock `at`. Judged in [`Reason`]'s order: the lender's own use first, then the record, then the person, then the
 /// count.
-pub fn decide(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
+pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) -> Answer {
+    if slice.unsure.is_empty() {
+        return once(slice, room, at, question);
+    }
+    // Every way the unsure entries read, each entry as one of its readings; too many to read is unsure throughout.
+    let mut readings: Vec<Vec<&'a Act>> = alloc::vec![Vec::new()];
+    for alternatives in &slice.unsure {
+        let more = |r: &Vec<&'a Act>| -> Vec<Vec<&'a Act>> {
+            alternatives
+                .iter()
+                .map(|a| [r.as_slice(), &[a]].concat())
+                .collect()
+        };
+        let n = readings.len().saturating_mul(alternatives.len());
+        readings = if n == 0 || n > READINGS {
+            Vec::new()
+        } else {
+            readings.iter().flat_map(more).collect()
+        };
+    }
+    let whole = |extra: &Vec<&Act>| Slice {
+        members: slice.members.clone(),
+        acts: slice
+            .acts
+            .iter()
+            .chain(extra.iter().copied())
+            .cloned()
+            .collect(),
+        complete: slice.complete,
+        unsure: Vec::new(),
+    };
+    let answers: Vec<Answer> = readings
+        .iter()
+        .map(|r| once(&whole(r), room, at, question))
+        .collect();
+    let alike = |a: &&Answer| {
+        answers
+            .iter()
+            .all(|b| (b.verdict, &b.offer) == (a.verdict, &a.offer))
+    };
+    let mut out = match answers.first().filter(alike) {
+        Some(a) => a.clone(),
+        None => Answer {
+            verdict: match question.who {
+                Who::Lender => Verdict::Inapplicable,
+                _ => Verdict::Unknown(Reason::Unsure),
+            },
+            offer: None,
+            ..once(&whole(&Vec::new()), room, at, question)
+        },
+    };
+    let mut basis: Vec<_> = answers.iter().flat_map(|a| a.basis.clone()).collect();
+    basis.sort_by(|x, y| (x.field, &x.rule).cmp(&(y.field, &y.rule)));
+    basis.dedup();
+    out.basis = if out.offer.is_some() {
+        basis
+    } else {
+        Vec::new()
+    };
+    let before = answers.iter().filter_map(|a| match a.recheck {
+        Recheck::Before(t) => Some(t),
+        Recheck::OnSourceChange => None,
+    });
+    out.recheck = before
+        .min()
+        .map_or(Recheck::OnSourceChange, Recheck::Before);
+    out.opted_in = answers
+        .first()
+        .map(|a| a.opted_in)
+        .filter(|o| answers.iter().all(|a| a.opted_in == *o))
+        .flatten();
+    out.proposals = merged(&answers);
+    let waits = out.proposals.iter().filter(|p| p.state == State::Proposed);
+    out.deadline = waits.filter_map(|p| p.deadline).min();
+    out.evidence = Some(evidence(slice));
+    out.detail = None;
+    out
+}
+
+/// Most readings an unsure slice is judged under: past it they can't all be read, so every question waits as unsure.
+const READINGS: usize = 64;
+
+/// Each lend rule as every reading holds it: as it is where all hold it alike, [`State::Unsure`] where they differ.
+fn merged(answers: &[Answer]) -> Vec<Proposal> {
+    let rules: BTreeSet<&str> = answers
+        .iter()
+        .flat_map(|a| a.proposals.iter().map(|p| p.rule.as_str()))
+        .collect();
+    let mut out = Vec::new();
+    for rule in rules {
+        let each: Vec<Option<&Proposal>> = answers
+            .iter()
+            .map(|a| a.proposals.iter().find(|p| p.rule == rule))
+            .collect();
+        let first = each
+            .iter()
+            .flatten()
+            .next()
+            .copied()
+            .expect("a rule some reading holds");
+        if each.iter().all(|p| *p == Some(first)) {
+            out.push(first.clone());
+            continue;
+        }
+        out.push(Proposal {
+            state: State::Unsure,
+            filed: None,
+            since: None,
+            deadline: None,
+            electorate: Vec::new(),
+            unanswered: Vec::new(),
+            ..first.clone()
+        });
+    }
+    out
+}
+
+/// [`decide`] for a slice every entry of which the carrier could tell.
+fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     let request = serde_json::to_vec(&(room.as_str(), question)).expect("a question serializes");
     let read = read(slice, room, at, &question.lend);
     let (verdict, offer, basis, recheck, detail) = match read {

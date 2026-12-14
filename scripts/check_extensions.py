@@ -289,6 +289,18 @@ chain = [
      "two_values_in_force_the_narrower_holds_field_by_field_and_each_names_its_own_rule"),
 ]
 cases += [(f"chain: {label}", name, needle, replacement, "chain", test) for label, name, needle, replacement, test in chain]
+# A house whose carrier keeps who belongs (community/tests/members.rs): when it opted in, and what it agreed from then.
+members = [
+    ("one member undoes the opt-in by the older reading", ".filter(|a| !unverified.contains(&a.id) && !undoes(a))",
+     ".filter(|a| !unverified.contains(&a.id))", "one_member_cannot_opt_the_house_back_out_by_the_older_reading"),
+    ("a room agreed later is read as agreed now", "if since <= at =>", "=>", "a_lend_rule_holds_once_most_of_the_house_agrees_and_narrows_the_lend"),
+    ("the latest room is the start", "        .min();\n    let Some((boundary", "        .max();\n    let Some((boundary",
+     "a_second_room_agreed_by_the_older_reading_after_the_first_decides_nothing_alone"),
+    ("a joiner's say waits on the house", "let mut effects: Vec<_> = members.iter().map(stated).collect();",
+     "let mut effects: Vec<_> = members.iter().filter(|a| a.ts_unix <= boundary).map(stated).collect();",
+     "a_member_who_joins_later_has_a_say_from_the_day_they_join"),
+]
+cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", test) for label, needle, replacement, test in members]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
@@ -308,7 +320,7 @@ for label, name, needle, replacement, suite, test in cases:
             shutil.copy2(root / name_to_copy, work / name_to_copy)
         for directory in ["src", "tests", "fixtures/vectors"]:
             shutil.copytree(root / directory, work / directory)
-        community = name.startswith("community/") or suite == "chain"
+        community = name.startswith("community/") or suite in ("chain", "members")
         if community:
             shutil.copytree(root / "community", work / "community", ignore=shutil.ignore_patterns("target"))
         if integration:
@@ -324,7 +336,7 @@ for label, name, needle, replacement, suite, test in cases:
         target = ["--lib"] if suite == "lib" else ["--test", suite]
         canon = suite == "canon_sources" or name == "src/canon.rs" or test == canon_only
         # The chain's tests take canon through the community package's own dev-dependency on the kernel.
-        features = [] if suite == "chain" else ["--features", "canon"] if canon else ["--no-default-features"]
+        features = [] if suite in ("chain", "members") else ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],

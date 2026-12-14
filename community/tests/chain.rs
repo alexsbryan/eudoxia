@@ -440,11 +440,10 @@ fn a_rule_in_words_alone_narrows_nothing() {
 }
 
 #[test]
-fn one_rule_outside_every_governed_scope_stops_canon_reading_the_whole_record() {
-    // LIMIT: an appender with no seat writes one rule in no scope, or in a scope no procedure governs, and canon's
-    // institution reader refuses the whole record ("jurisdiction has no established electorate"). A door with no
-    // reading opens nothing, so one act shuts every lend of the house; reading past it would drop the house's limits
-    // instead. Whose job: canon's `interpret`, which could leave such a proposal unadmitted rather than refuse the record.
+fn a_rule_outside_every_governed_scope_is_refused_and_the_house_still_reads() {
+    // HOLDS: an appender with no seat writes one rule in no scope, or in a scope no procedure governs. canon's
+    // institution reader refuses that one request as unsupported and reads the rest, so the house's limit stands.
+    // (It once refused the whole record, and one act shut every lend of the house; fixed in canon's reader.)
     for scope in [None, Some("garden")] {
         let house = House::new();
         let rule = house.propose(MIRA, "Two at once.", json!({ "at_once": 2 }));
@@ -468,12 +467,12 @@ fn one_rule_outside_every_governed_scope_stops_canon_reading_the_whole_record() 
             };
             house.put(canon_core::Act::new(kind, at, ROGUE), true);
         }
-        let read = house.read_at(house.now(), "films");
-        assert!(
-            matches!(&read, Err(Closed::Canon(eudoxia::canon::CanonError::Interpretation(why))) if why.contains("electorate")),
-            "{scope:?}: {:?}",
-            read.map(|r| r.narrowed)
-        );
+        let read = house
+            .read_at(house.now(), "films")
+            .expect("the house still reads");
+        assert_eq!(read.offer().limit, n16(2), "{scope:?}");
+        assert_eq!(read.recorded(&id), None);
+        assert!(read.values.in_force.iter().all(|v| v.commitment != id));
     }
 }
 
@@ -675,7 +674,7 @@ fn moves(house: &House, by: &str) -> Vec<Move> {
     for scope in [None, Some("garden")] {
         let b = by.clone();
         add(
-            format!("{FREEZE} {scope:?}"),
+            format!("{STRAY} {scope:?}"),
             Box::new(move |h| {
                 let at = h.tick();
                 let kind = ActKind::Assert {
@@ -696,8 +695,8 @@ fn moves(house: &House, by: &str) -> Vec<Move> {
     }
     out
 }
-/// The pinned limit (`one_rule_outside_every_governed_scope_stops_canon_reading_the_whole_record`).
-const FREEZE: &str = "a rule outside every governed scope";
+/// A rule in no governed room (`a_rule_outside_every_governed_scope_is_refused_and_the_house_still_reads`).
+const STRAY: &str = "a rule outside every governed scope";
 
 /// A house in each state the sweeps start from: no rule, one proposed, one adopted, one adopted with its removal
 /// proposed and one seat's yes on it, and two adopted.
@@ -743,11 +742,10 @@ fn starts() -> Vec<Start> {
 #[derive(Default)]
 struct Swept {
     tried: usize,
-    frozen: usize,
 }
 impl Swept {
     /// Apply `steps` to a fresh `start`. Unless they may `change` it, the lend is exactly as before, neither looser
-    /// nor tighter, since the members lose by either; never past the lender; only the pinned freeze closes it.
+    /// nor tighter, since the members lose by either; never past the lender; and never closed.
     fn check(&mut self, name: &str, start: fn() -> House, steps: &[(&str, usize)], change: bool) {
         let house = start();
         let before = house.read().narrowed.offer;
@@ -770,13 +768,7 @@ impl Swept {
                     assert_eq!(after, before, "{name}: {said:?}");
                 }
             }
-            Err(e) => {
-                assert!(
-                    said.iter().any(|s| s.contains(FREEZE)),
-                    "{name}: {said:?} closed the reading: {e:?}"
-                );
-                self.frozen += 1;
-            }
+            Err(e) => panic!("{name}: {said:?} closed the reading: {e:?}"),
         }
     }
 }
@@ -784,7 +776,7 @@ impl Swept {
 #[test]
 fn no_single_act_by_anyone_without_a_seat_changes_what_a_lend_allows() {
     // HOLDS: every act Kim, Helper or the rogue can write, from every start, leaves the lend exactly as it was;
-    // the only acts that close the reading are the pinned freeze.
+    // none closes the reading.
     let mut swept = Swept::default();
     for (name, start) in starts() {
         for by in [KIM, HELPER, ROGUE] {
@@ -794,8 +786,8 @@ fn no_single_act_by_anyone_without_a_seat_changes_what_a_lend_allows() {
         }
     }
     println!(
-        "one act without a seat: {} tried, {} froze the reading",
-        swept.tried, swept.frozen
+        "one act without a seat: {} tried, none closed the reading",
+        swept.tried
     );
     assert!(swept.tried > 300, "{}", swept.tried);
 }
@@ -813,8 +805,8 @@ fn a_single_seat_changes_a_lend_only_by_completing_what_the_other_seat_already_a
         }
     }
     println!(
-        "one act by a seat: {} tried, {} froze the reading",
-        swept.tried, swept.frozen
+        "one act by a seat: {} tried, none closed the reading",
+        swept.tried
     );
 }
 
@@ -842,8 +834,8 @@ fn no_two_acts_by_outsiders_change_what_a_lend_allows() {
         }
     }
     println!(
-        "two acts without a seat: {} tried, {} froze the reading",
-        swept.tried, swept.frozen
+        "two acts without a seat: {} tried, none closed the reading",
+        swept.tried
     );
     assert!(swept.tried > 3_000, "{}", swept.tried);
 }

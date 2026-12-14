@@ -297,3 +297,64 @@ pub fn values(
         recheck: next.map_or(Recheck::OnSourceChange, Recheck::Before),
     })
 }
+
+/// The values of `kind` a group holds in force at `at`, when a carrier, not the record, says who belongs: `members`
+/// are the carrier's statements of who joined and who left, each a grant or withdrawal at its time, and `acts` are
+/// what people recorded. `None` until the group's own reading (canon's fold) has ratified a procedure for `room`: the
+/// group never opted in, and nothing it recorded narrows anything. From the moment it did, that ratification is the
+/// starting agreement, each membership statement takes effect at its time with nobody's assent asked, and canon's
+/// institution reader decides everything after. The fold never sees an act undoing a procedure for `room`, so
+/// nobody opts the group back out alone by the older reading; undoing it is the institution reader's to decide.
+pub fn agreed(
+    members: &[Act],
+    acts: &[Act],
+    room: &canon_core::Scope,
+    at: i64,
+    kind: &str,
+) -> Result<Option<Values>, CanonError> {
+    use canon_core::{ActKind as K, Verdict};
+    let all: Vec<Act> = members.iter().chain(acts).cloned().collect();
+    let unverified: BTreeSet<_> = (canon_core::sign::verify(&all).unverified.into_iter())
+        .map(|(id, _)| id)
+        .collect();
+    let rooms: BTreeSet<_> = (all.iter())
+        .filter(|a| matches!(&a.kind, K::Ratification { scope: Some(s), .. } if s == room))
+        .map(|a| &a.id)
+        .collect();
+    let undoes = |a: &Act| match &a.kind {
+        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
+            t.iter().any(|t| rooms.contains(t))
+        }
+        _ => false,
+    };
+    let fold = (all.iter())
+        .filter(|a| !unverified.contains(&a.id) && !undoes(a))
+        .cloned()
+        .collect();
+    let fold = Log::from_acts(fold).derive_at(at);
+    let start = (fold.ratifications().iter())
+        .filter(|r| r.scope.as_ref() == Some(room))
+        .filter_map(|r| match r.verdict {
+            Verdict::Ratified { since, .. } if since <= at => Some((since, r.act.clone())),
+            _ => None,
+        })
+        .min();
+    let Some((boundary, start)) = start else {
+        return Ok(None);
+    };
+    let stated = |a: &Act| canon_core::Effect {
+        source: a.id.clone(),
+        effective_at: a.ts_unix,
+    };
+    let mut effects: Vec<_> = members.iter().map(stated).collect();
+    effects.push(canon_core::Effect {
+        source: start,
+        effective_at: boundary,
+    });
+    let arrangements = Arrangements {
+        boundary,
+        effects,
+        pending: Vec::new(),
+    };
+    values(&all, &arrangements, at, kind).map(Some)
+}

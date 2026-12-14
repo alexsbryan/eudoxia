@@ -39,17 +39,14 @@ impl core::fmt::Display for CanonError {
 }
 impl core::error::Error for CanonError {}
 
-/// Supply the held original set, BEFORE any lossy short-ID Log construction.
-/// Conflicting content/signature variants cannot be discarded into authority.
-pub fn establish(
+type Sources = BTreeMap<canon_core::ActId, (String, Option<String>)>;
+
+/// The held acts, each well formed and one content per id, read by canon's own institution reader at `at`.
+fn interpreted(
     acts: &[Act],
     arrangements: &Arrangements,
     at: i64,
-    profile: Id,
-    mut bindings: Vec<Binding>,
-    identities: &[Identity],
-    codecs: Vec<Codec>,
-) -> Result<Basis, CanonError> {
+) -> Result<(Sources, canon_institution::Institution), CanonError> {
     let mut sources = BTreeMap::new();
     for act in acts {
         if act.v > canon_core::act::FORMAT_VERSION
@@ -69,6 +66,21 @@ pub fn establish(
     let log = Log::from_acts(acts.to_vec());
     let institution =
         canon_institution::interpret(&log, arrangements, at).map_err(CanonError::Interpretation)?;
+    Ok((sources, institution))
+}
+
+/// Supply the held original set, BEFORE any lossy short-ID Log construction.
+/// Conflicting content/signature variants cannot be discarded into authority.
+pub fn establish(
+    acts: &[Act],
+    arrangements: &Arrangements,
+    at: i64,
+    profile: Id,
+    mut bindings: Vec<Binding>,
+    identities: &[Identity],
+    codecs: Vec<Codec>,
+) -> Result<Basis, CanonError> {
+    let (sources, institution) = interpreted(acts, arrangements, at)?;
     let mut identities = identities.to_vec();
     identities.sort_by(|a, b| a.actor.cmp(&b.actor));
     let mut keys = BTreeSet::new();

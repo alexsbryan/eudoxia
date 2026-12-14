@@ -243,6 +243,14 @@ stories = [
     ("a stolen note outlives its withdrawal", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
      "a_thief_with_an_agents_key_gets_what_the_note_says_and_only_until_it_ends"),
 ]
+# The generated books: one fault for each term a passed-on note must keep within the note above.
+generated = "books_nobody_wrote_get_the_models_answers"
+stories += [
+    ("a passed-on note names another thing", "src/profile.rs", "            && self.coverage.covers(&child.coverage)\n", "", generated),
+    ("a passed-on note names another operation", "src/profile.rs", "            && child.operations.is_subset(&self.operations)\n", "", generated),
+    ("a passed-on note has a wider window", "src/profile.rs", "            && self.interval.covers(child.interval)\n", "", generated),
+    ("a passed-on note keeps every onward pass", "src/profile.rs", "child.redelegations < self.redelegations", "child.redelegations <= self.redelegations", generated),
+]
 cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for label, name, needle, replacement, test in stories]
 
 integration = sys.argv[1:] == ["--integration"]

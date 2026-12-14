@@ -58,6 +58,27 @@ impl Terms {
     }
 }
 
+/// Whose uses of a quantity the resource adds up before it states the amount.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tally {
+    /// Each asker's own, on each thing.
+    Each,
+    /// Everyone's together, on each thing.
+    Together,
+    /// Each asker's own, across every thing.
+    Across,
+}
+impl Tally {
+    /// The count one ask adds to; an empty name stands for everyone, or everything.
+    pub fn of(self, who: Name, thing: Name, what: Name) -> (Name, Name, Name) {
+        match self {
+            Tally::Each => (who, thing, what),
+            Tally::Together => ("", thing, what),
+            Tally::Across => (who, "", what),
+        }
+    }
+}
+
 /// The house's decision as a plain value: one yes a thing requires, and the
 /// most that yes can give. Whoever holds `seat` may sign the first note.
 #[derive(Clone, Debug, PartialEq, Eq)]

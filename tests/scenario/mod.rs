@@ -1,6 +1,7 @@
 //! A house: a story's plain data turned into the library's inputs, one small
 //! in-memory resource behind every lock, and the log of what it answered and did.
 pub mod model;
+pub mod outside;
 #[cfg(feature = "canon")]
 mod record;
 pub mod story;
@@ -14,8 +15,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
 };
 pub use story::{
-    ALWAYS, Amounts, Ask, FOREVER, Name, Note, NoteId, Rule, Shown, Sitting, Story, Terms, ask,
-    terms,
+    ALWAYS, Amounts, Ask, FOREVER, Name, Note, NoteId, Rule, Shown, Sitting, Story, Tally, Terms,
+    ask, terms,
 };
 
 const NO_DOOR: &str = "no rule covers this thing";
@@ -92,9 +93,11 @@ pub enum Finding {
 /// How this resource behaves beyond asking the lock. Every thing shares these.
 #[derive(Clone, Default)]
 struct Habits {
-    /// Quantities it states as each asker's running total on the thing.
-    counts: BTreeSet<Name>,
+    /// Quantities it states as a running total, and whose.
+    counts: BTreeMap<Name, Tally>,
     spent: BTreeMap<(Name, Name, Name), i64>,
+    /// What it has on file about someone, stated when the ask leaves it out.
+    knows: BTreeMap<(Name, Name, Name), i64>,
     remembers: bool,
     misstates: Option<(Name, i64)>,
     reports: Option<Amounts>,
@@ -235,12 +238,9 @@ impl<'a> ResourceGuard<Request> for Lock<'a> {
         {
             return Err(OVERUSED);
         }
-        let counted = ask
-            .amounts
-            .keys()
-            .filter(|what| habits.counts.contains(*what));
-        for what in counted.copied().collect::<Vec<Name>>() {
-            *habits.spent.entry((ask.who, ask.thing, what)).or_default() += used(&what);
+        let counted = |what: &Name| Some(habits.counts.get(what)?.of(ask.who, ask.thing, what));
+        for key in ask.amounts.keys().filter_map(counted).collect::<Vec<_>>() {
+            *habits.spent.entry(key).or_default() += used(&key.2);
         }
         let e = effect.exercise();
         let named = |amounts: &BTreeMap<Id, i64>| {
@@ -464,11 +464,35 @@ impl House {
 
     /// The resource states `what` as each asker's running total on a thing.
     pub fn counts(&self, what: Name) {
-        self.habits.borrow_mut().counts.insert(what);
+        self.tallies(what, Tally::Each);
+    }
+    /// The resource states `what` as a running total, and says whose.
+    pub fn tallies(&self, what: Name, whose: Tally) {
+        self.habits.borrow_mut().counts.insert(what, whose);
     }
     pub fn spent(&self, who: Name, thing: Name, what: Name) -> i64 {
         let habits = self.habits.borrow();
-        habits.spent.get(&(who, thing, what)).copied().unwrap_or(0)
+        let whose = habits.counts.get(what).copied().unwrap_or(Tally::Each);
+        let total = habits.spent.get(&whose.of(who, thing, what));
+        total.copied().unwrap_or(0)
+    }
+    /// Uses that ended, or a period that turned over: the count goes down.
+    pub fn ends(&self, who: Name, thing: Name, what: Name, amount: i64) {
+        let mut habits = self.habits.borrow_mut();
+        let whose = habits.counts.get(what).copied().unwrap_or(Tally::Each);
+        *habits.spent.entry(whose.of(who, thing, what)).or_default() -= amount;
+    }
+    /// What the resource has on file about `who`: it states this when the ask
+    /// leaves `what` out.
+    pub fn knows(&self, who: Name, thing: Name, what: Name, amount: i64) {
+        let mut habits = self.habits.borrow_mut();
+        habits.knows.insert((who, thing, what), amount);
+    }
+    /// Every count back to nothing, and nothing on file.
+    pub fn forgets(&self) {
+        let mut habits = self.habits.borrow_mut();
+        habits.spent.clear();
+        habits.knows.clear();
     }
     /// The resource keeps each request it performed and will not do one twice.
     pub fn remembers(&self) {
@@ -597,15 +621,23 @@ impl House {
     fn states(&self, ask: &Ask) -> Amounts {
         let habits = self.habits.borrow();
         let state = |(what, amount): (&Name, &i64)| {
-            let spent = habits.spent.get(&(ask.who, ask.thing, *what));
+            let whose = habits.counts.get(what);
+            let spent = whose.and_then(|w| habits.spent.get(&w.of(ask.who, ask.thing, what)));
             let stated = match habits.misstates {
                 Some((lied, stated)) if lied == *what => stated,
-                _ if habits.counts.contains(what) => spent.copied().unwrap_or(0) + amount,
+                _ if whose.is_some() => spent.copied().unwrap_or(0) + amount,
                 _ => *amount,
             };
             (*what, stated)
         };
-        ask.amounts.iter().map(state).collect()
+        let on_file = habits
+            .knows
+            .iter()
+            .filter_map(|((who, thing, what), amount)| {
+                let theirs = *who == ask.who && *thing == ask.thing;
+                (theirs && !ask.amounts.contains_key(what)).then_some((*what, *amount))
+            });
+        ask.amounts.iter().map(state).chain(on_file).collect()
     }
     fn ingress(&self, ask: &Ask) -> Ingress {
         let key = self.key(ask.who);
@@ -951,7 +983,8 @@ impl House {
             if !its_own || reader.read(record) != model::answer(&story, &entry.ask) {
                 findings.push(Finding::Recount(i));
             }
-            if let Some(changed) = reader.replays(entry, log).err().filter(|_| replay) {
+            let replayed = replay.then(|| reader.replays(entry, log));
+            if let Some(Err(changed)) = replayed {
                 findings.push(Finding::Receipt(i, changed));
             }
             if entry.answer.done {

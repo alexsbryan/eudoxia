@@ -9,9 +9,16 @@ description = "Eudoxia's community profile: one interpreter of group history, an
 # Its own root, like integration/: the kernel's manifest stays untouched.
 [workspace]
 
+[features]
+# The one judgment of a house's lend rules (lend::house::decide), read by canon.
+canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution", "dep:serde_json"]
+
 [dependencies]
 eudoxia = { path = "..", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f", optional = true }
+canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f", optional = true }
+serde_json = { version = "1", default-features = false, features = ["alloc"], optional = true }
 
 [dev-dependencies]
 eudoxia = { path = "..", features = ["canon"] }
@@ -26,3 +33,7 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 all = "warn"
+
+[[test]]
+name = "conformance"
+required-features = ["canon"]

@@ -24,9 +24,11 @@ commands = [
 community = ["--manifest-path", "community/Cargo.toml"]
 commands += [
     ["cargo", "fmt", *community, "--all", "--check"],
-    ["cargo", "clippy", *community, "--locked", "--all-targets", "--", "-D", "warnings"],
-    ["cargo", "test", *community, "--locked"],
+    ["cargo", "clippy", *community, "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"],
+    ["cargo", "test", *community, "--locked", "--all-features"],
     ["cargo", "check", *community, "--locked", "--lib", "--target", "wasm32-unknown-unknown"],
+    # The one judgment of a house's lend rules, as the House rules page runs it.
+    ["cargo", "check", *community, "--locked", "--lib", "--features", "canon", "--target", "wasm32-unknown-unknown"],
 ]
 for target in [[], ["--target", "wasm32-unknown-unknown"]]:
     for features in [["--no-default-features"], ["--all-features"]]:

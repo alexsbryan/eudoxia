@@ -145,6 +145,29 @@ reads the values from canon's reading. Before the group opts in, `agreed` answer
 `community/tests/members.rs` drives it with people joining and leaving, and sweeps
 every act, and pair of acts, one member and their own agent can write.
 
+`lend::house::decide` (community feature `canon`) is the one judgment of a
+house's lend rules for every surface: the lender's door, the House rules page
+and an app the house lets ask. The verified slice (the carrier's membership
+acts, the House rules acts, whether every chain arrived whole), the room, the
+reader's clock and one question (a lend and its lender's offer; a member by
+first key, a guest or the lender; a count, for a count question) go in. Out
+come a verdict (`Permitted`, `Refused` or `Unknown` with one closed `Reason`,
+`Inapplicable` for the lender's own use), judged in `Reason`'s order: the
+record (a holed chain, a missing value, canon's refusal), a value this build
+can't read for this lend or every lend, then guests, members and the count.
+With it come the narrowed offer, each narrowed field's rules, the request and
+evidence fingerprints (hex; the request leaves out the clock, so unchanged
+fingerprints never extend an answer), canon's recheck, the earliest wait's
+end, and each lend rule's state as a closed set (`Proposed`, `Agreed`,
+`NotInEffect` with a `Why`), its filing time, electorate and who hasn't
+answered, by first key, from canon's `Decision::filed`, `waits` and the
+projection's holders. Nothing in it is meant to be shown as is: surfaces
+render names and words. `decide_json` is the same over JSON and refuses
+anything not exactly that input as `Malformed` before any rule is read (a
+`NaN` count arrives as `null`). `community/tests/conformance/*.json` are the
+vectors every surface reproduces: the reviewer's 13 House rules page inputs,
+the door's reasons in order, and the Airlock cases a house decision answers.
+
 ## Context and identity
 
 `Exercise` is a key-authenticated descriptor for profile-owned operation/resource

@@ -322,6 +322,31 @@ cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", 
 cases.append(("members: a value cited though another is narrower still", house, "o.limit == Some(n)", "o.limit <= Some(n)", "members",
               "values_that_narrow_a_field_alike_are_all_cited_whatever_their_order"))
 
+# One judgment for page, door and app (community/src/lend/house/decide.rs), held to its conformance vectors.
+decide = "community/src/lend/house/decide.rs"
+judged = [
+    ("the lender's own use is narrowed", "Who::Lender => Verdict::Inapplicable,", "Who::Lender => verdict,", "the_doors_cases_answer_as_the_vectors_say"),
+    ("a holed chain is read as whole", "if !slice.complete && !slice.acts.is_empty() {", "if false {", "the_doors_cases_answer_as_the_vectors_say"),
+    ("a missing value is said as unread", "CanonError::Missing(_) => (Verdict::Unknown(Reason::Missing), None),",
+     "CanonError::Missing(_) => (Verdict::Unknown(Reason::Unread), None),", "the_doors_cases_answer_as_the_vectors_say"),
+    ("a value for another lend this build can't read shuts this one", "Err(_) if !other => return", "Err(_) if other || !other => return",
+     "the_doors_cases_answer_as_the_vectors_say"),
+    ("the last place is let in", "if c >= u32::from(l.get())", "if c > u32::from(l.get())", "the_doors_cases_answer_as_the_vectors_say"),
+    ("a NaN count is read as none", '        deserialize_with = "present",\n', "", "airlocks_cases_answer_as_the_vectors_say"),
+    ("a wait counts from the rule's writing", "canon_institution::waits(r, filed,", "canon_institution::waits(r, c.ts_unix,",
+     "the_reviewers_page_inputs_answer_as_the_vectors_say"),
+    ("its writer is waited on", "**a != c.actor && !answered", "!answered", "the_reviewers_page_inputs_answer_as_the_vectors_say"),
+    ("a rule from before the opt-in is put to the room", "if c.ts_unix <= *boundary => Some(Why::TooEarly)", "if false => Some(Why::TooEarly)",
+     "the_doors_cases_answer_as_the_vectors_say"),
+    ("a replaced rule reads as agreed", "(Some(Status::Superseded { .. }), _) => State::NotInEffect(Why::Superseded),",
+     "(Some(Status::Superseded { .. }), _) => State::Agreed,", "the_doors_cases_answer_as_the_vectors_say"),
+    ("the evidence fingerprint leaves out the acts", "to_vec(&(set, slice.complete))", "to_vec(&(set.len(), slice.complete))",
+     "airlocks_cases_answer_as_the_vectors_say"),
+    ("the request fingerprint takes the clock", "to_vec(&(room.as_str(), question))", "to_vec(&(room.as_str(), question, at))",
+     "airlocks_cases_answer_as_the_vectors_say"),
+]
+cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -354,7 +379,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite == "canon_sources" or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "conformance") or name == "src/canon.rs" or test == canon_only
         # The chain's tests take canon through the community package's own dev-dependency on the kernel.
         features = [] if suite in ("chain", "members") else ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None

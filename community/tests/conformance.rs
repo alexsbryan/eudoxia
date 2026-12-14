@@ -1,0 +1,531 @@
+//! The conformance vectors every surface of a house's lend rules reproduces (HOUSE_ACCESS_WORK #9): the door, the
+//! House rules page through `decide` built to JavaScript, and an app. Each case is built here from the acts the page
+//! writes (svrngs apps/canon/house.js), its story's outcome asserted on its own terms, then compared with
+//! `tests/conformance/*.json`, inputs and answers as JSON. `CONFORMANCE_BLESS=1` rewrites the files; the
+//! assertions here still have to hold, so a blessed file never carries an answer the stories refuse.
+use canon_core::{Act, ActKind};
+use eudoxia::canon::pin;
+use eudoxia_community::lend::house::{
+    Answer, Field, LEND_TERMS, Reason, State, Verdict, Why, decide_json,
+};
+use serde_json::{Map, Value, json};
+
+const DAY: i64 = 86_400;
+const MOST: &str = "Most of you agree";
+
+fn kind(v: Value) -> ActKind {
+    serde_json::from_value(v).expect("an act the page writes")
+}
+fn act(v: Value, at: i64, by: &str) -> Act {
+    Act::new(kind(v), at, format!("human:{by}-key"))
+}
+
+/// A house of ana, bo and cy, as svrngs states who belongs (apps/canon/house.js `membership`).
+fn members(people: &[&str]) -> Vec<Act> {
+    let house = "house:g1";
+    let grant = |who: String, at| {
+        Act::new(
+            kind(json!({"op":"grant","holder":who,"scope":"house"})),
+            at,
+            house,
+        )
+    };
+    let mut acts = vec![grant(house.into(), 0)];
+    acts.extend(people.iter().map(|p| grant(format!("human:{p}-key"), 1)));
+    acts
+}
+
+/// What the page writes, by the names house.js gives them.
+fn decide(rule: Value) -> Value {
+    json!({"op":"ratification","text":format!("{MOST}."),"rule":rule})
+}
+fn opt_in(rule: Value) -> Value {
+    let text = format!(
+        "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. {MOST}."
+    );
+    json!({"op":"ratification","text":text,"rule":rule,"scope":"house","governs":"all"})
+}
+fn agree(about: &str) -> Value {
+    json!({"op":"position","about":about,"pull":"toward","because":""})
+}
+fn object(about: &str) -> Value {
+    json!({"op":"position","about":about,"pull":"against","because":"Not on film night"})
+}
+fn body(v: Value) -> Map<String, Value> {
+    v.as_object().expect("a value").clone()
+}
+fn lend_rule(b: &Map<String, Value>, old: Option<&str>) -> Value {
+    let p = pin(LEND_TERMS, b);
+    match old {
+        Some(old) => json!({"op":"supersede","text":"A lend rule","old":[old],"rationale":p}),
+        None => json!({"op":"assert","text":"A lend rule","source":p}),
+    }
+}
+fn placed(id: &str, b: &Map<String, Value>) -> [Value; 2] {
+    let mut value = b.clone();
+    value.insert("op".into(), LEND_TERMS.into());
+    value.insert("about".into(), id.into());
+    [
+        json!({"op":"scoped","commitment":id,"scope":"house"}),
+        Value::Object(value),
+    ]
+}
+
+struct House {
+    acts: Vec<Act>,
+    complete: bool,
+}
+impl House {
+    /// A house deciding by most of it, its room for lend rules decided by `room`, opted in by ana and bo.
+    fn new(room: Value) -> Self {
+        let mut h = Self {
+            acts: vec![],
+            complete: true,
+        };
+        h.put(decide(json!({"rule":"majority"})), 1000, "ana");
+        let id = h.put(opt_in(room), 1100, "ana");
+        h.put(agree(&id), 1200, "bo");
+        h
+    }
+    fn majority() -> Self {
+        Self::new(json!({"rule":"majority"}))
+    }
+    fn consent() -> Self {
+        Self::new(json!({"rule":"consent","days":1}))
+    }
+    fn put(&mut self, v: Value, at: i64, by: &str) -> String {
+        let a = act(v, at, by);
+        let id = a.id.to_string();
+        self.acts.push(a);
+        id
+    }
+    /// `b` proposed by ana at `at`, its room and value written at `placed_at`; replacing `old`, if any.
+    fn propose(&mut self, b: Value, at: i64, placed_at: i64, old: Option<&str>) -> String {
+        let b = body(b);
+        let id = self.put(lend_rule(&b, old), at, "ana");
+        for v in placed(&id, &b) {
+            self.put(v, placed_at, "ana");
+        }
+        id
+    }
+    fn input(&self, at: i64, who: Value, count: Option<u32>) -> Value {
+        let offer = json!({"limit":5,"longest":null,"guests":true,"guest_slots":4,"members":null});
+        let mut question = json!({"lend":"films","offer":offer,"who":who});
+        if let Some(c) = count {
+            question["count"] = c.into();
+        }
+        let slice = json!({"members":members(&["ana","bo","cy"]),"acts":self.acts,"complete":self.complete});
+        json!({"slice":slice,"room":"house","at":at,"question":question})
+    }
+}
+
+fn ana() -> Value {
+    json!({"member":"ana-key"})
+}
+fn ask(input: &Value) -> Answer {
+    serde_json::from_str(&decide_json(&input.to_string())).expect("an answer")
+}
+fn limit(a: &Answer) -> Option<u16> {
+    a.offer.as_ref().and_then(|o| o.limit).map(|l| l.get())
+}
+fn state(a: &Answer, rule: &str) -> State {
+    a.proposals
+        .iter()
+        .find(|p| p.rule == rule)
+        .expect("its rule")
+        .state
+}
+
+type Cases = Vec<(String, Value, Answer)>;
+
+/// The reviewer's 13 page inputs (svrngs apps/canon/lends.test.mjs): a rule on films placed after it was written,
+/// under a majority room and a one-day consent room, each read before, at and after it could take effect.
+fn pages() -> Cases {
+    let mut out = Vec::new();
+    for (placed_at, voted, now) in [
+        (1301, 1400, 1399),
+        (1301, 1400, 1400),
+        (1500, 1400, 1600),
+        (1400, 1400, 1600),
+    ] {
+        let mut h = House::majority();
+        let id = h.propose(json!({"lend":"films","at_once":2}), 1300, placed_at, None);
+        h.put(agree(&id), voted, "bo");
+        let input = h.input(now, ana(), None);
+        let a = ask(&input);
+        let (want, cap) = match (placed_at, now) {
+            (1301, 1399) => (State::Proposed, 5),
+            (1301, _) => (State::Agreed, 2),
+            // Placed only after someone spoke to it: never put to the room.
+            _ => (State::NotInEffect(Why::OutsideRoom), 5),
+        };
+        assert_eq!(
+            (state(&a, &id), limit(&a)),
+            (want, Some(cap)),
+            "majority {placed_at}/{voted}/{now}"
+        );
+        assert_eq!(a.verdict, Verdict::Permitted);
+        if want == State::Proposed {
+            let p = &a.proposals[0];
+            assert_eq!(
+                (p.filed, &p.unanswered[..]),
+                (Some(placed_at), &["bo-key".into(), "cy-key".into()][..])
+            );
+        }
+        out.push((format!("majority {placed_at}/{voted}/{now}"), input, a));
+    }
+    for placed_at in [1300, 1301, 87_701] {
+        for now in [placed_at, placed_at + DAY - 1, placed_at + DAY] {
+            let mut h = House::consent();
+            let id = h.propose(json!({"lend":"films","at_once":2}), 1300, placed_at, None);
+            let input = h.input(now, ana(), None);
+            let a = ask(&input);
+            let due = placed_at + DAY;
+            let p = &a.proposals[0];
+            assert_eq!(
+                (p.filed, p.electorate.len()),
+                (Some(placed_at), 3),
+                "consent {placed_at}/{now}"
+            );
+            if now < due {
+                assert_eq!(
+                    (state(&a, &id), p.deadline, a.deadline),
+                    (State::Proposed, Some(due), Some(due))
+                );
+                assert_eq!(
+                    (limit(&a), a.recheck),
+                    (Some(5), eudoxia::Recheck::Before(due))
+                );
+            } else {
+                assert_eq!(
+                    (state(&a, &id), p.since, limit(&a)),
+                    (State::Agreed, Some(due), Some(2))
+                );
+            }
+            out.push((format!("consent {placed_at}/{now}"), input, a));
+        }
+    }
+    assert_eq!(out.len(), 13);
+    out
+}
+
+/// What the door decides, in the order it judges: the lender's own use, the record, the person, the count.
+fn door() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let mut h = House::majority();
+    let id = h.propose(
+        json!({"members":["bo-key","cy-key"],"guests":false,"at_once":2}),
+        1300,
+        1300,
+        None,
+    );
+    h.put(agree(&id), 1400, "bo");
+    let held = |a: &Answer, f: Field| a.basis.iter().any(|b| b.field == f && b.rule == id);
+    case(
+        "a member the house doesn't name",
+        h.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Refused(Reason::Members));
+            assert!(held(a, Field::Members) && held(a, Field::AtOnce) && held(a, Field::Guests));
+        },
+    );
+    case(
+        "a member it names",
+        h.input(1500, json!({"member":"bo-key"}), None),
+        &|a| {
+            assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(2)));
+        },
+    );
+    case(
+        "a guest where the house shuts guests out",
+        h.input(1500, json!("guest"), None),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Refused(Reason::Guests));
+        },
+    );
+    case(
+        "the last place taken",
+        h.input(1500, json!({"member":"bo-key"}), Some(2)),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Refused(Reason::Full));
+        },
+    );
+    case(
+        "a place left",
+        h.input(1500, json!({"member":"bo-key"}), Some(1)),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Permitted);
+        },
+    );
+    case(
+        "the lender's own use",
+        h.input(1500, json!("lender"), Some(9)),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Inapplicable);
+        },
+    );
+    let mut holed = House::majority();
+    holed.complete = false;
+    case(
+        "a hole in a chain of a house that writes rules",
+        holed.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (a.verdict, &a.offer),
+                (Verdict::Unknown(Reason::Incomplete), &None)
+            );
+        },
+    );
+    let mut missing = House::majority();
+    let b = body(json!({"at_once":2}));
+    let id = missing.put(lend_rule(&b, None), 1300, "ana");
+    missing.put(placed(&id, &b)[0].clone(), 1300, "ana");
+    missing.put(agree(&id), 1400, "bo");
+    case(
+        "a rule in force whose value hasn't arrived",
+        missing.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Unknown(Reason::Missing));
+        },
+    );
+    for (name, lend, want) in [
+        (
+            "a rule for this lend this build can't read",
+            "films",
+            Verdict::Refused(Reason::Unreadable),
+        ),
+        (
+            "a rule for another lend this build can't read",
+            "music",
+            Verdict::Permitted,
+        ),
+    ] {
+        let mut h = House::majority();
+        let id = h.propose(json!({"lend":lend,"at_once":"2"}), 1300, 1300, None);
+        h.put(agree(&id), 1400, "bo");
+        case(name, h.input(1500, ana(), None), &|a| {
+            assert_eq!(a.verdict, want);
+            assert_eq!(state(a, &id), State::NotInEffect(Why::Unsupported));
+        });
+    }
+    let mut not_yet = House::majority();
+    not_yet.acts.truncate(2);
+    let id = not_yet.propose(json!({"at_once":2}), 1300, 1300, None);
+    case(
+        "a house that hasn't agreed to set limits",
+        not_yet.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (a.verdict, limit(a), a.opted_in),
+                (Verdict::Permitted, Some(5), None)
+            );
+            assert_eq!(state(a, &id), State::NotInEffect(Why::NotOptedIn));
+        },
+    );
+    let mut early = House::majority();
+    let b = body(json!({"at_once":2}));
+    let id = early.put(lend_rule(&b, None), 1050, "ana");
+    for v in placed(&id, &b) {
+        early.put(v, 1300, "ana");
+    }
+    early.put(agree(&id), 1400, "bo");
+    case(
+        "a rule written before the house agreed to set limits",
+        early.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (state(a, &id), limit(a), a.opted_in),
+                (State::NotInEffect(Why::TooEarly), Some(5), Some(1200))
+            );
+        },
+    );
+    let mut changed = House::majority();
+    let old = changed.propose(json!({"at_once":2}), 1300, 1300, None);
+    changed.put(agree(&old), 1400, "bo");
+    let new = changed.propose(json!({"at_once":3}), 1500, 1500, Some(&old));
+    changed.put(agree(&new), 1600, "bo");
+    case(
+        "a change replaces the rule it changes",
+        changed.input(1700, ana(), None),
+        &|a| {
+            assert_eq!(state(a, &old), State::NotInEffect(Why::Superseded));
+            assert_eq!((state(a, &new), limit(a)), (State::Agreed, Some(3)));
+        },
+    );
+    let mut turned = House::consent();
+    let id = turned.propose(json!({"at_once":2}), 1300, 1300, None);
+    turned.put(object(&id), 1400, "cy");
+    case(
+        "an objection under a consent room",
+        turned.input(1300 + DAY, ana(), None),
+        &|a| {
+            assert_eq!(
+                (state(a, &id), limit(a)),
+                (State::NotInEffect(Why::Refused), Some(5))
+            );
+        },
+    );
+    let mut wrong = House::majority();
+    let b = body(json!({"at_once":2}));
+    let id = wrong.put(lend_rule(&b, None), 1300, "ana");
+    let [room, _] = placed(&id, &b);
+    wrong.put(room, 1300, "ana");
+    wrong.put(
+        placed(&id, &body(json!({"at_once":9})))[1].clone(),
+        1300,
+        "ana",
+    );
+    case(
+        "a value that isn't the one its rule names",
+        wrong.input(1350, ana(), None),
+        &|a| {
+            assert_eq!(state(a, &id), State::NotInEffect(Why::Mismatch));
+        },
+    );
+    out
+}
+
+/// The Airlock acceptance cases a house decision answers (airlock-checks.md): one judgment with its fingerprints;
+/// the same request and evidence answering otherwise once a wait ends; a withdrawal; and a malformed question
+/// refused before any rule is read.
+fn airlock() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut h = House::consent();
+    let id = h.propose(json!({"guests":false}), 1300, 1300, None);
+    let before = h.input(1300 + DAY - 1, json!("guest"), None);
+    let after = h.input(1300 + DAY, json!("guest"), None);
+    let (b, a) = (ask(&before), ask(&after));
+    assert_eq!(
+        (b.verdict, b.deadline),
+        (Verdict::Permitted, Some(1300 + DAY))
+    );
+    assert_eq!(a.verdict, Verdict::Refused(Reason::Guests));
+    assert_eq!(
+        (&b.request, &b.evidence),
+        (&a.request, &a.evidence),
+        "unchanged fingerprints, a different answer"
+    );
+    assert_eq!(state(&a, &id), State::Agreed);
+    out.push(("a guest before the house's wait ends".into(), before, b));
+    out.push(("the same guest once it ends".into(), after, a));
+    let mut h = House::majority();
+    let two = h.propose(json!({"members":["ana-key","bo-key"]}), 1300, 1300, None);
+    h.put(agree(&two), 1400, "bo");
+    let kept = h.input(1500, json!({"member":"bo-key"}), None);
+    let one = h.propose(json!({"members":["ana-key"]}), 1600, 1600, Some(&two));
+    h.put(agree(&one), 1700, "ana");
+    h.put(agree(&one), 1700, "cy");
+    let withdrawn = h.input(1800, json!({"member":"bo-key"}), None);
+    let (k, w) = (ask(&kept), ask(&withdrawn));
+    assert_eq!(
+        (k.verdict, w.verdict),
+        (Verdict::Permitted, Verdict::Refused(Reason::Members))
+    );
+    assert_ne!(k.evidence, w.evidence);
+    out.push(("bo named by the house".into(), kept, k));
+    out.push(("bo after the house names only ana".into(), withdrawn, w));
+    let good = House::majority().input(1500, ana(), Some(1));
+    let malformed = [
+        (
+            "a count that is NaN, as JSON writes it",
+            "/question/count",
+            json!(null),
+        ),
+        (
+            "a count that is not a number",
+            "/question/count",
+            json!("1"),
+        ),
+        ("a count that is not whole", "/question/count", json!(1.5)),
+        ("a count below zero", "/question/count", json!(-1)),
+        (
+            "a question with no one asking",
+            "/question/who",
+            Value::Null,
+        ),
+        (
+            "a question with a field it doesn't read",
+            "/question/celsius",
+            json!(300),
+        ),
+        ("no clock", "/at", Value::Null),
+    ];
+    for (name, at, v) in malformed {
+        let mut input = good.clone();
+        let (parent, field) = at.rsplit_once('/').unwrap();
+        let o = input
+            .pointer_mut(parent)
+            .and_then(Value::as_object_mut)
+            .unwrap();
+        if v.is_null() && field != "count" {
+            o.remove(field);
+        } else {
+            o.insert(field.into(), v);
+        }
+        let a = ask(&input);
+        assert_eq!(
+            (a.verdict, &a.offer, a.evidence.as_ref()),
+            (Verdict::Refused(Reason::Malformed), &None, None),
+            "{name}"
+        );
+        out.push((name.into(), input, a));
+    }
+    out
+}
+
+fn check(file: &str, cases: Cases) {
+    let path = format!(
+        "{}/tests/conformance/{file}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let written: Vec<Value> = (cases.iter())
+        .map(|(name, input, answer)| json!({"name":name,"input":input,"answer":answer}))
+        .collect();
+    if std::env::var_os("CONFORMANCE_BLESS").is_some() {
+        let text = serde_json::to_string_pretty(&written).unwrap() + "\n";
+        std::fs::write(&path, text).unwrap();
+    }
+    let kept: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(kept.len(), written.len(), "{file}: one vector per case");
+    for (k, w) in kept.iter().zip(&written) {
+        let name = &k["name"];
+        assert_eq!(
+            k["input"], w["input"],
+            "{file} {name}: the input is the one this story builds"
+        );
+        let answer: Value = serde_json::from_str(&decide_json(&k["input"].to_string())).unwrap();
+        assert_eq!(
+            answer, k["answer"],
+            "{file} {name}: decide answers as the vector says"
+        );
+    }
+}
+
+#[test]
+fn the_reviewers_page_inputs_answer_as_the_vectors_say() {
+    check("pages", pages());
+}
+
+#[test]
+fn the_doors_cases_answer_as_the_vectors_say() {
+    check("door", door());
+}
+
+#[test]
+fn airlocks_cases_answer_as_the_vectors_say() {
+    check("airlock", airlock());
+}
+
+#[test]
+fn an_answer_reads_back_as_itself() {
+    for (_, _, a) in pages().into_iter().chain(door()).chain(airlock()) {
+        let text = serde_json::to_string(&a).unwrap();
+        assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);
+        assert!(a.request.len() == 64 && a.request.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+}

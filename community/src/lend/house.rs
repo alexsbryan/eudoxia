@@ -9,6 +9,11 @@ use alloc::{collections::BTreeSet, string::String, vec::Vec};
 use core::num::{NonZeroU16, NonZeroU32};
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "canon")]
+mod decide;
+#[cfg(feature = "canon")]
+pub use decide::*;
+
 /// The annotation kind a house writes a lend's value as, beside its commitment.
 pub const LEND_TERMS: &str = "svrngs.lend-terms/1";
 
@@ -39,7 +44,8 @@ pub struct Terms {
 }
 
 /// What a lender offers a group, and what the door enforces once narrowed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Offer {
     pub limit: Option<NonZeroU16>,
     /// None: a use runs as long as it is open.
@@ -51,7 +57,8 @@ pub struct Offer {
 }
 
 /// A setting a house's value can narrow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Field {
     AtOnce,
     Longest,

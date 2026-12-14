@@ -658,3 +658,27 @@ fn a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it
     other.yes(SAM, &id);
     assert!(read(&other).is_ok_and(|v| v.is_some()));
 }
+
+#[test]
+fn the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ() {
+    let h = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let r = h.propose(MIRA, two_at_once());
+    let other = h.copy();
+    h.yes(SAM, &r);
+    other.no(SAM, &r);
+    for x in [&h, &other] {
+        x.propose(KIM, json!({ "guests": false }));
+    }
+    assert_eq!(h.acts.borrow().len(), other.acts.borrow().len());
+    assert_ne!(h.lend(), other.lend());
+    let (a, b) = (h.values().unwrap(), other.values().unwrap());
+    assert_ne!(a.evidence, b.evidence);
+    // The same evidence in another order is the same evidence, and reads the same.
+    let shuffled = h.copy();
+    shuffled.acts.borrow_mut().reverse();
+    shuffled.members.borrow_mut().reverse();
+    assert_eq!(shuffled.values().unwrap().evidence, a.evidence);
+    assert_eq!(shuffled.values(), h.values());
+    // Read at another moment, the evidence is the same record.
+    assert_eq!(h.values_at(h.now() - 1).unwrap().evidence, a.evidence);
+}

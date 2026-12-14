@@ -223,6 +223,8 @@ pub fn pin(kind: &str, body: &serde_json::Map<String, serde_json::Value>) -> Str
 pub struct Values {
     pub in_force: Vec<Valued>,
     pub recorded: Vec<(String, Unheld)>,
+    /// The record read: every counted act's id and content, in no order, with the arrangements it was read under.
+    pub evidence: Fingerprint,
     /// The next time something in the record could change the answer.
     #[serde(skip)]
     pub recheck: Recheck,
@@ -315,10 +317,24 @@ pub fn values(
             return Err(CanonError::Missing(c.id.to_string()));
         }
     }
+    let mut effects: Vec<_> = (arrangements.effects.iter())
+        .map(|e| (e.source.to_string(), e.effective_at))
+        .collect();
+    effects.sort();
+    let mut pending: Vec<_> = arrangements.pending.iter().map(|p| p.to_string()).collect();
+    pending.sort();
+    let read: Vec<_> = (sources.iter())
+        .map(|(id, (digest, sig))| (id.to_string(), digest, sig))
+        .collect();
+    let evidence = crate::model::fingerprint(
+        b"canon-values-evidence/v1",
+        &(arrangements.boundary, effects, pending, read),
+    );
     let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();
     Ok(Values {
         in_force,
         recorded,
+        evidence,
         recheck: next.map_or(Recheck::OnSourceChange, Recheck::Before),
     })
 }

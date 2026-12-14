@@ -308,6 +308,10 @@ members += [
      "a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it"),
     ("a value of another kind is missed", 'alloc::format!("{kind}:sha256:")', 'alloc::format!(":sha256:")',
      "a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it"),
+    ("the evidence leaves out the acts", "&(arrangements.boundary, effects, pending, read),", "&(arrangements.boundary, effects, pending, read.len()),",
+     "the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ"),
+    ("the evidence depends on the order facts were stated", "    effects.sort();\n", "",
+     "the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ"),
 ]
 cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", test) for label, needle, replacement, test in members]
 

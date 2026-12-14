@@ -733,3 +733,65 @@ fn values_that_narrow_a_field_alike_are_all_cited_whatever_their_order() {
         ]
     );
 }
+
+#[test]
+fn a_rule_written_as_svrngs_dates_it_holds_once_most_of_the_house_agrees() {
+    // svrngs dates each entry after the newest it holds, and a placement names its rule's id: the rule, its placement
+    // in the room and its value land seconds apart. Its author placed it before anyone spoke to it, so it is in the room.
+    let h = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let value = two_at_once();
+    let at = h.tick();
+    let source = Some(pin(LEND_TERMS, value.as_object().unwrap()));
+    let text = "Lend rule: two at once.".into();
+    let r = h.put_at(
+        ActKind::Assert {
+            text,
+            from: None,
+            source,
+        },
+        MIRA,
+        at,
+    );
+    let scoped = ActKind::Scoped {
+        commitment: ActId::from_raw(&r),
+        scope: root(),
+    };
+    h.put_at(scoped, MIRA, at + 1);
+    let mut body = value.as_object().unwrap().clone();
+    body.insert("about".into(), json!(r));
+    h.put_at(
+        ActKind::Annotation {
+            kind: LEND_TERMS.into(),
+            body,
+        },
+        MIRA,
+        at + 2,
+    );
+    assert_eq!(h.lend(), offer(), "Mira alone is not most of three");
+    h.yes(SAM, &r);
+    assert!(h.in_force(&r));
+    assert_eq!(h.lend().limit, n16(2));
+    // Placed only after Kim spoke to it, the placement is a request of its own, and the rule is in no room.
+    let h = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let at = h.tick();
+    let text = "Lend rule: two at once.".into();
+    let source = Some(pin(LEND_TERMS, value.as_object().unwrap()));
+    let r = h.put_at(
+        ActKind::Assert {
+            text,
+            from: None,
+            source,
+        },
+        MIRA,
+        at,
+    );
+    h.yes(KIM, &r);
+    let scoped = ActKind::Scoped {
+        commitment: ActId::from_raw(&r),
+        scope: root(),
+    };
+    h.put(scoped, MIRA);
+    h.yes(SAM, &r);
+    assert!(!h.in_force(&r));
+    assert_eq!(h.lend(), offer());
+}

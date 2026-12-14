@@ -118,6 +118,8 @@ pub enum Reason {
     Incomplete,
     /// An entry that could name either of two acts gives this question a different answer under each reading.
     Unsure,
+    /// More readings of the unsure entries than are judged, so none is: what they decide is not established.
+    Limit,
     /// A rule in force names a value that has not arrived, so what it sets can't be known.
     Missing,
     /// A rule in force for this lend, or every lend, says something this build can't read.
@@ -144,6 +146,35 @@ pub enum Verdict {
     Unknown(Reason),
     /// The house's rules don't judge this use.
     Inapplicable,
+}
+
+/// Whether the house agreed to set limits, as every reading establishes it. Only a whole record read through says
+/// [`Adoption::NotAdopted`]; an adoption known says nothing of one request, which [`Answer::verdict`] judges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "adoption", rename_all = "snake_case")]
+pub enum Adoption {
+    /// Every reading agrees it did, at `at`.
+    Adopted { at: i64 },
+    /// Every reading agrees it did, but not when: the earliest and latest any reading says, never one picked.
+    AdoptedTimingUncertain { earliest: i64, latest: i64 },
+    /// Whether it did can't be established from this evidence.
+    CantTell { reason: Doubt },
+    /// The whole record, read, says it hasn't.
+    NotAdopted,
+}
+
+/// Why whether a house agreed to set limits can't be told: one closed set, each the one cause, never a union.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Doubt {
+    /// An entry that could name either of two acts, or one record read two ways, says it did under one reading only.
+    Unsure,
+    /// An act is missing from some author's chain, and it may be the agreement.
+    Incomplete,
+    /// The house's rules were not read: canon refused the record, or the question was not one this reads.
+    Unread,
+    /// More readings than are judged ([`Reason::Limit`]).
+    Limit,
 }
 
 /// Why a lend rule is not in effect: one plain clause each, rendered by the surface.
@@ -239,8 +270,8 @@ pub struct Answer {
     pub recheck: Recheck,
     /// The earliest moment a waiting lend rule's wait ends, if one does.
     pub deadline: Option<i64>,
-    /// When the house agreed to set limits, if it has.
-    pub opted_in: Option<i64>,
+    /// Whether, and when, the house agreed to set limits.
+    pub adoption: Adoption,
     pub proposals: Vec<Proposal>,
     /// What canon said when it refused the record: for a log, never for people.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -342,9 +373,10 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
     let mut out = match answers.first().filter(alike) {
         Some(a) => a.clone(),
         None => Answer {
-            verdict: match question.who {
-                Who::Lender => Verdict::Inapplicable,
-                _ => Verdict::Unknown(Reason::Unsure),
+            verdict: match (&question.who, answers.is_empty()) {
+                (Who::Lender, _) => Verdict::Inapplicable,
+                (_, true) => Verdict::Unknown(Reason::Limit),
+                (_, false) => Verdict::Unknown(Reason::Unsure),
             },
             offer: None,
             ..once(&whole(&Vec::new()), room, at, question)
@@ -365,17 +397,41 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
     out.recheck = before
         .min()
         .map_or(Recheck::OnSourceChange, Recheck::Before);
-    out.opted_in = answers
-        .first()
-        .map(|a| a.opted_in)
-        .filter(|o| answers.iter().all(|a| a.opted_in == *o))
-        .flatten();
+    out.adoption = adoption(&answers);
     out.proposals = merged(&answers);
     let waits = out.proposals.iter().filter(|p| p.state == State::Proposed);
     out.deadline = waits.filter_map(|p| p.deadline).min();
     out.evidence = Some(evidence(slice));
     out.detail = None;
     out
+}
+
+/// Whether the house agreed to set limits, as every reading of `answers` says it: alike, as they say it; adopted in
+/// all at different times, both ends; anything else, or no reading judged, can't be told.
+fn adoption(answers: &[Answer]) -> Adoption {
+    let Some(first) = answers.first() else {
+        return Adoption::CantTell {
+            reason: Doubt::Limit,
+        };
+    };
+    if answers.iter().all(|a| a.adoption == first.adoption) {
+        return first.adoption;
+    }
+    let span = |a: &Answer| match a.adoption {
+        Adoption::Adopted { at } => Some((at, at)),
+        Adoption::AdoptedTimingUncertain { earliest, latest } => Some((earliest, latest)),
+        _ => None,
+    };
+    let spans: Option<Vec<(i64, i64)>> = answers.iter().map(span).collect();
+    match spans {
+        Some(s) => Adoption::AdoptedTimingUncertain {
+            earliest: s.iter().map(|x| x.0).min().unwrap_or(i64::MIN),
+            latest: s.iter().map(|x| x.1).max().unwrap_or(i64::MAX),
+        },
+        None => Adoption::CantTell {
+            reason: Doubt::Unsure,
+        },
+    }
 }
 
 /// Most readings an unsure slice is judged under: past it they can't all be read, so every question waits as unsure.
@@ -448,7 +504,14 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         _ if question.operation.is_some() => Verdict::Unknown(Reason::Unsupported),
         _ => verdict,
     };
-    let (opted_in, proposals) = proposals(slice, room, at);
+    let (adoption, proposals) = proposals(slice, room, at);
+    // A hole in a chain of a house that writes rules may hide the agreement itself, or an earlier one.
+    let adoption = match adoption {
+        _ if !slice.complete && !slice.acts.is_empty() => Adoption::CantTell {
+            reason: Doubt::Incomplete,
+        },
+        a => a,
+    };
     let waits = proposals.iter().filter(|p| p.state == State::Proposed);
     Answer {
         verdict,
@@ -459,7 +522,7 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         at,
         recheck,
         deadline: waits.filter_map(|p| p.deadline).min(),
-        opted_in,
+        adoption,
         proposals,
         detail,
     }
@@ -478,9 +541,18 @@ fn named(a: &Act) -> Option<&str> {
     })
 }
 
-/// When the house agreed to set limits, and each lend rule written by `at` with what the house has done with it.
-fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Option<i64>, Vec<Proposal>) {
+/// Whether the house agreed to set limits, and each lend rule written by `at` with what the house has done with it.
+fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Adoption, Vec<Proposal>) {
     let reading = canon_institution::adopted(&slice.acts, &slice.members, room, at);
+    let adoption = match &reading {
+        Ok(Adopted::Read(arrangements, _)) => Adoption::Adopted {
+            at: arrangements.boundary,
+        },
+        Ok(Adopted::Not { .. }) => Adoption::NotAdopted,
+        Err(_) => Adoption::CantTell {
+            reason: Doubt::Unread,
+        },
+    };
     let reading = match reading {
         Ok(Adopted::Read(arrangements, institution)) => Some((arrangements.boundary, institution)),
         _ => None,
@@ -533,7 +605,7 @@ fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Option<i64>, Vec<Proposal
         }
         out.push(p);
     }
-    (reading.map(|(boundary, _)| boundary), out)
+    (adoption, out)
 }
 
 /// `p`, the lend rule `c`, as canon's institution reader holds it at `at`.
@@ -623,7 +695,9 @@ pub fn decide_json(input: &str) -> String {
             at: 0,
             recheck: Recheck::OnSourceChange,
             deadline: None,
-            opted_in: None,
+            adoption: Adoption::CantTell {
+                reason: Doubt::Unread,
+            },
             proposals: Vec::new(),
             detail,
         },

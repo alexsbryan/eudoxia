@@ -1,6 +1,10 @@
 [
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 87699,
       "basis": [],
       "deadline": 87700,
@@ -12,7 +16,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -175,6 +178,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 87700,
       "basis": [
         {
@@ -191,7 +198,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -350,6 +356,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -369,7 +379,6 @@
           "bo-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -544,6 +553,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1800,
       "basis": [
         {
@@ -562,7 +575,6 @@
           "ana-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -818,6 +830,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
@@ -829,7 +845,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "5b48365a454805684ee297135e6e025f62193b35232dfa19a9a5bad497d01dff",
@@ -945,13 +960,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "invalid type: floating point `260.5`, expected i64",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "fad00e7e3610d638208173f2736a52af0dc2ff842c5c90ec5bef323061cb0baf",
@@ -1067,13 +1085,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "invalid type: null, expected u32",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "ac55e17d12c2270c59932bd68a9241d78803900eeca2aae3308a3e45054148e2",
@@ -1181,13 +1202,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "invalid type: string \"1\", expected u32",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "f752d20869e2ebc71ff0ad8df1c19d54b54aa0b6f6cf9500c51768768dce3ed3",
@@ -1295,13 +1319,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "invalid type: floating point `1.5`, expected u32",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "4de7c7b1b460463bdd261f272cff79221b938566571d324f68a909cd17265522",
@@ -1409,13 +1436,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "invalid value: integer `-1`, expected u32",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "f2f5eb8ffd861a06d211f6d0dbf0498dd59848ac45321b2fd3220b85ebd1e482",
@@ -1523,13 +1553,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "missing field `who`",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "309a308553890b2068b786456da3c06631b8c75d7ed2b538be46b242b1dbb31e",
@@ -1634,13 +1667,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "unknown field `celsius`, expected one of `lend`, `offer`, `who`, `count`, `operation`",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "bce8967857583591f65fb2168229ad406c03154a33d66e5246513ae86c0578ff",
@@ -1749,13 +1785,16 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "unread"
+      },
       "at": 0,
       "basis": [],
       "deadline": null,
       "detail": "missing field `at`",
       "evidence": null,
       "offer": null,
-      "opted_in": null,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "95952c0596617796d6fb801349ba8b61f3aab7d5b8fb578d11e7a0242d47d01e",

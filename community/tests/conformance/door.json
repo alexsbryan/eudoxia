@@ -1,6 +1,10 @@
 [
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -28,7 +32,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -206,6 +209,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -233,7 +240,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -410,6 +416,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -437,7 +447,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -613,6 +622,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -640,7 +653,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -819,6 +831,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -846,7 +862,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -1024,6 +1039,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [
         {
@@ -1051,7 +1070,6 @@
           "cy-key"
         ]
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -1227,12 +1245,15 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "cant_tell",
+        "reason": "incomplete"
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
       "evidence": "3bada7690d554f7e8a6ca2be57f62761ae12db35c368162c69636eac4747d80d",
       "offer": null,
-      "opted_in": 1200,
       "proposals": [],
       "recheck": "on_source_change",
       "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
@@ -1339,12 +1360,15 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
       "evidence": "8b66f985ffcb4995f748e03c1d53a2964eb715b8c3251e0235660c87fb415c8f",
       "offer": null,
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -1494,12 +1518,15 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
       "evidence": "217e30b4c50804f55de32ef33397cefc7ed22893632aa4c77365d0ddd36d247a",
       "offer": null,
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -1659,6 +1686,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
@@ -1670,7 +1701,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -1829,6 +1859,9 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "not_adopted"
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
@@ -1840,7 +1873,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": null,
       "proposals": [
         {
           "by": "ana-key",
@@ -1986,6 +2018,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1500,
       "basis": [],
       "deadline": null,
@@ -1997,7 +2033,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -2163,6 +2198,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1700,
       "basis": [
         {
@@ -2179,7 +2218,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -2414,6 +2452,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 87700,
       "basis": [],
       "deadline": null,
@@ -2425,7 +2467,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",
@@ -2596,6 +2637,10 @@
   },
   {
     "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
       "at": 1350,
       "basis": [],
       "deadline": null,
@@ -2607,7 +2652,6 @@
         "longest": null,
         "members": null
       },
-      "opted_in": 1200,
       "proposals": [
         {
           "by": "ana-key",

@@ -6,7 +6,7 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Answer, Field, LEND_TERMS, Reason, State, Verdict, Why, decide_json,
+    Adoption, Answer, Doubt, Field, LEND_TERMS, Reason, State, Verdict, Why, decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -282,8 +282,14 @@ fn door() -> Cases {
         holed.input(1500, ana(), None),
         &|a| {
             assert_eq!(
-                (a.verdict, &a.offer),
-                (Verdict::Unknown(Reason::Incomplete), &None)
+                (a.verdict, &a.offer, a.adoption),
+                (
+                    Verdict::Unknown(Reason::Incomplete),
+                    &None,
+                    Adoption::CantTell {
+                        reason: Doubt::Incomplete
+                    }
+                )
             );
         },
     );
@@ -327,8 +333,8 @@ fn door() -> Cases {
         not_yet.input(1500, ana(), None),
         &|a| {
             assert_eq!(
-                (a.verdict, limit(a), a.opted_in),
-                (Verdict::Permitted, Some(5), None)
+                (a.verdict, limit(a), a.adoption),
+                (Verdict::Permitted, Some(5), Adoption::NotAdopted)
             );
             assert_eq!(state(a, &id), State::NotInEffect(Why::NotOptedIn));
         },
@@ -345,8 +351,12 @@ fn door() -> Cases {
         early.input(1500, ana(), None),
         &|a| {
             assert_eq!(
-                (state(a, &id), limit(a), a.opted_in),
-                (State::NotInEffect(Why::TooEarly), Some(5), Some(1200))
+                (state(a, &id), limit(a), a.adoption),
+                (
+                    State::NotInEffect(Why::TooEarly),
+                    Some(5),
+                    Adoption::Adopted { at: 1200 }
+                )
             );
         },
     );
@@ -627,7 +637,73 @@ fn unsure() -> Cases {
         adoption.input(1700, ana(), None),
         &|a| {
             assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsure));
-            assert_eq!((a.opted_in, state(a, &later)), (None, State::Unsure));
+            let unsure = Adoption::CantTell {
+                reason: Doubt::Unsure,
+            };
+            assert_eq!((a.adoption, state(a, &later)), (unsure, State::Unsure));
+        },
+    );
+    // A yes that is either to the opt-in, adopting it at 1200, or to a rule for music, leaving cy's yes to adopt it
+    // at 1300: adopted under both, when not known. A films rule filed at 1250 counts only under the first.
+    let mut when = House::majority();
+    when.acts.truncate(2);
+    let room = when.acts[1].id.to_string();
+    let tune = when.propose(json!({"lend":"music","at_once":2}), 1150, 1150, None);
+    when.put(agree(&room), 1300, "cy");
+    let either = act(agree(&room), 1200, "bo");
+    let other = act(agree(&tune), 1200, "bo");
+    let timing = |h: &House| House {
+        acts: h.acts.clone(),
+        complete: true,
+        unsure: vec![vec![either.clone(), other.clone()]],
+    };
+    let uncertain = Adoption::AdoptedTimingUncertain {
+        earliest: 1200,
+        latest: 1300,
+    };
+    case(
+        "adopted under every reading, at different times; films asked alike",
+        timing(&when).input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (a.verdict, limit(a), a.adoption),
+                (Verdict::Permitted, Some(5), uncertain)
+            );
+        },
+    );
+    let films = when.propose(json!({"lend":"films","at_once":2}), 1250, 1250, None);
+    when.put(agree(&films), 1400, "bo");
+    case(
+        "adopted under every reading, at different times; a films rule filed between counts under one",
+        timing(&when).input(1500, ana(), None),
+        &|a| {
+            assert_eq!(
+                (a.verdict, &a.offer, a.adoption),
+                (Verdict::Unknown(Reason::Unsure), &None, uncertain)
+            );
+            assert_eq!(state(a, &films), State::Unsure);
+        },
+    );
+    // Seven entries of two readings each are 128 readings, past the 64 judged: none is, and that is said.
+    let mut many = torn(&h, [&music, &games]);
+    many.unsure = (1..=7)
+        .map(|s| {
+            [&music, &games]
+                .map(|id| act(agree(id), 1400 + s, "bo"))
+                .to_vec()
+        })
+        .collect();
+    case(
+        "more readings than are judged",
+        many.input(1500, ana(), None),
+        &|a| {
+            let limit = Adoption::CantTell {
+                reason: Doubt::Limit,
+            };
+            assert_eq!(
+                (a.verdict, &a.offer, a.adoption),
+                (Verdict::Unknown(Reason::Limit), &None, limit)
+            );
         },
     );
     let mut quiet = House::consent();

@@ -272,7 +272,7 @@ chain = [
     ("a retracted rule's value counts", "src/canon.rs", status, "", "the_agent_that_drafted_an_adopted_rule_cannot_lift_it_alone"),
     ("a forged act is read", "src/canon.rs", ".filter(|a| !unverified.contains(&a.id))", ".filter(|_| true)",
      "in_a_signed_house_a_forged_name_counts_for_nothing_and_freezes_nothing"),
-    ("the recheck names a moment already read", "src/canon.rs", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t >= at).min();",
+    ("the recheck names a moment already read", "src/canon.rs", "        .chain(institution.next)\n        .filter(|t| *t > at)", "        .chain(institution.next)\n        .filter(|t| *t >= at)",
      "an_act_dated_ahead_counts_only_from_its_date_and_the_reading_says_when_to_look_again"),
     ("a rule whose value did not arrive reads as setting nothing", "src/canon.rs", "return Err(CanonError::Missing(c.id.to_string()));",
      "let _ = CanonError::Missing(c.id.to_string());", "a_rule_in_force_whose_value_did_not_arrive_closes_the_reading"),
@@ -314,6 +314,8 @@ members += [
      "the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ"),
     ("the evidence depends on the order facts were stated", "    effects.sort();\n", "",
      "the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ"),
+    ("a consent wait is not a reason to read again", "        .chain(institution.next)\n", "",
+     "a_consent_wait_names_the_moment_it_ends_as_when_to_read_again"),
 ]
 cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", test) for label, needle, replacement, test in members]
 cases.append(("members: a value cited though another is narrower still", house, "o.limit == Some(n)", "o.limit <= Some(n)", "members",

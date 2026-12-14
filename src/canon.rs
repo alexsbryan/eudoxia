@@ -330,7 +330,16 @@ pub fn values(
         b"canon-values-evidence/v1",
         &(arrangements.boundary, effects, pending, read),
     );
-    let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();
+    // What can change the answer with nothing new written: an act dated ahead, a stated fact due later, a seat's
+    // horizon, and a consent wait canon says ends.
+    let next = (acts.iter().map(|a| a.ts_unix))
+        .chain(arrangements.effects.iter().map(|e| e.effective_at))
+        .chain(
+            (projection.grants().iter()).filter_map(|g| g.horizon.and_then(|h| h.checked_add(1))),
+        )
+        .chain(institution.next)
+        .filter(|t| *t > at)
+        .min();
     Ok(Values {
         in_force,
         recorded,

@@ -684,6 +684,24 @@ fn the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_di
 }
 
 #[test]
+fn a_consent_wait_names_the_moment_it_ends_as_when_to_read_again() {
+    let h = House::opted_in(Ratify::Majority, Ratify::Consent { days: 2 });
+    h.propose(MIRA, two_at_once());
+    let written = h.now();
+    let due = written + 2 * 86_400;
+    for t in [0, 172_799] {
+        let v = h.values_at(written + t).unwrap();
+        assert!(v.in_force.is_empty());
+        assert_eq!(v.recheck, eudoxia::Recheck::Before(due), "{t}");
+    }
+    for t in [172_800, 172_801] {
+        let v = h.values_at(written + t).unwrap();
+        assert_eq!(v.in_force.len(), 1);
+        assert_eq!(v.recheck, eudoxia::Recheck::OnSourceChange, "{t}");
+    }
+}
+
+#[test]
 fn values_that_narrow_a_field_alike_are_all_cited_whatever_their_order() {
     let make = |rule: &str, v: Value| -> Terms {
         let mut v = v.as_object().unwrap().clone();

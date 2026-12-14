@@ -117,7 +117,10 @@ the kind read, with no value of that pin held (not delivered, or its signature
 does not count), is `CanonError::Missing`, and the reading closes.
 `Values::evidence` fingerprints the exact record read, every counted act's id,
 canon digest and signature in no order, with the arrangements, so readings of
-two different records never share it. The community profile's `lend::house` parses a value with
+two different records never share it. `Values::recheck` is the earliest moment
+the answer can change with nothing new written: an act dated ahead, a stated
+fact due, a seat's horizon, or a consent wait ending (canon's
+`Institution::next`). The community profile's `lend::house` parses a value with
 a closed shape and only narrows a lender's offer with it; `narrow` cites, for
 each field, every value that holds it at its setting, so the citation is the
 same in whatever order the values arrive. `community/tests/chain.rs` drives the chain from signed and

@@ -153,8 +153,11 @@ reader's clock and one question (a lend and its lender's offer; a member by
 first key, a guest or the lender; a count, for a count question) go in. Out
 come a verdict (`Permitted`, `Refused` or `Unknown` with one closed `Reason`,
 `Inapplicable` for the lender's own use), judged in `Reason`'s order: the
-record (a holed chain, a missing value, canon's refusal), a value this build
-can't read for this lend or every lend, then guests, members and the count.
+record (a holed chain; an entry the carrier couldn't tell, `Unsure`, only
+where what it could name reaches this lend: a lend rule for it or for every
+lend, what such a rule replaced, a procedure, or an act not held; a missing
+value; canon's refusal), a value this build can't read for this lend or every
+lend, then guests, members and the count.
 With it come the narrowed offer, each narrowed field's rules, the request and
 evidence fingerprints (hex; the request leaves out the clock, so unchanged
 fingerprints never extend an answer), canon's recheck, the earliest wait's
@@ -162,7 +165,12 @@ end, and each lend rule's state as a closed set (`Proposed`, `Agreed`,
 `NotInEffect` with a `Why`), its filing time, electorate and who hasn't
 answered, by first key, from canon's `Decision::filed`, `waits` and the
 projection's holders. Nothing in it is meant to be shown as is: surfaces
-render names and words. `decide_json` is the same over JSON and refuses
+render names and words. A question may name an `Operation` an app declares governed on the lend
+(name, an integer `Amount` with its unit, whether it lets a lower amount run):
+the shape is fixed so operation rules can be added without breaking a caller,
+and until a house rule governs one it is `Unknown(Unsupported)`. Inputs deny
+unknown fields; an `Answer` reader ignores fields it doesn't know.
+`decide_json` is the same over JSON and refuses
 anything not exactly that input as `Malformed` before any rule is read (a
 `NaN` count arrives as `null`). `community/tests/conformance/*.json` are the
 vectors every surface reproduces: the reviewer's 13 House rules page inputs,

@@ -33,6 +33,11 @@ pub struct Slice {
     pub members: Vec<Act>,
     pub acts: Vec<Act>,
     pub complete: bool,
+    /// Each entry the carrier couldn't tell what it names (an older page's reference two acts share): the id of
+    /// every act it could name. It freezes only what those could reach ([`Reason::Unsure`]), so no one entry shuts
+    /// every lend; an id the slice doesn't hold could reach anything.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsure: Vec<Vec<String>>,
 }
 
 /// Who asks to use the lend.
@@ -63,6 +68,37 @@ pub struct Question {
         skip_serializing_if = "Option::is_none"
     )]
     pub count: Option<u32>,
+    /// An operation within the lend an app declared governed, for an operation question; none for admission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<Operation>,
+}
+
+/// One governed operation as its app declares it on the lend: its name, the amount asked in the declared unit at an
+/// exact integer scale, and whether the app lets a lower amount run in its place. No house rule governs operations
+/// yet, so a question naming one is [`Reason::Unsupported`]; the shape is fixed now so adding them breaks no caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Operation {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<Amount>,
+    pub adjust: Adjust,
+}
+
+/// An amount at an exact integer scale, never a float: `celsius` 260, not 260.0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Amount {
+    pub value: i64,
+    pub unit: String,
+}
+
+/// Whether the app runs a lower amount in place of a refused one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Adjust {
+    Never,
+    Down,
 }
 
 /// A count, when given, is a whole number: `null` (JavaScript's `NaN` as JSON) is refused, never read as no count.
@@ -80,6 +116,8 @@ pub enum Reason {
     Unread,
     /// An act is missing from some author's chain in a house that writes House rules.
     Incomplete,
+    /// An entry that could name either of two acts could change a rule for this lend, or how rules are made.
+    Unsure,
     /// A rule in force names a value that has not arrived, so what it sets can't be known.
     Missing,
     /// A rule in force for this lend, or every lend, says something this build can't read.
@@ -90,6 +128,8 @@ pub enum Reason {
     Members,
     /// As many as the house lets use it at once already are.
     Full,
+    /// A question this build can't judge yet: an operation within the lend, before any house rule governs one.
+    Unsupported,
 }
 
 /// The judgment.
@@ -178,9 +218,9 @@ enum RecheckDef {
     Before(i64),
 }
 
-/// The answer, the same on every surface for the same input.
+/// The answer, the same on every surface for the same input. A reader keeps what it knows of it and ignores the rest,
+/// so a later field (an operation's adjusted amount, the limit refused and whose) breaks no surface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Answer {
     pub verdict: Verdict,
     /// The lender's offer as the house narrows it, once its rules were read.
@@ -224,12 +264,68 @@ fn evidence(slice: &Slice) -> String {
     hex(&bytes)
 }
 
+/// Whether an entry that could name any of `candidates` can change what the house sets for `lend`: through a lend
+/// rule, or a placement, value, answer or withdrawal about one, by the lends that rule and those it replaces govern;
+/// through a procedure, every lend; through an act the slice doesn't hold, every lend, since what it is can't be read.
+fn reaches(slice: &Slice, candidates: &[String], lend: &str) -> bool {
+    let all: Vec<&Act> = slice.members.iter().chain(&slice.acts).collect();
+    let find = |id: &str| all.iter().copied().find(|a| a.id.as_str() == id);
+    let about = |a: &'_ Act| -> Option<String> {
+        match &a.kind {
+            ActKind::Scoped { commitment, .. } => Some(commitment.to_string()),
+            ActKind::Retract { target, .. } => Some(target.to_string()),
+            ActKind::Position { about, .. } => Some(about.clone()),
+            ActKind::Annotation { body, .. } => {
+                body.get("about").and_then(Value::as_str).map(Into::into)
+            }
+            _ => None,
+        }
+    };
+    // A rule's lends: the one its value names, every lend with none or no value read, and those of what it replaces.
+    fn governs(all: &[&Act], rule: &Act, lend: &str) -> bool {
+        let value = all.iter().find_map(|v| match &v.kind {
+            ActKind::Annotation { body, .. }
+                if body.get("about").and_then(Value::as_str) == Some(rule.id.as_str())
+                    && named(rule) == Some(pin(LEND_TERMS, body).as_str()) =>
+            {
+                Some(body)
+            }
+            _ => None,
+        });
+        let named_lend = value.map(|b| b.get("lend").and_then(Value::as_str));
+        let replaced = match &rule.kind {
+            ActKind::Supersede { old, .. } => old.clone(),
+            _ => Vec::new(),
+        };
+        let replaces = |id: &canon_core::ActId| all.iter().find(|a| a.id == *id);
+        named_lend.is_none_or(|n| n.is_none_or(|n| n == lend))
+            || replaced
+                .iter()
+                .filter_map(replaces)
+                .any(|old| governs(all, old, lend))
+    }
+    candidates.is_empty()
+        || candidates.iter().any(|id| {
+            let target = find(id).map(|a| about(a).map_or(Some(a), |t| find(&t)));
+            match target {
+                None | Some(None) => true,
+                Some(Some(t)) => match &t.kind {
+                    ActKind::Ratification { .. } => true,
+                    _ => named(t).is_some() && governs(&all, t, lend),
+                },
+            }
+        })
+}
+
 /// The house's values read for `lend`: each with the rule it was written with, or why the lend stays shut.
 type Read = Result<(Agreed, Vec<(Terms, String)>), (Verdict, Option<String>)>;
 
 fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
     if !slice.complete && !slice.acts.is_empty() {
         return Err((Verdict::Unknown(Reason::Incomplete), None));
+    }
+    if slice.unsure.iter().any(|c| reaches(slice, c, lend)) {
+        return Err((Verdict::Unknown(Reason::Unsure), None));
     }
     let read = agreed(&slice.members, &slice.acts, room, at, LEND_TERMS);
     let read = read.map_err(|e| match e {
@@ -281,6 +377,7 @@ pub fn decide(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answ
     };
     let verdict = match question.who {
         Who::Lender => Verdict::Inapplicable,
+        _ if question.operation.is_some() => Verdict::Unknown(Reason::Unsupported),
         _ => verdict,
     };
     let (opted_in, proposals) = proposals(slice, room, at);

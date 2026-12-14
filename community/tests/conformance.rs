@@ -74,6 +74,8 @@ fn placed(id: &str, b: &Map<String, Value>) -> [Value; 2] {
 struct House {
     acts: Vec<Act>,
     complete: bool,
+    /// Entries the carrier couldn't tell, each with every act it could name.
+    unsure: Vec<Vec<String>>,
 }
 impl House {
     /// A house deciding by most of it, its room for lend rules decided by `room`, opted in by ana and bo.
@@ -81,6 +83,7 @@ impl House {
         let mut h = Self {
             acts: vec![],
             complete: true,
+            unsure: vec![],
         };
         h.put(decide(json!({"rule":"majority"})), 1000, "ana");
         let id = h.put(opt_in(room), 1100, "ana");
@@ -114,7 +117,10 @@ impl House {
         if let Some(c) = count {
             question["count"] = c.into();
         }
-        let slice = json!({"members":members(&["ana","bo","cy"]),"acts":self.acts,"complete":self.complete});
+        let mut slice = json!({"members":members(&["ana","bo","cy"]),"acts":self.acts,"complete":self.complete});
+        if !self.unsure.is_empty() {
+            slice["unsure"] = json!(self.unsure);
+        }
         json!({"slice":slice,"room":"house","at":at,"question":question})
     }
 }
@@ -387,6 +393,40 @@ fn door() -> Cases {
             assert_eq!(state(a, &id), State::NotInEffect(Why::Mismatch));
         },
     );
+    // An older page's answer that could name either of two acts freezes only what those could change (the review's
+    // rule for forks): never every lend, or one colliding entry would let any member shut the house.
+    let mut torn = House::majority();
+    let music = torn.propose(json!({"lend":"music","at_once":2}), 1300, 1300, None);
+    let games = torn.propose(json!({"lend":"games","at_once":3}), 1310, 1310, None);
+    let films = torn.propose(json!({"lend":"films","at_once":2}), 1320, 1320, None);
+    let room = torn.acts[1].id.to_string();
+    for (name, could, want) in [
+        (
+            "an answer that could name either of two rules for other lends",
+            vec![music.clone(), games.clone()],
+            Verdict::Permitted,
+        ),
+        (
+            "an answer that could name a rule for this lend",
+            vec![music.clone(), films.clone()],
+            Verdict::Unknown(Reason::Unsure),
+        ),
+        (
+            "an answer that could name how lend rules are made",
+            vec![music.clone(), room],
+            Verdict::Unknown(Reason::Unsure),
+        ),
+        (
+            "an answer that could name what this computer doesn't hold",
+            vec![music.clone(), "can-000000000000".into()],
+            Verdict::Unknown(Reason::Unsure),
+        ),
+    ] {
+        torn.unsure = vec![could];
+        case(name, torn.input(1400, ana(), None), &|a| {
+            assert_eq!(a.verdict, want)
+        });
+    }
     out
 }
 
@@ -430,6 +470,26 @@ fn airlock() -> Cases {
     out.push(("bo named by the house".into(), kept, k));
     out.push(("bo after the house names only ana".into(), withdrawn, w));
     let good = House::majority().input(1500, ana(), Some(1));
+    // An operation within the lend: its shape is read, and until a house rule governs one it can't be judged.
+    let mut operation = good.clone();
+    let set =
+        json!({"name":"set_hotend_temp","amount":{"value":300,"unit":"celsius"},"adjust":"down"});
+    operation["question"]["operation"] = set;
+    let a = ask(&operation);
+    assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsupported));
+    out.push((
+        "an operation no house rule governs yet".into(),
+        operation.clone(),
+        a,
+    ));
+    operation["question"]["operation"]["amount"]["value"] = json!(260.5);
+    let a = ask(&operation);
+    assert_eq!(a.verdict, Verdict::Refused(Reason::Malformed));
+    out.push((
+        "an operation's amount that is not whole".into(),
+        operation,
+        a,
+    ));
     let malformed = [
         (
             "a count that is NaN, as JSON writes it",

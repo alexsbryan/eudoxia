@@ -29,6 +29,9 @@ commands += [
     ["cargo", "check", *community, "--locked", "--lib", "--target", "wasm32-unknown-unknown"],
     # The one judgment of a house's lend rules, as the House rules page runs it.
     ["cargo", "check", *community, "--locked", "--lib", "--features", "canon", "--target", "wasm32-unknown-unknown"],
+    # Its wrapper for a page or an app (community/wasm/build.sh turns it into JavaScript and runs the vectors).
+    ["cargo", "fmt", "--manifest-path", "community/wasm/Cargo.toml", "--check"],
+    ["cargo", "clippy", "--manifest-path", "community/wasm/Cargo.toml", "--locked", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"],
 ]
 for target in [[], ["--target", "wasm32-unknown-unknown"]]:
     for features in [["--no-default-features"], ["--all-features"]]:

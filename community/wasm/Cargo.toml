@@ -1,0 +1,25 @@
+# `lend::house::decide_json` for wasm32, JSON in and JSON out over three exports (src/lib.rs), so a page that may
+# run no WebAssembly runs it as plain JavaScript through wasm2js (build.sh), as svrngs's House rules page runs canon.
+[package]
+name = "eudoxia-decide"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+eudoxia-community = { path = "..", features = ["canon"] }
+
+# Small first: a page downloads this. Panics abort, as a trap.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Its own root, as community/ is.
+[workspace]

@@ -14,6 +14,10 @@ eudoxia = { path = "..", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 
 [dev-dependencies]
+eudoxia = { path = "..", features = ["canon"] }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "967500344209a2cdfb79237052c9c94ffeb8a7a7" }
+canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "967500344209a2cdfb79237052c9c94ffeb8a7a7" }
+sha2 = "0.10"
 ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 

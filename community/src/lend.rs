@@ -23,6 +23,7 @@ use eudoxia::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod house;
 mod visit;
 pub use visit::{Span, Unvisited, Visit, live, visit};
 

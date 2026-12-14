@@ -179,3 +179,121 @@ pub fn establish(
     )
     .map_err(CanonError::Structure)
 }
+
+/// A typed value a house wrote with one of its commitments, held while canon holds that commitment in force.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Valued {
+    /// The commitment the value was written with.
+    pub commitment: String,
+    /// The annotation act that carries it, and canon's digest of that act.
+    pub annotation: String,
+    pub pin: String,
+    pub body: serde_json::Map<String, serde_json::Value>,
+}
+/// Why an annotation of the asked kind holds no value now: recorded, not enforced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum Unheld {
+    /// It names no commitment in the record.
+    NotARule,
+    /// Its commitment is a proposal not yet adopted, or retracted or superseded, at the time asked.
+    NotInForce,
+    /// Its commitment does not name it by [`pin`], so a yes to the commitment was not a yes to this value.
+    Unpinned,
+}
+
+/// How a commitment names the one value of `kind` it carries: the SHA-256 of the value's body, its `about` aside,
+/// as canonical JSON. The commitment's own content holds it (an assert's `source`), so its id, which every yes
+/// names, fixes the value; nobody can add or swap one afterwards, whatever name or date they write.
+pub fn pin(kind: &str, body: &serde_json::Map<String, serde_json::Value>) -> String {
+    use sha2::{Digest, Sha256};
+    let mut value = body.clone();
+    value.remove("about");
+    let bytes =
+        serde_json::to_vec(&serde_json::Value::Object(value)).expect("a JSON map serializes");
+    let digest: String = Sha256::digest(bytes)
+        .iter()
+        .map(|b| alloc::format!("{b:02x}"))
+        .collect();
+    alloc::format!("{kind}:sha256:{digest}")
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Values {
+    pub in_force: Vec<Valued>,
+    pub recorded: Vec<(String, Unheld)>,
+    /// The next time something in the record could change the answer.
+    #[serde(skip)]
+    pub recheck: Recheck,
+}
+
+/// The values of `kind` a house's record holds in force at `at`, as canon's institution reader reads the record. A
+/// value is an annotation about a commitment whose own content names it by [`pin`], and holds while canon holds that
+/// commitment active. An act canon's signature check does not count (`sign::verify`) is left out of
+/// the reading, as canon's own projection leaves it out, so a forged act neither counts nor closes the reading.
+pub fn values(
+    acts: &[Act],
+    arrangements: &Arrangements,
+    at: i64,
+    kind: &str,
+) -> Result<Values, CanonError> {
+    let unverified: BTreeSet<_> = canon_core::sign::verify(acts)
+        .unverified
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let counted: Vec<Act> = acts
+        .iter()
+        .filter(|a| !unverified.contains(&a.id))
+        .cloned()
+        .collect();
+    let (sources, institution) = interpreted(&counted, arrangements, at)?;
+    let projection = institution.projection();
+    let (mut in_force, mut recorded) = (Vec::new(), Vec::new());
+    for act in &counted {
+        let canon_core::ActKind::Annotation { kind: k, body } = &act.kind else {
+            continue;
+        };
+        if k != kind {
+            continue;
+        }
+        let about = body
+            .get("about")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        let id = canon_core::ActId::from_raw(about);
+        let commits = |c: &Act| {
+            matches!(
+                c.kind,
+                canon_core::ActKind::Assert { .. } | canon_core::ActKind::Supersede { .. }
+            )
+        };
+        let named =
+            |c: &Act| serde_json::to_string(&c.kind).is_ok_and(|k| k.contains(&pin(kind, body)));
+        let unheld = match projection.get(&id) {
+            None if counted.iter().any(|c| c.id == id && commits(c)) => Some(Unheld::NotInForce),
+            None => Some(Unheld::NotARule),
+            Some(_) if !counted.iter().any(|c| c.id == id && named(c)) => Some(Unheld::Unpinned),
+            Some(c) if !matches!(c.status(), canon_core::Status::Active) => {
+                Some(Unheld::NotInForce)
+            }
+            Some(_) => None,
+        };
+        match unheld {
+            Some(why) => recorded.push((act.id.to_string(), why)),
+            None => in_force.push(Valued {
+                commitment: about.to_string(),
+                annotation: act.id.to_string(),
+                pin: sources
+                    .get(&act.id)
+                    .map(|(d, _)| d.clone())
+                    .unwrap_or_default(),
+                body: body.clone(),
+            }),
+        }
+    }
+    let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();
+    Ok(Values {
+        in_force,
+        recorded,
+        recheck: next.map_or(Recheck::OnSourceChange, Recheck::Before),
+    })
+}

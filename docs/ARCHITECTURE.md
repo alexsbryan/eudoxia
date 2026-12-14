@@ -105,6 +105,18 @@ rejects conflicting content/signature variants and preserves canon-produced full
 canonical SHA-256 pins. Explicit operational mappings and authenticated identities
 select allowed carriers; canon is not recreated as a second ratifier here.
 
+`canon::values` reads the same record for typed values a house wrote with its
+rules: an annotation of the caller's kind about a commitment, held while canon's
+institution reader holds that commitment active. A commitment names the one value
+it carries by `canon::pin` in its own content, so a yes to the commitment is a yes
+to exactly that value; anything else about it is recorded, not enforced, with its
+`Unheld` reason. Acts canon's signature check does not count are left out of the
+reading, as canon's projection leaves them out. The community profile's
+`lend::house` parses a value with a closed shape and only narrows a lender's
+offer with it. `community/tests/chain.rs` drives the chain from signed and
+unsigned records, with agents acting, and sweeps every act and pair of acts an
+outsider can append.
+
 ## Context and identity
 
 `Exercise` is a key-authenticated descriptor for profile-owned operation/resource

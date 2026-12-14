@@ -253,6 +253,43 @@ stories += [
 ]
 cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for label, name, needle, replacement, test in stories]
 
+# The whole chain (community/tests/chain.rs): a house's record read by canon through src/canon.rs `values`, narrowed by
+# community/src/lend/house.rs. One fault for each law a chain story tells; the sweeps must catch some on their own.
+house = "community/src/lend/house.rs"
+sweep = "no_single_act_by_anyone_without_a_seat_changes_what_a_lend_allows"
+status = "Some(c) if !matches!(c.status(), canon_core::Status::Active) => {\n                Some(Unheld::NotInForce)\n            }\n"
+unpinned = "Some(_) if !counted.iter().any(|c| c.id == id && named(c)) => Some(Unheld::Unpinned),\n"
+chain = [
+    ("an unpinned value counts", "src/canon.rs", unpinned, "",
+     "the_agent_that_drafted_a_rule_cannot_add_a_second_value_to_it_after_adoption_even_backdated"),
+    ("the sweep: an unpinned value counts", "src/canon.rs", unpinned, "", sweep),
+    ("a later value counts", "src/canon.rs", unpinned, "", "a_value_written_later_holds_nothing_whoever_writes_it_and_whichever_way_it_points"),
+    ("a value pinned by nothing in particular", "src/canon.rs", "k.contains(&pin(kind, body))", "k.contains(kind)",
+     "the_agent_that_drafted_a_rule_cannot_add_a_second_value_to_it_after_adoption_even_backdated"),
+    ("a draft is called no rule", "src/canon.rs", "None if counted.iter().any(|c| c.id == id && commits(c)) => Some(Unheld::NotInForce),\n", "",
+     "an_agents_draft_binds_nothing_until_both_seats_adopt_it_then_binds_the_next_request"),
+    ("a superseded rule's value counts", "src/canon.rs", status, "", "a_superseding_value_holds_only_once_the_supersession_is_adopted"),
+    ("a retracted rule's value counts", "src/canon.rs", status, "", "the_agent_that_drafted_an_adopted_rule_cannot_lift_it_alone"),
+    ("a forged act is read", "src/canon.rs", ".filter(|a| !unverified.contains(&a.id))", ".filter(|_| true)",
+     "in_a_signed_house_a_forged_name_counts_for_nothing_and_freezes_nothing"),
+    ("the recheck names a moment already read", "src/canon.rs", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t >= at).min();",
+     "an_act_dated_ahead_counts_only_from_its_date_and_the_reading_says_when_to_look_again"),
+    ("at once widens", house, "o.limit.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
+    ("a use runs longer", house, "o.longest.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
+    ("more guest slots", house, "*n < o.guest_slots", "true", "a_house_value_never_widens_what_the_lender_offers"),
+    ("members replaced, not met", house, "Some(had) => had.intersection(m).cloned().collect(),", "Some(_) => m.clone(),",
+     "a_house_value_never_widens_what_the_lender_offers"),
+    ("the grid: members replaced, not met", house, "Some(had) => had.intersection(m).cloned().collect(),", "Some(_) => m.clone(),",
+     "narrowing_agrees_with_a_plain_model_over_a_complete_small_grid"),
+    ("guests turned back on", house, "if t.guests == Some(false) && set(Field::Guests, i, o.guests) {\n            o.guests = false;",
+     "if t.guests.is_some() && set(Field::Guests, i, true) {\n            o.guests = t.guests == Some(true);", "a_house_value_never_widens_what_the_lender_offers"),
+    ("a value for another lend applies", house, ".filter(|(_, t)| t.lend.as_deref().is_none_or(|l| l == name))", ".filter(|_| true)",
+     "a_value_for_another_lend_leaves_this_one_as_lent"),
+    ("the narrower does not hold", house, "o.limit.is_none_or(|l| *n < l)", "o.limit.is_none_or(|l| *n != l)",
+     "two_values_in_force_the_narrower_holds_field_by_field_and_each_names_its_own_rule"),
+]
+cases += [(f"chain: {label}", name, needle, replacement, "chain", test) for label, name, needle, replacement, test in chain]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -271,7 +308,7 @@ for label, name, needle, replacement, suite, test in cases:
             shutil.copy2(root / name_to_copy, work / name_to_copy)
         for directory in ["src", "tests", "fixtures/vectors"]:
             shutil.copytree(root / directory, work / directory)
-        community = name.startswith("community/")
+        community = name.startswith("community/") or suite == "chain"
         if community:
             shutil.copytree(root / "community", work / "community", ignore=shutil.ignore_patterns("target"))
         if integration:
@@ -285,7 +322,9 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        features = ["--features", "canon"] if suite == "canon_sources" or name == "src/canon.rs" or test == canon_only else ["--no-default-features"]
+        canon = suite == "canon_sources" or name == "src/canon.rs" or test == canon_only
+        # The chain's tests take canon through the community package's own dev-dependency on the kernel.
+        features = [] if suite == "chain" else ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],

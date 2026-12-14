@@ -522,6 +522,39 @@ fn one_id_with_two_contents_closes_the_reading_rather_than_choose() {
     ));
 }
 
+#[test]
+fn a_rule_in_force_whose_value_did_not_arrive_closes_the_reading() {
+    // HOLDS: a carrier that drops the value written with an adopted rule, or delivers it with a broken signature, does
+    // not hand the lend back to the lender's offer: the reading names the rule and the door opens nothing.
+    for signed in [false, true] {
+        let house = if signed {
+            House::signed()
+        } else {
+            House::new()
+        };
+        let rule = house.propose(MIRA, "Two at once.", json!({ "at_once": 2 }));
+        house.adopt(&rule);
+        assert_eq!(house.read().offer().limit, n16(2));
+        let mut acts = house.acts.borrow_mut();
+        let at = (acts.iter())
+            .position(|a| matches!(a.kind, ActKind::Annotation { .. }))
+            .unwrap();
+        if signed {
+            acts[at].sig = Some(acts[0].sig.clone().unwrap());
+        } else {
+            acts.remove(at);
+        }
+        drop(acts);
+        assert!(
+            matches!(
+                house.read_at(house.now(), "films"),
+                Err(Closed::Canon(eudoxia::canon::CanonError::Missing(r))) if r == rule
+            ),
+            "signed: {signed}"
+        );
+    }
+}
+
 // ── at the door ──
 
 #[test]

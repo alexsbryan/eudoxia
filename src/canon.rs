@@ -30,6 +30,9 @@ pub enum CanonError {
     Identity(String),
     Source(String),
     Ambiguous(String),
+    /// A rule in force names its value by [`pin`], and the record read holds no such value: what the rule set
+    /// cannot be known, so nothing is read rather than read as if it set nothing.
+    Missing(String),
     Structure(Invalid),
 }
 impl core::fmt::Display for CanonError {
@@ -288,6 +291,28 @@ pub fn values(
                     .unwrap_or_default(),
                 body: body.clone(),
             }),
+        }
+    }
+    // A pin in a rule in force with no value of it held: the rule set something this record does not say.
+    let prefix = alloc::format!("{kind}:sha256:");
+    for c in &counted {
+        let held = |p: &str| {
+            (in_force.iter()).any(|v| v.commitment == c.id.as_str() && pin(kind, &v.body) == p)
+        };
+        let content = serde_json::to_string(&c.kind).unwrap_or_default();
+        let missing = (content.match_indices(&prefix))
+            .filter_map(|(i, _)| content.get(i..i + prefix.len() + 64))
+            .filter(|p| {
+                (p[prefix.len()..].bytes())
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            })
+            .any(|p| !held(p));
+        if missing
+            && projection
+                .get(&c.id)
+                .is_some_and(|r| matches!(r.status(), canon_core::Status::Active))
+        {
+            return Err(CanonError::Missing(c.id.to_string()));
         }
     }
     let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();

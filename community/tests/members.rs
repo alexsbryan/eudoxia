@@ -4,7 +4,7 @@
 //! agrees, by that procedure, a procedure for the room lend rules are kept in; from then canon's institution reader
 //! decides, and each person joining or leaving counts from that day.
 use canon_core::{Act, ActId, ActKind, Pull, Ratify, Scope};
-use eudoxia::canon::{Unheld, Values, agreed, pin};
+use eudoxia::canon::{CanonError, Unheld, Values, agreed, pin};
 use eudoxia_community::lend::house::{LEND_TERMS, Offer, Terms, narrow};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -609,4 +609,52 @@ fn nothing_one_member_and_their_agent_write_together_changes_what_a_lend_allows(
     }
     println!("two acts by a member and their agent: {tried} tried");
     assert!(tried > 10_000);
+}
+
+// ── what the reading says of its own evidence (review 2026-12-14) ──
+
+#[test]
+fn a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it() {
+    // The carrier delivers the house's rule and its yeses but not the value written with it: the reading cannot know
+    // what the house agreed, so it says which rule's value is missing and reads nothing, never the lender's offer.
+    let h = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let r = h.propose(MIRA, two_at_once());
+    let held = h.copy();
+    let body = h.acts.borrow_mut().pop().unwrap();
+    assert!(matches!(body.kind, ActKind::Annotation { .. }));
+    // Proposed only, its missing value decides nothing: the house reads as before.
+    assert_eq!(h.lend(), offer());
+    h.yes(SAM, &r);
+    held.yes(SAM, &r);
+    let read = |h: &House| {
+        agreed(
+            &h.members.borrow(),
+            &h.acts.borrow(),
+            &root(),
+            h.now(),
+            LEND_TERMS,
+        )
+    };
+    assert_eq!(read(&h), Err(CanonError::Missing(r.clone())));
+    assert_eq!(held.lend().limit, n16(2));
+    // A value of another kind the rule names is not this reading's to miss.
+    let other = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let source = Some(pin("other.kind/1", json!({ "x": 1 }).as_object().unwrap()));
+    let at = other.tick();
+    let id = other.put_at(
+        ActKind::Assert {
+            text: "Other.".into(),
+            from: None,
+            source,
+        },
+        MIRA,
+        at,
+    );
+    let scoped = ActKind::Scoped {
+        commitment: ActId::from_raw(&id),
+        scope: root(),
+    };
+    other.put_at(scoped, MIRA, at);
+    other.yes(SAM, &id);
+    assert!(read(&other).is_ok_and(|v| v.is_some()));
 }

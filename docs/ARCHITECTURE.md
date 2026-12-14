@@ -111,9 +111,11 @@ institution reader holds that commitment active. A commitment names the one valu
 it carries by `canon::pin` in its own content, so a yes to the commitment is a yes
 to exactly that value; anything else about it is recorded, not enforced, with its
 `Unheld` reason. Acts canon's signature check does not count are left out of the
-reading, as canon's projection leaves them out. The community profile's
-`lend::house` parses a value with a closed shape and only narrows a lender's
-offer with it. `community/tests/chain.rs` drives the chain from signed and
+reading, as canon's projection leaves them out. Missing evidence never reads as
+a rule that sets nothing: a commitment in force whose content carries a pin of
+the kind read, with no value of that pin held (not delivered, or its signature
+does not count), is `CanonError::Missing`, and the reading closes. The community profile's `lend::house` parses a value with
+a closed shape and only narrows a lender's offer with it. `community/tests/chain.rs` drives the chain from signed and
 unsigned records, with agents acting, and sweeps every act and pair of acts an
 outsider can append.
 

@@ -274,6 +274,8 @@ chain = [
      "in_a_signed_house_a_forged_name_counts_for_nothing_and_freezes_nothing"),
     ("the recheck names a moment already read", "src/canon.rs", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t > at).min();", "let next = acts.iter().map(|a| a.ts_unix).filter(|t| *t >= at).min();",
      "an_act_dated_ahead_counts_only_from_its_date_and_the_reading_says_when_to_look_again"),
+    ("a rule whose value did not arrive reads as setting nothing", "src/canon.rs", "return Err(CanonError::Missing(c.id.to_string()));",
+     "let _ = CanonError::Missing(c.id.to_string());", "a_rule_in_force_whose_value_did_not_arrive_closes_the_reading"),
     ("at once widens", house, "o.limit.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
     ("a use runs longer", house, "o.longest.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
     ("more guest slots", house, "*n < o.guest_slots", "true", "a_house_value_never_widens_what_the_lender_offers"),
@@ -299,6 +301,13 @@ members = [
     ("a joiner's say waits on the house", "let mut effects: Vec<_> = members.iter().map(stated).collect();",
      "let mut effects: Vec<_> = members.iter().filter(|a| a.ts_unix <= boundary).map(stated).collect();",
      "a_member_who_joins_later_has_a_say_from_the_day_they_join"),
+]
+members += [
+    ("a draft's missing value closes the reading",
+     "if missing\n            && projection\n                .get(&c.id)\n                .is_some_and(|r| matches!(r.status(), canon_core::Status::Active))\n", "if missing\n",
+     "a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it"),
+    ("a value of another kind is missed", 'alloc::format!("{kind}:sha256:")', 'alloc::format!(":sha256:")',
+     "a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it"),
 ]
 cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", test) for label, needle, replacement, test in members]
 

@@ -50,6 +50,15 @@ fn interpreted(
     arrangements: &Arrangements,
     at: i64,
 ) -> Result<(Sources, canon_institution::Institution), CanonError> {
+    let sources = sourced(acts)?;
+    let log = Log::from_acts(acts.to_vec());
+    let institution =
+        canon_institution::interpret(&log, arrangements, at).map_err(CanonError::Interpretation)?;
+    Ok((sources, institution))
+}
+
+/// Each held act's canonical digest and signature, every act well formed and one content per id.
+fn sourced(acts: &[Act]) -> Result<Sources, CanonError> {
     let mut sources = BTreeMap::new();
     for act in acts {
         if act.v > canon_core::act::FORMAT_VERSION
@@ -66,10 +75,7 @@ fn interpreted(
         }
         sources.insert(act.id.clone(), value);
     }
-    let log = Log::from_acts(acts.to_vec());
-    let institution =
-        canon_institution::interpret(&log, arrangements, at).map_err(CanonError::Interpretation)?;
-    Ok((sources, institution))
+    Ok(sources)
 }
 
 /// Supply the held original set, BEFORE any lossy short-ID Log construction.
@@ -240,20 +246,42 @@ pub fn values(
     at: i64,
     kind: &str,
 ) -> Result<Values, CanonError> {
+    let counted = counted(acts);
+    let (sources, institution) = interpreted(&counted, arrangements, at)?;
+    read(
+        acts,
+        (&counted, sources),
+        &institution,
+        arrangements,
+        (at, kind),
+    )
+}
+
+/// The acts canon's signature check counts (`sign::verify`); a forged act is left out, as canon's own projection
+/// leaves it out, so it neither counts nor closes the reading.
+fn counted(acts: &[Act]) -> Vec<Act> {
     let unverified: BTreeSet<_> = canon_core::sign::verify(acts)
         .unverified
         .into_iter()
         .map(|(id, _)| id)
         .collect();
-    let counted: Vec<Act> = acts
-        .iter()
+    acts.iter()
         .filter(|a| !unverified.contains(&a.id))
         .cloned()
-        .collect();
-    let (sources, institution) = interpreted(&counted, arrangements, at)?;
+        .collect()
+}
+
+/// The values of `kind` canon's reading `institution` of the `counted` acts holds at `at`.
+fn read(
+    acts: &[Act],
+    (counted, sources): (&[Act], Sources),
+    institution: &canon_institution::Institution,
+    arrangements: &Arrangements,
+    (at, kind): (i64, &str),
+) -> Result<Values, CanonError> {
     let projection = institution.projection();
     let (mut in_force, mut recorded) = (Vec::new(), Vec::new());
-    for act in &counted {
+    for act in counted {
         let canon_core::ActKind::Annotation { kind: k, body } = &act.kind else {
             continue;
         };
@@ -297,7 +325,7 @@ pub fn values(
     }
     // A pin in a rule in force with no value of it held: the rule set something this record does not say.
     let prefix = alloc::format!("{kind}:sha256:");
-    for c in &counted {
+    for c in counted {
         let held = |p: &str| {
             (in_force.iter()).any(|v| v.commitment == c.id.as_str() && pin(kind, &v.body) == p)
         };
@@ -350,11 +378,9 @@ pub fn values(
 
 /// The values of `kind` a group holds in force at `at`, when a carrier, not the record, says who belongs: `members`
 /// are the carrier's statements of who joined and who left, each a grant or withdrawal at its time, and `acts` are
-/// what people recorded. `None` until the group's own reading (canon's fold) has ratified a procedure for `room`: the
-/// group never opted in, and nothing it recorded narrows anything. From the moment it did, that ratification is the
-/// starting agreement, each membership statement takes effect at its time with nobody's assent asked, and canon's
-/// institution reader decides everything after. The fold never sees an act undoing a procedure for `room`, so
-/// nobody opts the group back out alone by the older reading; undoing it is the institution reader's to decide.
+/// what people recorded. `None` until the group adopted canon's institution reader for `room`
+/// (`canon_institution::adopted`): the group never opted in, and nothing it recorded narrows anything. From then canon
+/// decides everything, how the adoption can be undone included.
 pub fn agreed(
     members: &[Act],
     acts: &[Act],
@@ -362,49 +388,23 @@ pub fn agreed(
     at: i64,
     kind: &str,
 ) -> Result<Option<Values>, CanonError> {
-    use canon_core::{ActKind as K, Verdict};
+    use canon_institution::Adopted;
+    let reading = match canon_institution::adopted(acts, members, room, at) {
+        Ok(Adopted::Not { .. }) => return Ok(None),
+        Ok(Adopted::Read(arrangements, institution)) => Ok((arrangements, institution)),
+        Err(e) => Err(CanonError::Interpretation(e)),
+    };
     let all: Vec<Act> = members.iter().chain(acts).cloned().collect();
-    let unverified: BTreeSet<_> = (canon_core::sign::verify(&all).unverified.into_iter())
-        .map(|(id, _)| id)
-        .collect();
-    let rooms: BTreeSet<_> = (all.iter())
-        .filter(|a| matches!(&a.kind, K::Ratification { scope: Some(s), .. } if s == room))
-        .map(|a| &a.id)
-        .collect();
-    let undoes = |a: &Act| match &a.kind {
-        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
-            t.iter().any(|t| rooms.contains(t))
-        }
-        _ => false,
-    };
-    let fold = (all.iter())
-        .filter(|a| !unverified.contains(&a.id) && !undoes(a))
-        .cloned()
-        .collect();
-    let fold = Log::from_acts(fold).derive_at(at);
-    let start = (fold.ratifications().iter())
-        .filter(|r| r.scope.as_ref() == Some(room))
-        .filter_map(|r| match r.verdict {
-            Verdict::Ratified { since, .. } if since <= at => Some((since, r.act.clone())),
-            _ => None,
-        })
-        .min();
-    let Some((boundary, start)) = start else {
-        return Ok(None);
-    };
-    let stated = |a: &Act| canon_core::Effect {
-        source: a.id.clone(),
-        effective_at: a.ts_unix,
-    };
-    let mut effects: Vec<_> = members.iter().map(stated).collect();
-    effects.push(canon_core::Effect {
-        source: start,
-        effective_at: boundary,
-    });
-    let arrangements = Arrangements {
-        boundary,
-        effects,
-        pending: Vec::new(),
-    };
-    values(&all, &arrangements, at, kind).map(Some)
+    let counted = counted(&all);
+    // A malformed or ambiguous record is said as that before anything canon read from it.
+    let sources = sourced(&counted)?;
+    let (arrangements, institution) = reading?;
+    read(
+        &all,
+        (&counted, sources),
+        &institution,
+        &arrangements,
+        (at, kind),
+    )
+    .map(Some)
 }

@@ -129,12 +129,14 @@ outsider can append.
 
 `canon::agreed` is the same reading for a group whose carrier, not its record,
 says who belongs (svrngs's spans). The carrier's joins and leaves are canon acts it
-states; until the group's own older reading (canon's fold) has ratified a
-procedure for the room its values are kept in, nothing is in force. That
-ratification is then the starting agreement, each membership statement takes
-effect at its time with nobody's assent asked (canon's arrangements may state
-later facts), and the institution reader decides the rest. The fold never sees
-an act undoing a room's procedure, so nobody opts a group back out alone.
+states. When the group adopted canon's institution reader for the room its
+values are kept in, and what it reads from then, is canon's to say
+(`canon_institution::adopted`): until then nothing is in force; from then the
+adoption is the starting agreement, each membership statement takes effect at
+its time with nobody's assent asked, and canon decides the rest, how the
+adoption can be undone included (nobody opts a group back out alone).
+Eudoxia only checks the record's acts are well formed and unambiguous and
+reads the values from canon's reading.
 `community/tests/members.rs` drives it with people joining and leaving, and sweeps
 every act, and pair of acts, one member and their own agent can write.
 

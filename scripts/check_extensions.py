@@ -294,16 +294,9 @@ chain = [
 ]
 cases += [(f"chain: {label}", name, needle, replacement, "chain", test) for label, name, needle, replacement, test in chain]
 # A house whose carrier keeps who belongs (community/tests/members.rs): when it opted in, and what it agreed from then.
-members = [
-    ("one member undoes the opt-in by the older reading", ".filter(|a| !unverified.contains(&a.id) && !undoes(a))",
-     ".filter(|a| !unverified.contains(&a.id))", "one_member_cannot_opt_the_house_back_out_by_the_older_reading"),
-    ("a room agreed later is read as agreed now", "if since <= at =>", "=>", "a_lend_rule_holds_once_most_of_the_house_agrees_and_narrows_the_lend"),
-    ("the latest room is the start", "        .min();\n    let Some((boundary", "        .max();\n    let Some((boundary",
-     "a_second_room_agreed_by_the_older_reading_after_the_first_decides_nothing_alone"),
-    ("a joiner's say waits on the house", "let mut effects: Vec<_> = members.iter().map(stated).collect();",
-     "let mut effects: Vec<_> = members.iter().filter(|a| a.ts_unix <= boundary).map(stated).collect();",
-     "a_member_who_joins_later_has_a_say_from_the_day_they_join"),
-]
+# When the house opted in, and how that can be undone, is canon's (canon_institution::adopted); its plants are
+# canon's. What eudoxia reads from canon's reading is planted here.
+members = []
 members += [
     ("a draft's missing value closes the reading",
      "if missing\n            && projection\n                .get(&c.id)\n                .is_some_and(|r| matches!(r.status(), canon_core::Status::Active))\n", "if missing\n",

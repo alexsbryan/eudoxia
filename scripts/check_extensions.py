@@ -264,7 +264,7 @@ chain = [
      "the_agent_that_drafted_a_rule_cannot_add_a_second_value_to_it_after_adoption_even_backdated"),
     ("the sweep: an unpinned value counts", "src/canon.rs", unpinned, "", sweep),
     ("a later value counts", "src/canon.rs", unpinned, "", "a_value_written_later_holds_nothing_whoever_writes_it_and_whichever_way_it_points"),
-    ("a value pinned by nothing in particular", "src/canon.rs", "k.contains(&pin(kind, body))", "k.contains(kind)",
+    ("a value pinned by nothing in particular", "src/canon.rs", "pinned(c) == Some(pin(kind, body).as_str())", "pinned(c).is_some()",
      "the_agent_that_drafted_a_rule_cannot_add_a_second_value_to_it_after_adoption_even_backdated"),
     ("a draft is called no rule", "src/canon.rs", "None if counted.iter().any(|c| c.id == id && commits(c)) => Some(Unheld::NotInForce),\n", "",
      "an_agents_draft_binds_nothing_until_both_seats_adopt_it_then_binds_the_next_request"),
@@ -303,6 +303,9 @@ members = [
      "a_house_not_yet_opted_in_says_when_to_read_again"),
 ]
 members += [
+    ("a pin anywhere in a rule names its value", "let named = |c: &Act| pinned(c) == Some(pin(kind, body).as_str());",
+     "let named = |c: &Act| serde_json::to_string(&c.kind).is_ok_and(|k| k.contains(&pin(kind, body)));",
+     "a_pin_quoted_in_a_rules_words_but_not_its_source_names_no_value"),
     ("a draft's missing value closes the reading",
      "if missing\n            && projection\n                .get(&c.id)\n                .is_some_and(|r| matches!(r.status(), canon_core::Status::Active))\n", "if missing\n",
      "a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it"),

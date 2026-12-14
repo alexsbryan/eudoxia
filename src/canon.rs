@@ -225,6 +225,15 @@ pub fn pin(kind: &str, body: &serde_json::Map<String, serde_json::Value>) -> Str
         .collect();
     alloc::format!("{kind}:sha256:{digest}")
 }
+/// The pin a commitment carries, in the field the House rules page writes it to: an assert's `source`, a
+/// supersession's `rationale`. Only that field names the commitment's value; a pin quoted in its text names nothing.
+fn pinned(c: &Act) -> Option<&str> {
+    match &c.kind {
+        canon_core::ActKind::Assert { source, .. } => source.as_deref(),
+        canon_core::ActKind::Supersede { rationale, .. } => Some(rationale),
+        _ => None,
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Values {
     pub in_force: Vec<Valued>,
@@ -299,8 +308,7 @@ fn read(
                 canon_core::ActKind::Assert { .. } | canon_core::ActKind::Supersede { .. }
             )
         };
-        let named =
-            |c: &Act| serde_json::to_string(&c.kind).is_ok_and(|k| k.contains(&pin(kind, body)));
+        let named = |c: &Act| pinned(c) == Some(pin(kind, body).as_str());
         let unheld = match projection.get(&id) {
             None if counted.iter().any(|c| c.id == id && commits(c)) => Some(Unheld::NotInForce),
             None => Some(Unheld::NotARule),
@@ -329,14 +337,13 @@ fn read(
         let held = |p: &str| {
             (in_force.iter()).any(|v| v.commitment == c.id.as_str() && pin(kind, &v.body) == p)
         };
-        let content = serde_json::to_string(&c.kind).unwrap_or_default();
-        let missing = (content.match_indices(&prefix))
-            .filter_map(|(i, _)| content.get(i..i + prefix.len() + 64))
+        let missing = pinned(c)
+            .filter(|p| p.len() == prefix.len() + 64 && p.starts_with(&prefix))
             .filter(|p| {
                 (p[prefix.len()..].bytes())
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
             })
-            .any(|p| !held(p));
+            .is_some_and(|p| !held(p));
         if missing
             && projection
                 .get(&c.id)

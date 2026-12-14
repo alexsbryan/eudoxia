@@ -108,11 +108,13 @@ select allowed carriers; canon is not recreated as a second ratifier here.
 `canon::values` reads the same record for typed values a house wrote with its
 rules: an annotation of the caller's kind about a commitment, held while canon's
 institution reader holds that commitment active. A commitment names the one value
-it carries by `canon::pin` in its own content, so a yes to the commitment is a yes
+it carries by `canon::pin` in its own content, in the field the House rules
+page writes it to (an assert's `source`, a supersession's `rationale`), compared
+exactly: a pin quoted in a rule's words names nothing. A yes to the commitment is a yes
 to exactly that value; anything else about it is recorded, not enforced, with its
 `Unheld` reason. Acts canon's signature check does not count are left out of the
 reading, as canon's projection leaves them out. Missing evidence never reads as
-a rule that sets nothing: a commitment in force whose content carries a pin of
+a rule that sets nothing: a commitment in force whose pin field holds a pin of
 the kind read, with no value of that pin held (not delivered, or its signature
 does not count), is `CanonError::Missing`, and the reading closes.
 `Values::evidence` fingerprints the exact record read, every counted act's id,

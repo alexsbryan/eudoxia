@@ -425,6 +425,41 @@ fn a_second_room_agreed_by_the_older_reading_after_the_first_decides_nothing_alo
 }
 
 #[test]
+fn a_pin_quoted_in_a_rules_words_but_not_its_source_names_no_value() {
+    let h = House::opted_in(Ratify::Majority, Ratify::Majority);
+    let value = two_at_once();
+    let quoted = pin(LEND_TERMS, value.as_object().unwrap());
+    let r = h.put(
+        ActKind::Assert {
+            text: format!("At most two at once ({quoted})"),
+            from: None,
+            source: None,
+        },
+        MIRA,
+    );
+    let at = h.now();
+    let scoped = ActKind::Scoped {
+        commitment: ActId::from_raw(&r),
+        scope: root(),
+    };
+    h.put_at(scoped, MIRA, at);
+    let mut body = value.as_object().unwrap().clone();
+    body.insert("about".into(), json!(r));
+    let annotation = h.put_at(
+        ActKind::Annotation {
+            kind: LEND_TERMS.into(),
+            body,
+        },
+        MIRA,
+        at,
+    );
+    h.yes(SAM, &r);
+    let v = h.values().unwrap();
+    assert!(v.recorded.contains(&(annotation, Unheld::Unpinned)));
+    assert_eq!(h.lend(), offer());
+}
+
+#[test]
 fn a_rule_outside_the_room_neither_counts_nor_closes_the_reading() {
     let h = House::opted_in(Ratify::Majority, Ratify::Majority);
     let r = h.propose(MIRA, two_at_once());

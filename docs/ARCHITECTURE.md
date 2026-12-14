@@ -136,7 +136,10 @@ adoption is the starting agreement, each membership statement takes effect at
 its time with nobody's assent asked, and canon decides the rest, how the
 adoption can be undone included (nobody opts a group back out alone).
 Eudoxia only checks the record's acts are well formed and unambiguous and
-reads the values from canon's reading.
+reads the values from canon's reading. Before the group opts in, `agreed` answers
+`Agreed::NotYet { recheck }`: when the same record can first say otherwise
+(an act dated ahead, or the end of a consent wait on the opt-in), so a cached
+"not yet" is read again then.
 `community/tests/members.rs` drives it with people joining and leaving, and sweeps
 every act, and pair of acts, one member and their own agent can write.
 

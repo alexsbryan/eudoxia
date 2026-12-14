@@ -296,7 +296,12 @@ cases += [(f"chain: {label}", name, needle, replacement, "chain", test) for labe
 # A house whose carrier keeps who belongs (community/tests/members.rs): when it opted in, and what it agreed from then.
 # When the house opted in, and how that can be undone, is canon's (canon_institution::adopted); its plants are
 # canon's. What eudoxia reads from canon's reading is planted here.
-members = []
+members = [
+    ("a house not yet opted in is never read again unless its record changes",
+     "let recheck = next.map_or(Recheck::OnSourceChange, Recheck::Before);",
+     "let recheck = next.map_or(Recheck::OnSourceChange, |_| Recheck::OnSourceChange);",
+     "a_house_not_yet_opted_in_says_when_to_read_again"),
+]
 members += [
     ("a draft's missing value closes the reading",
      "if missing\n            && projection\n                .get(&c.id)\n                .is_some_and(|r| matches!(r.status(), canon_core::Status::Active))\n", "if missing\n",

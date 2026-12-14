@@ -376,21 +376,50 @@ fn read(
     })
 }
 
+/// What a group holds in force, or that it has not opted in yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Agreed {
+    /// The group has not adopted canon's institution reader for the room: nothing it recorded narrows anything.
+    /// `recheck` is when the same record can first say otherwise (an act dated ahead, or the end of a consent wait on
+    /// the adoption), so a cached "not yet" knows when to read again.
+    NotYet { recheck: Recheck },
+    /// It has, and these are its values.
+    Values(Values),
+}
+impl Agreed {
+    /// Its values, or `None` before the group opted in.
+    pub fn values(self) -> Option<Values> {
+        match self {
+            Self::Values(v) => Some(v),
+            Self::NotYet { .. } => None,
+        }
+    }
+    /// When the answer can next change with nothing new written.
+    pub fn recheck(&self) -> Recheck {
+        match self {
+            Self::Values(v) => v.recheck,
+            Self::NotYet { recheck } => *recheck,
+        }
+    }
+}
+
 /// The values of `kind` a group holds in force at `at`, when a carrier, not the record, says who belongs: `members`
 /// are the carrier's statements of who joined and who left, each a grant or withdrawal at its time, and `acts` are
-/// what people recorded. `None` until the group adopted canon's institution reader for `room`
-/// (`canon_institution::adopted`): the group never opted in, and nothing it recorded narrows anything. From then canon
-/// decides everything, how the adoption can be undone included.
+/// what people recorded. [`Agreed::NotYet`] until the group adopted canon's institution reader for `room`
+/// (`canon_institution::adopted`). From then canon decides everything, how the adoption can be undone included.
 pub fn agreed(
     members: &[Act],
     acts: &[Act],
     room: &canon_core::Scope,
     at: i64,
     kind: &str,
-) -> Result<Option<Values>, CanonError> {
+) -> Result<Agreed, CanonError> {
     use canon_institution::Adopted;
     let reading = match canon_institution::adopted(acts, members, room, at) {
-        Ok(Adopted::Not { .. }) => return Ok(None),
+        Ok(Adopted::Not { next }) => {
+            let recheck = next.map_or(Recheck::OnSourceChange, Recheck::Before);
+            return Ok(Agreed::NotYet { recheck });
+        }
         Ok(Adopted::Read(arrangements, institution)) => Ok((arrangements, institution)),
         Err(e) => Err(CanonError::Interpretation(e)),
     };
@@ -406,5 +435,5 @@ pub fn agreed(
         &arrangements,
         (at, kind),
     )
-    .map(Some)
+    .map(Agreed::Values)
 }

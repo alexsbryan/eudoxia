@@ -4,7 +4,7 @@
 //! agrees, by that procedure, a procedure for the room lend rules are kept in; from then canon's institution reader
 //! decides, and each person joining or leaving counts from that day.
 use canon_core::{Act, ActId, ActKind, Pull, Ratify, Scope};
-use eudoxia::canon::{CanonError, Unheld, Values, agreed, pin};
+use eudoxia::canon::{Agreed, CanonError, Unheld, Values, agreed, pin};
 use eudoxia_community::lend::house::{Field, LEND_TERMS, Offer, Terms, narrow};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -179,6 +179,7 @@ impl House {
             LEND_TERMS,
         )
         .expect("the house reads")
+        .values()
     }
     fn values(&self) -> Option<Values> {
         self.values_at(self.now())
@@ -222,6 +223,39 @@ fn a_house_that_never_agreed_a_room_for_lend_rules_keeps_the_lenders_offer() {
     h.yes(KIM, &r);
     assert_eq!(h.values(), None);
     assert_eq!(h.lend(), offer());
+}
+
+#[test]
+fn a_house_not_yet_opted_in_says_when_to_read_again() {
+    let read = |h: &House, at: i64| {
+        agreed(
+            &h.members.borrow(),
+            &h.acts.borrow(),
+            &root(),
+            at,
+            LEND_TERMS,
+        )
+        .expect("the house reads")
+    };
+    // Nothing written ahead and nothing waiting: only a new act can change it.
+    let h = House::new(Ratify::Majority);
+    assert_eq!(
+        read(&h, h.now()),
+        Agreed::NotYet {
+            recheck: eudoxia::Recheck::OnSourceChange
+        }
+    );
+    // A house that decides by a week without objection opts in when the week ends, with nothing new written.
+    let h = House::new(Ratify::Consent { days: 7 });
+    h.room(MIRA, Ratify::Majority);
+    let ends = h.now() + 7 * 86_400;
+    assert_eq!(
+        read(&h, h.now()),
+        Agreed::NotYet {
+            recheck: eudoxia::Recheck::Before(ends)
+        }
+    );
+    assert!(matches!(read(&h, ends), Agreed::Values(_)));
 }
 
 #[test]
@@ -634,6 +668,7 @@ fn a_rule_in_force_whose_value_is_missing_closes_the_reading_rather_than_lift_it
             h.now(),
             LEND_TERMS,
         )
+        .map(Agreed::values)
     };
     assert_eq!(read(&h), Err(CanonError::Missing(r.clone())));
     assert_eq!(held.lend().limit, n16(2));

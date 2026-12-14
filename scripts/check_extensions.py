@@ -178,6 +178,73 @@ cases += [
     ('vouch: a lapsed pass is refused', "community/src/lend.rs", '&[Recheck, Vouch],', '&[Recheck],', "lend", "a_lapsed_pass_is_refused"),
 ]
 
+# The stories of tests/scenarios.rs: one fault in the library for each law a story tells.
+# A fault in src/canon.rs, and the story that exists only with that feature, are built with it.
+canon_only = "a_helper_that_proposes_itself_into_a_seat_gets_nothing_until_everyone_in_it_accepts"
+stories = [
+    ("a withdrawn note still opens", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "the_lock_checks_when_the_handle_turns_so_a_withdrawn_note_stops_opening"),
+    ("an edited note is read without its signature", "src/statement.rs", "k.verify_strict(message, &s).is_err()", "false && k.verify_strict(message, &s).is_err()",
+     "a_note_opens_exactly_what_it_says_and_an_edited_note_opens_nothing"),
+    ("a note opens a thing it does not name", "src/derivation.rs", "|| !scope.coverage.contains(e.resource())", "",
+     "a_note_opens_exactly_what_it_says_and_an_edited_note_opens_nothing"),
+    ("a passed-on note may be larger", "src/derivation.rs", "if !parent.covers(&step.scope, delegated)", "if false && !parent.covers(&step.scope, delegated)",
+     "a_note_can_be_passed_on_only_smaller"),
+    ("a note signed by someone outside the seat", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     "a_note_can_be_passed_on_only_smaller"),
+    ("one required yes is enough", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "",
+     "some_doors_need_more_than_one_yes"),
+    ("an unstated amount is taken as small", "src/derivation.rs", "None => {\n                    unstated.insert(key.clone());\n                }", "None => {}",
+     "not_yet_is_an_answer_and_nothing_is_performed"),
+    ("a receipt replays against other evidence", "src/record.rs", "|| self.evidence != evidence.fingerprint()", "",
+     "a_slip_is_a_receipt_not_a_key"),
+    ("a ceiling excludes its own limit", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount < ceiling => {}",
+     "the_errand_runner_buys_groceries_under_80_this_week_and_nothing_else"),
+    ("a ceiling lets one over through", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling + 1 => {}",
+     "the_tricked_helper_can_lose_no_more_than_the_note_allows"),
+    ("a ceiling is not compared", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling || amount > ceiling => {}",
+     "a_ceiling_is_per_ask_unless_the_resource_counts"),
+    ("a window includes its end", "src/model.rs", "self.from <= at && at < self.until", "self.from <= at && at <= self.until",
+     "the_tricked_helper_can_lose_no_more_than_the_note_allows"),
+    ("someone who left a seat still signs for it", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     "the_house_changes_the_book_and_the_same_ask_gets_the_new_answer"),
+    ("an edited receipt replays", "src/record.rs", "if replayed != *self {", "if false && replayed != *self {",
+     "someone_who_was_not_there_recomputes_every_answer_and_catches_three_lies"),
+    ("a slice lets one over through", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling + 1 => {}",
+     "a_cap_handed_out_in_slices_that_each_lock_counts_is_not_exceeded_by_any_combination"),
+    ("a running job is not judged again", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "a_long_job_stops_at_the_next_check_after_its_note_is_withdrawn_and_another_goes_on"),
+    ("a job may go unchecked", "src/scaffold.rs", "> i64::from(self.contract.recheck_within)", "> i64::MAX",
+     "a_long_job_stops_at_the_next_check_after_its_note_is_withdrawn_and_another_goes_on"),
+    ("a commit under a changed book", "src/scaffold.rs", "|| current.fingerprint() != record.basis", "",
+     "a_book_that_changes_between_prepare_and_commit_refuses_the_commit_and_lets_go"),
+    ("a proposed holder's own signature counts", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     canon_only),
+    ("whoever holds any seat signs for every seat", "src/canon.rs", "g.held_at(at) && g.scope.covers(&binding.scope)", "g.held_at(at)",
+     "some_doors_need_more_than_one_yes"),
+    ("someone who left a seat in the record still holds it", "src/canon.rs", "g.held_at(at) && g.scope.covers(&binding.scope)", "g.scope.covers(&binding.scope)",
+     "the_house_changes_the_book_and_the_same_ask_gets_the_new_answer"),
+    ("a link signed by someone who does not hold the one above", "src/derivation.rs", "if step.issuer != self.holder", "if false && step.issuer != self.holder",
+     "a_chain_three_deep_stops_below_a_link_that_ends_and_nothing_falls_back"),
+    ("a link outlasts the one above", "src/derivation.rs", "if !parent.covers(&step.scope, delegated)", "if false && !parent.covers(&step.scope, delegated)",
+     "a_chain_three_deep_stops_below_a_link_that_ends_and_nothing_falls_back"),
+    ("a note opens an operation it does not name", "src/derivation.rs", "if !scope.operations.contains(e.operation())", "if false && !scope.operations.contains(e.operation())",
+     "a_helper_holding_two_peoples_notes_cannot_use_one_persons_on_the_others_thing"),
+    ("one owner's yes moves both things", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "",
+     "an_exchange_needs_both_owners_and_moves_both_things_or_neither"),
+    ("the order of the facts reaches the record", "src/profile.rs", "facts.sort_by(|a, b| a.source.cmp(&b.source));", "",
+     "the_same_ask_on_two_computers_given_the_evidence_in_another_order_gets_the_same_record"),
+    ("an old copy of the book never runs out", "src/profile.rs", "&& at >= deadline", "&& false && at >= deadline",
+     "a_computer_that_has_not_heard_of_a_withdrawal_still_opens_until_its_copy_is_too_old"),
+    ("a frozen seat still says yes", "src/derivation.rs", "Some(FactState::Established) => (),", "Some(FactState::Established | FactState::Frozen(_)) => (),",
+     "two_successors_for_one_seat_freeze_it_and_neither_branch_wins"),
+    ("a note opens for a key it does not name", "src/derivation.rs", "if Some(self.holder) != effect.exercise().key()", "if false && Some(self.holder) != effect.exercise().key()",
+     "a_thief_with_an_agents_key_gets_what_the_note_says_and_only_until_it_ends"),
+    ("a stolen note outlives its withdrawal", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "a_thief_with_an_agents_key_gets_what_the_note_says_and_only_until_it_ends"),
+]
+cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for label, name, needle, replacement, test in stories]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -210,7 +277,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        features = ["--features", "canon"] if suite == "canon_sources" else ["--no-default-features"]
+        features = ["--features", "canon"] if suite == "canon_sources" or name == "src/canon.rs" or test == canon_only else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],

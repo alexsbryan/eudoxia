@@ -199,6 +199,10 @@ refusal, missing sources, native signatures, attenuation, receipt content/purpos
 expiry, continuation/cache deadlines, interval coverage, actor/effect binding,
 ceilings and the amounts judged against them, last-slot reservation and the
 reference constitution's freeze/Admit/isolation rules.
+`tests/scenarios.rs` tells the README's model as stories that run through
+`with_resource`, holds the library to a plain model that calls none of its code
+over complete small grids, and ends each story with a recount from the book,
+the notes and the receipts alone. Each law a story relies on is planted here.
 The gate runs these controls with the normal tests and production boundary checks.
 
 ## Native-shaped adapter witnesses

@@ -5,7 +5,7 @@
 //! decides, and each person joining or leaving counts from that day.
 use canon_core::{Act, ActId, ActKind, Pull, Ratify, Scope};
 use eudoxia::canon::{CanonError, Unheld, Values, agreed, pin};
-use eudoxia_community::lend::house::{LEND_TERMS, Offer, Terms, narrow};
+use eudoxia_community::lend::house::{Field, LEND_TERMS, Offer, Terms, narrow};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::num::NonZeroU16;
@@ -681,4 +681,37 @@ fn the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_di
     assert_eq!(shuffled.values(), h.values());
     // Read at another moment, the evidence is the same record.
     assert_eq!(h.values_at(h.now() - 1).unwrap().evidence, a.evidence);
+}
+
+#[test]
+fn values_that_narrow_a_field_alike_are_all_cited_whatever_their_order() {
+    let make = |rule: &str, v: Value| -> Terms {
+        let mut v = v.as_object().unwrap().clone();
+        v.insert("about".into(), json!(rule));
+        serde_json::from_value(Value::Object(v)).unwrap()
+    };
+    let a = make("A", json!({ "members": [MIRA, SAM], "at_once": 2 }));
+    let b = make("B", json!({ "members": [SAM, KIM], "at_once": 2 }));
+    let c = make("C", json!({ "at_once": 3 }));
+    let cited = |values: &[Terms]| {
+        let n = narrow(&offer(), "films", values);
+        let mut by: Vec<_> = (n.by.iter())
+            .map(|(f, i)| (*f, values[*i].about.clone()))
+            .collect();
+        by.sort();
+        (n.offer, by)
+    };
+    let first = cited(&[a.clone(), b.clone(), c.clone()]);
+    assert_eq!(first, cited(&[c, b, a]));
+    assert!(first.0.opens(SAM) && !first.0.opens(KIM) && !first.0.opens(MIRA));
+    let s = String::from;
+    assert_eq!(
+        first.1,
+        [
+            (Field::AtOnce, s("A")),
+            (Field::AtOnce, s("B")),
+            (Field::Members, s("A")),
+            (Field::Members, s("B")),
+        ]
+    );
 }

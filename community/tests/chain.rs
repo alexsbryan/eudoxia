@@ -967,6 +967,11 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                     "{offer:?} {pair:?}"
                 );
                 assert!(looser(&got.offer, offer).is_empty());
+                // Cited alike in either order: the same values, each by the other's index.
+                let back = narrow(offer, "films", &[b.clone(), a.clone()]);
+                let mut by: Vec<_> = back.by.iter().map(|(f, i)| (*f, 1 - i)).collect();
+                by.sort();
+                assert_eq!((back.offer, by), (got.offer, got.by), "{offer:?} {pair:?}");
                 tried += 1;
             }
         }

@@ -60,7 +60,8 @@ pub enum Field {
     Members,
 }
 
-/// The offer as enforced, and for each field a house narrowed, the value that holds it (an index into the values given).
+/// The offer as enforced, and for each field a house narrowed, every value that holds it (an index into the values
+/// given), sorted: each value whose own setting the field now meets, so the citation is the same in any order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Narrowed {
     pub offer: Offer,
@@ -69,56 +70,61 @@ pub struct Narrowed {
 
 /// The lender's `offer` for lend `name`, narrowed by every house value that names it or no lend.
 pub fn narrow(offer: &Offer, name: &str, values: &[Terms]) -> Narrowed {
-    let mut out = Narrowed {
-        offer: offer.clone(),
-        by: Vec::new(),
-    };
-    let mut set = |field, index, narrower: bool| {
-        if narrower {
-            out.by.retain(|(f, _)| *f != field);
-            out.by.push((field, index));
-        }
-        narrower
-    };
-    for (i, t) in values
-        .iter()
-        .enumerate()
+    let applies: Vec<_> = (values.iter().enumerate())
         .filter(|(_, t)| t.lend.as_deref().is_none_or(|l| l == name))
-    {
-        let o = &mut out.offer;
-        if let Some(n) = t
-            .at_once
-            .filter(|n| set(Field::AtOnce, i, o.limit.is_none_or(|l| *n < l)))
-        {
+        .collect();
+    let mut o = offer.clone();
+    for (_, t) in &applies {
+        if let Some(n) = t.at_once.filter(|n| o.limit.is_none_or(|l| *n < l)) {
             o.limit = Some(n);
         }
-        if let Some(n) = t
-            .longest
-            .filter(|n| set(Field::Longest, i, o.longest.is_none_or(|l| *n < l)))
-        {
+        if let Some(n) = t.longest.filter(|n| o.longest.is_none_or(|l| *n < l)) {
             o.longest = Some(n);
         }
-        if t.guests == Some(false) && set(Field::Guests, i, o.guests) {
+        if t.guests == Some(false) {
             o.guests = false;
         }
-        if let Some(n) = t
-            .guest_slots
-            .filter(|n| set(Field::GuestSlots, i, *n < o.guest_slots))
-        {
+        if let Some(n) = t.guest_slots.filter(|n| *n < o.guest_slots) {
             o.guest_slots = n;
         }
         if let Some(m) = &t.members {
-            let kept: BTreeSet<String> = match &o.members {
+            o.members = Some(match &o.members {
                 Some(had) => had.intersection(m).cloned().collect(),
                 None => m.clone(),
-            };
-            if set(Field::Members, i, o.members.as_ref() != Some(&kept)) {
-                o.members = Some(kept);
-            }
+            });
         }
     }
-    out.by.sort();
-    out
+    // A value holds a field when it alone narrows the lender's and the field is now at its setting: for members,
+    // when it shuts out someone the lender let in, since everyone it shuts out stays out.
+    let mut by = Vec::new();
+    for (i, t) in applies {
+        let held = [
+            (
+                Field::AtOnce,
+                t.at_once
+                    .is_some_and(|n| offer.limit.is_none_or(|l| n < l) && o.limit == Some(n)),
+            ),
+            (
+                Field::Longest,
+                t.longest
+                    .is_some_and(|n| offer.longest.is_none_or(|l| n < l) && o.longest == Some(n)),
+            ),
+            (Field::Guests, t.guests == Some(false) && offer.guests),
+            (
+                Field::GuestSlots,
+                t.guest_slots
+                    .is_some_and(|n| n < offer.guest_slots && o.guest_slots == n),
+            ),
+            (
+                Field::Members,
+                (t.members.as_ref())
+                    .is_some_and(|m| offer.members.as_ref().is_none_or(|had| !had.is_subset(m))),
+            ),
+        ];
+        by.extend(held.into_iter().filter(|(_, h)| *h).map(|(f, _)| (f, i)));
+    }
+    by.sort();
+    Narrowed { offer: o, by }
 }
 
 impl Offer {

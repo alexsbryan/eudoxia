@@ -276,6 +276,8 @@ chain = [
      "an_act_dated_ahead_counts_only_from_its_date_and_the_reading_says_when_to_look_again"),
     ("a rule whose value did not arrive reads as setting nothing", "src/canon.rs", "return Err(CanonError::Missing(c.id.to_string()));",
      "let _ = CanonError::Missing(c.id.to_string());", "a_rule_in_force_whose_value_did_not_arrive_closes_the_reading"),
+    ("one citation per field, the first value's", house, "    for (i, t) in applies {", "    for (i, t) in applies.into_iter().take(1) {",
+     "narrowing_agrees_with_a_plain_model_over_a_complete_small_grid"),
     ("at once widens", house, "o.limit.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
     ("a use runs longer", house, "o.longest.is_none_or(|l| *n < l)", "true", "a_house_value_never_widens_what_the_lender_offers"),
     ("more guest slots", house, "*n < o.guest_slots", "true", "a_house_value_never_widens_what_the_lender_offers"),
@@ -283,8 +285,8 @@ chain = [
      "a_house_value_never_widens_what_the_lender_offers"),
     ("the grid: members replaced, not met", house, "Some(had) => had.intersection(m).cloned().collect(),", "Some(_) => m.clone(),",
      "narrowing_agrees_with_a_plain_model_over_a_complete_small_grid"),
-    ("guests turned back on", house, "if t.guests == Some(false) && set(Field::Guests, i, o.guests) {\n            o.guests = false;",
-     "if t.guests.is_some() && set(Field::Guests, i, true) {\n            o.guests = t.guests == Some(true);", "a_house_value_never_widens_what_the_lender_offers"),
+    ("guests turned back on", house, "if t.guests == Some(false) {\n            o.guests = false;",
+     "if t.guests.is_some() {\n            o.guests = t.guests == Some(true);", "a_house_value_never_widens_what_the_lender_offers"),
     ("a value for another lend applies", house, ".filter(|(_, t)| t.lend.as_deref().is_none_or(|l| l == name))", ".filter(|_| true)",
      "a_value_for_another_lend_leaves_this_one_as_lent"),
     ("the narrower does not hold", house, "o.limit.is_none_or(|l| *n < l)", "o.limit.is_none_or(|l| *n != l)",
@@ -314,6 +316,8 @@ members += [
      "the_reading_names_its_evidence_so_two_records_alike_in_size_and_newest_act_differ"),
 ]
 cases += [(f"members: {label}", "src/canon.rs", needle, replacement, "members", test) for label, needle, replacement, test in members]
+cases.append(("members: a value cited though another is narrower still", house, "o.limit == Some(n)", "o.limit <= Some(n)", "members",
+              "values_that_narrow_a_field_alike_are_all_cited_whatever_their_order"))
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

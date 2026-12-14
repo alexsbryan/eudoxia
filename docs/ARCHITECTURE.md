@@ -118,7 +118,9 @@ does not count), is `CanonError::Missing`, and the reading closes.
 `Values::evidence` fingerprints the exact record read, every counted act's id,
 canon digest and signature in no order, with the arrangements, so readings of
 two different records never share it. The community profile's `lend::house` parses a value with
-a closed shape and only narrows a lender's offer with it. `community/tests/chain.rs` drives the chain from signed and
+a closed shape and only narrows a lender's offer with it; `narrow` cites, for
+each field, every value that holds it at its setting, so the citation is the
+same in whatever order the values arrive. `community/tests/chain.rs` drives the chain from signed and
 unsigned records, with agents acting, and sweeps every act and pair of acts an
 outsider can append.
 

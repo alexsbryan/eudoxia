@@ -25,6 +25,10 @@ trybuild = "1"
 name = "canon"
 required-features = ["canon"]
 
+[[test]]
+name = "speed"
+required-features = ["canon"]
+
 [lints.rust]
 unsafe_code = "forbid"
 

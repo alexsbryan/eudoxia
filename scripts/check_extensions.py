@@ -435,6 +435,13 @@ judged = [
      "a_houses_record_reads_and_decides_as_svrngs_did"),
     ("any holder said to hold the role", "r.holders.iter().any(|h| h.member == member)", "!r.holders.is_empty()",
      "a_role_is_held_by_whom_the_answer_names"),
+    # The access model: alternative grants within a house by default, roles together only where a house says so.
+    ("every office keeping an operation required at once", "if active.is_empty() {\n        return judged(Verdict::Refused(nearest(&why)));",
+     "if !why.is_empty() {\n        return judged(Verdict::Refused(nearest(&why)));", "the_access_model_answers_as_the_vectors_say"),
+    ("roles required together not required", "None => return judged(Verdict::Refused(nearest(&why))),", "None => {}",
+     "the_access_model_answers_as_the_vectors_say"),
+    ("one role nobody holds said of an operation another role keeps", "why.iter().filter(|r| **r != Reason::NobodyHolds).min()",
+     "why.iter().min()", "the_access_model_answers_as_the_vectors_say"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",

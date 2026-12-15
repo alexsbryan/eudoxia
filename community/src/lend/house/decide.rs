@@ -1066,13 +1066,35 @@ fn operation(
     let Who::Member(k) = &question.who else {
         return judged(Verdict::Refused(Reason::NotAppointed));
     };
-    let mut active = Vec::new();
+    // Any one role taken up that keeps it is enough (Core RBAC's CheckAccess): each that does, the permission's.
+    let (mut active, mut why) = (Vec::new(), Vec::new());
     for role in keeping {
         match holding(k, role, question, terms, proposals) {
             Ok(a) => active.push(a),
-            Err(why) => return judged(Verdict::Refused(why)),
+            Err(r) => why.push(r),
         }
     }
+    if active.is_empty() {
+        return judged(Verdict::Refused(nearest(&why)));
+    }
+    // A house requiring roles together: every one of them taken up by this asker, under any office keeping it.
+    let together = (terms.iter().filter(|(t, _)| here(t)))
+        .filter_map(|(t, _)| t.together.as_ref().filter(|x| x.operation == op.name));
+    for name in together.flat_map(|x| &x.roles) {
+        let (mut took, mut why) = (None, Vec::new());
+        for role in roles.iter().filter(|r| r.role == *name) {
+            match holding(k, role, question, terms, proposals) {
+                Ok(a) => took = took.or(Some(a)),
+                Err(r) => why.push(r),
+            }
+        }
+        match took {
+            Some(a) => active.push(a),
+            None => return judged(Verdict::Refused(nearest(&why))),
+        }
+    }
+    active.sort_by(|x, y| (&x.role, &x.appointment).cmp(&(&y.role, &y.appointment)));
+    active.dedup();
     let lender = lender.iter().map(|c| c.most.value).min();
     let house = house.iter().map(|(x, _)| x.most.value).min();
     if let Some(most) = lender
@@ -1099,6 +1121,13 @@ fn operation(
         active,
         ..judged(Verdict::Permitted)
     }
+}
+
+/// Why none of several roles lets an asker in: the nearest to letting them, in [`Reason`]'s order; nobody holding one
+/// only where nobody holds any, since someone holds the others. An empty requirement is nobody's.
+fn nearest(why: &[Reason]) -> Reason {
+    let held = why.iter().filter(|r| **r != Reason::NobodyHolds).min();
+    held.copied().unwrap_or(Reason::NobodyHolds)
 }
 
 /// Whether member `k` holds `role` and this request is made under it: named by role, the appointment they hold it by

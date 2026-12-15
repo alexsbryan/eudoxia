@@ -939,6 +939,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                                 office: None,
                                 ceiling: None,
                                 appoint: None,
+                                together: None,
                             });
                         }
                     }

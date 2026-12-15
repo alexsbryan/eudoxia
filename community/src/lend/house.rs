@@ -59,9 +59,23 @@ pub struct Terms {
     /// A member appointed to a role, under the office (its commitment) in force when it was put.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appoint: Option<Appoint>,
+    /// Roles one asker takes up all at once to ask an operation within the lend: a requirement beside whichever role
+    /// keeps it, never a grant. Without one, any one role taken up that keeps the operation is enough.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Together>,
 }
 
-/// A role a house keeps operations within a lend for: no holder means nobody may ask them, never everybody.
+/// An operation within a lend asked only under every one of these roles, each taken up by the one asking: one person
+/// holding them all is still one person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Together {
+    pub operation: String,
+    pub roles: BTreeSet<String>,
+}
+
+/// A role a house keeps operations within a lend for: no holder means nobody may ask them, never everybody. Two
+/// offices keeping one operation are alternatives: either role, taken up, is enough ([`Together`] says otherwise).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Office {

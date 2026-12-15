@@ -1685,6 +1685,7 @@ fn an_answer_reads_back_as_itself() {
         .chain(arrangements())
         .chain(curator())
         .chain(taking_up())
+        .chain(access_model())
     {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);
@@ -1818,4 +1819,208 @@ fn a_role_is_held_by_whom_the_answer_names() {
     };
     assert_eq!(given.active(), Some(&active[..]));
     assert_eq!(Given::Visit.active(), None);
+}
+
+/// An office for `role` keeping `operations` within films, appointments taking effect once the house agrees them.
+fn office_of(role: &str, operations: &[&str]) -> Value {
+    json!({"lend":"films","office":{"role":role,"operations":operations,"takes_effect":"on_decision"}})
+}
+fn appoint_to(role: &str, member: &str, under: &str) -> Value {
+    json!({"appoint":{"role":role,"member":format!("{member}-key"),"under":under}})
+}
+/// `who` of ana, bo, cy, kim and dee asking at `at` to use films for `operation`, under each role of `active` named
+/// by the change itself; Ada offers at most three days of `feature`.
+fn under(h: &House, at: i64, who: &str, operation: Value, active: &[&str]) -> Value {
+    let mut input = watch(h, at, who);
+    input["slice"]["members"] = json!(members(&["ana", "bo", "cy", "kim", "dee"]));
+    input["question"]["operation"] = operation;
+    if !active.is_empty() {
+        let named: Vec<Value> = active.iter().map(|r| json!({ "role": r })).collect();
+        input["question"]["active"] = json!(named);
+    }
+    input
+}
+fn feature(days: i64) -> Value {
+    json!({"name":"feature","amount":{"value":days,"unit":"days"},"adjust":"never"})
+}
+
+/// The access model's hard cases (svrn-docs ACCESS_MODEL.md, HOUSE_ACCESS_WORK "Hard cases for the access model"):
+/// within one house, any one role taken up that keeps an operation is enough (Core RBAC's CheckAccess); a house that
+/// wants several roles at once says so apart, and only all of them taken up together pass. The lender's ceiling binds
+/// either way, and two roles held by one person are still one person.
+fn access_model() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let refused = |r: Reason| move |a: &Answer| assert_eq!(a.verdict, Verdict::Refused(r), "{a:?}");
+    // Permitted, standing on exactly these roles, each by role alone resolved to the appointment held now.
+    let on = |who: &'static str, roles: &[(&'static str, String)]| {
+        let active: Vec<Active> = (roles.iter())
+            .map(|(r, a)| Active {
+                role: (*r).into(),
+                appointment: Some(a.clone()),
+                accepted: None,
+            })
+            .collect();
+        move |a: &Answer| {
+            let given = Given::Standing {
+                member: format!("{who}-key"),
+                active: active.clone(),
+            };
+            assert_eq!(
+                (a.verdict, &a.given),
+                (Verdict::Permitted, &Some(given)),
+                "{a:?}"
+            );
+        }
+    };
+
+    // Either of us can cover the shift: Kim holds curator and editor, each keeping the edit on its own.
+    let mut either = curators();
+    let curator = carried(&mut either, office_of("curator", &["feature"]), 1300, None);
+    let editor = carried(&mut either, office_of("editor", &["feature"]), 1400, None);
+    let kim_c = carried(
+        &mut either,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    let kim_e = carried(
+        &mut either,
+        appoint_to("editor", "kim", &editor),
+        1600,
+        None,
+    );
+    case(
+        "either: Kim takes up neither role",
+        under(&either, 1700, "kim", feature(1), &[]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "either: Kim as curator alone",
+        under(&either, 1700, "kim", feature(1), &["curator"]),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "either: Kim as editor alone",
+        under(&either, 1700, "kim", feature(1), &["editor"]),
+        &on("kim", &[("editor", kim_e.clone())]),
+    );
+    case(
+        "either: Kim as both",
+        under(&either, 1700, "kim", feature(1), &["curator", "editor"]),
+        &on(
+            "kim",
+            &[("curator", kim_c.clone()), ("editor", kim_e.clone())],
+        ),
+    );
+    case(
+        "either: Kim as both, four days, over Ada's three",
+        under(&either, 1700, "kim", feature(4), &["curator", "editor"]),
+        &refused(Reason::OverLender),
+    );
+    // Kim curator, Dee editor: adding Dee's grant leaves Kim's edit working, and each works alone.
+    let mut shift = curators();
+    let curator = carried(&mut shift, office_of("curator", &["feature"]), 1300, None);
+    let kim_c = carried(
+        &mut shift,
+        appoint_to("curator", "kim", &curator),
+        1400,
+        None,
+    );
+    case(
+        "shift: Kim as curator, before an editor",
+        under(&shift, 1450, "kim", feature(1), &["curator"]),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    let editor = carried(&mut shift, office_of("editor", &["feature"]), 1500, None);
+    case(
+        "shift: Ana, who holds neither, while nobody is editor",
+        under(&shift, 1550, "ana", feature(1), &[]),
+        &refused(Reason::NotAppointed),
+    );
+    let dee_e = carried(&mut shift, appoint_to("editor", "dee", &editor), 1600, None);
+    case(
+        "shift: Kim as curator, Dee now editor",
+        under(&shift, 1700, "kim", feature(1), &["curator"]),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "shift: Dee as editor",
+        under(&shift, 1700, "dee", feature(1), &["editor"]),
+        &on("dee", &[("editor", dee_e.clone())]),
+    );
+    case(
+        "shift: Dee names no role",
+        under(&shift, 1700, "dee", feature(1), &[]),
+        &refused(Reason::NotActivated),
+    );
+    // Only together: the same two offices, and the house requires both roles taken up at once for the edit.
+    let mut both = curators();
+    let curator = carried(&mut both, office_of("curator", &["feature"]), 1300, None);
+    let editor = carried(&mut both, office_of("editor", &["feature"]), 1400, None);
+    let kim_c = carried(
+        &mut both,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    let kim_e = carried(&mut both, appoint_to("editor", "kim", &editor), 1600, None);
+    let together =
+        json!({"lend":"films","together":{"operation":"feature","roles":["curator","editor"]}});
+    carried(&mut both, together.clone(), 1650, None);
+    case(
+        "together: Kim takes up neither role",
+        under(&both, 1700, "kim", feature(1), &[]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "together: Kim as curator alone",
+        under(&both, 1700, "kim", feature(1), &["curator"]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "together: Kim as editor alone",
+        under(&both, 1700, "kim", feature(1), &["editor"]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "together: Kim as both",
+        under(&both, 1700, "kim", feature(1), &["curator", "editor"]),
+        &on(
+            "kim",
+            &[("curator", kim_c.clone()), ("editor", kim_e.clone())],
+        ),
+    );
+    case(
+        "together: Kim as both, four days, over Ada's three",
+        under(&both, 1700, "kim", feature(4), &["curator", "editor"]),
+        &refused(Reason::OverLender),
+    );
+    // Together, with the roles held by two people: Kim's curator and Dee's editor never make one asker's pair.
+    let mut split = curators();
+    let curator = carried(&mut split, office_of("curator", &["feature"]), 1300, None);
+    let editor = carried(&mut split, office_of("editor", &["feature"]), 1400, None);
+    carried(
+        &mut split,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    carried(&mut split, appoint_to("editor", "dee", &editor), 1600, None);
+    carried(&mut split, together.clone(), 1650, None);
+    case(
+        "together: Kim as curator, Dee the editor",
+        under(&split, 1700, "kim", feature(1), &["curator"]),
+        &refused(Reason::NotAppointed),
+    );
+    out
+}
+
+#[test]
+fn the_access_model_answers_as_the_vectors_say() {
+    check("access_model", access_model());
 }

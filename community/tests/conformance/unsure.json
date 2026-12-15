@@ -16,6 +16,9 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -436,6 +439,9 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -841,6 +847,9 @@
       "deadline": null,
       "evidence": "7acc47c9bbe0fe793f2e5cc2f47ce3688f7bd9d0da1326d462b70b9f9ca8ef34",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -1247,6 +1256,9 @@
       "deadline": null,
       "evidence": "7acc47c9bbe0fe793f2e5cc2f47ce3688f7bd9d0da1326d462b70b9f9ca8ef34",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -1658,6 +1670,9 @@
         "limit": 5,
         "longest": null,
         "members": null
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -2074,6 +2089,9 @@
         "limit": 3,
         "longest": null,
         "members": null
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -2722,6 +2740,9 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -2912,6 +2933,9 @@
       "deadline": null,
       "evidence": "c90546215ae9cf11ef8108130b454d2b356a7193cdf1c166c9a0ebdd9078fab9",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -3572,6 +3596,10 @@
       "deadline": null,
       "evidence": "5a3e810d66e9b75e06f9a3bcfc54399a8acbaff4f4baf9b46c94559de2281de4",
       "offer": null,
+      "procedure": {
+        "days": 1,
+        "rule": "consent"
+      },
       "proposals": [
         {
           "by": "ana-key",

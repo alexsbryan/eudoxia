@@ -16,6 +16,10 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "days": 1,
+        "rule": "consent"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -198,6 +202,10 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "days": 1,
+        "rule": "consent"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -378,6 +386,9 @@
           "ana-key",
           "bo-key"
         ]
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -574,6 +585,9 @@
         "members": [
           "ana-key"
         ]
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -844,6 +858,9 @@
         "limit": 5,
         "longest": null,
         "members": null
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [],
       "recheck": "on_source_change",

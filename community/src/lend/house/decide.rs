@@ -14,12 +14,13 @@
 //! entries.
 use super::{Field, LEND_TERMS, Offer, Terms, narrow};
 use alloc::{
+    boxed::Box,
     collections::BTreeSet,
     string::{String, ToString},
     vec::Vec,
 };
-use canon_core::{Act, ActKind, Scope, Status};
-use canon_institution::{AdmissionState, Adopted};
+use canon_core::{Act, ActId, ActKind, Between, Ratify, Scope, Status};
+use canon_institution::{AdmissionState, Adopted, Institution};
 use eudoxia::Recheck;
 use eudoxia::canon::{Agreed, CanonError, agreed, pin};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -211,6 +212,46 @@ pub enum State {
     NotInEffect(Why),
     /// An entry that could name either of two acts gives it a different state under each reading.
     Unsure,
+    /// The house agreed it, but its value can't be followed here (`why`: unfinished, mismatch or unsupported): it
+    /// keeps the lend it names, or every lend, shut.
+    AgreedUnfollowable(Why),
+}
+
+/// How a room decides what is put to it: canon's procedure as a closed description, people by first key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum Procedure {
+    /// One person who decides the room says yes, alone.
+    Standing,
+    /// Every one of these people says yes; one objecting turns it down.
+    Joint { people: Vec<String> },
+    /// This many yeses carry it; this many against turn it down.
+    Threshold { approve: u32, block: u32 },
+    /// More than half of those who decide the room when it is put.
+    Majority,
+    /// Every one of them.
+    Unanimous,
+    /// At least, or more than, this share of them.
+    Share {
+        numerator: u32,
+        denominator: u32,
+        more_than: bool,
+    },
+    /// It holds after this many days unless one of them objects with a reason.
+    Consent { days: u32 },
+    /// Carried twice under `each`, with `between` in the middle.
+    Twice { each: Box<Procedure>, between: Gap },
+}
+
+/// What passes between the two votes of [`Procedure::Twice`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "gap", rename_all = "snake_case")]
+pub enum Gap {
+    Days {
+        days: u32,
+    },
+    /// Someone who didn't decide the room at the first vote has come to.
+    Turnover,
 }
 
 /// One lend rule as the house's record holds it at the time asked.
@@ -272,7 +313,13 @@ pub struct Answer {
     pub deadline: Option<i64>,
     /// Whether, and when, the house agreed to set limits.
     pub adoption: Adoption,
+    /// How the house decides a new lend rule now, once it agreed to set limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub procedure: Option<Procedure>,
     pub proposals: Vec<Proposal>,
+    /// The rules in force a [`Reason::Unreadable`] refusal stands on, by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unreadable: Vec<String>,
     /// What canon said when it refused the record: for a log, never for people.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
@@ -301,28 +348,38 @@ fn evidence(slice: &Slice) -> String {
     hex(&bytes)
 }
 
-/// The house's values read for `lend`: each with the rule it was written with, or why the lend stays shut.
-type Read = Result<(Agreed, Vec<(Terms, String)>), (Verdict, Option<String>)>;
+/// The house's values read for `lend`: each with the rule it was written with, or why the lend stays shut, what canon
+/// said for a log, and each rule in force it can't read that shuts it.
+type Read = Result<(Agreed, Vec<(Terms, String)>), (Verdict, Option<String>, Vec<String>)>;
 
 fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
     if !slice.complete && !slice.acts.is_empty() {
-        return Err((Verdict::Unknown(Reason::Incomplete), None));
+        return Err((Verdict::Unknown(Reason::Incomplete), None, Vec::new()));
     }
     let read = agreed(&slice.members, &slice.acts, room, at, LEND_TERMS);
     let read = read.map_err(|e| match e {
-        CanonError::Missing(_) => (Verdict::Unknown(Reason::Missing), None),
-        e => (Verdict::Unknown(Reason::Unread), Some(e.to_string())),
+        CanonError::Missing(_) => (Verdict::Unknown(Reason::Missing), None, Vec::new()),
+        e => (
+            Verdict::Unknown(Reason::Unread),
+            Some(e.to_string()),
+            Vec::new(),
+        ),
     })?;
-    let mut terms = Vec::new();
+    let (mut terms, mut unreadable) = (Vec::new(), Vec::new());
     for v in read.clone().values().into_iter().flat_map(|v| v.in_force) {
         let parsed = serde_json::from_value::<Terms>(Value::Object(v.body.clone()));
         // A value this build can't read is never enforced in part: it shuts the lend it names, or every lend.
         let other = (v.body.get("lend").and_then(Value::as_str)).is_some_and(|n| n != lend);
         match parsed {
             Ok(t) => terms.push((t, v.commitment)),
-            Err(_) if !other => return Err((Verdict::Refused(Reason::Unreadable), None)),
+            Err(_) if !other => unreadable.push(v.commitment),
             Err(_) => {}
         }
+    }
+    if !unreadable.is_empty() {
+        unreadable.sort();
+        unreadable.dedup();
+        return Err((Verdict::Refused(Reason::Unreadable), None, unreadable));
     }
     Ok((read, terms))
 }
@@ -398,7 +455,20 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
         .min()
         .map_or(Recheck::OnSourceChange, Recheck::Before);
     out.adoption = adoption(&answers);
-    out.proposals = merged(&answers);
+    out.proposals = merged(&answers, |a| &a.proposals);
+    let alike = |a: &Answer| answers.first().is_some_and(|f| f.procedure == a.procedure);
+    out.procedure = answers
+        .first()
+        .filter(|_| answers.iter().all(alike))
+        .and_then(|f| f.procedure.clone());
+    let mut unreadable: Vec<String> = answers.iter().flat_map(|a| a.unreadable.clone()).collect();
+    unreadable.sort();
+    unreadable.dedup();
+    out.unreadable = if out.verdict == Verdict::Refused(Reason::Unreadable) {
+        unreadable
+    } else {
+        Vec::new()
+    };
     let waits = out.proposals.iter().filter(|p| p.state == State::Proposed);
     out.deadline = waits.filter_map(|p| p.deadline).min();
     out.evidence = Some(evidence(slice));
@@ -437,36 +507,53 @@ fn adoption(answers: &[Answer]) -> Adoption {
 /// Most readings an unsure slice is judged under: past it they can't all be read, so every question waits as unsure.
 const READINGS: usize = 64;
 
-/// Each lend rule as every reading holds it: as it is where all hold it alike, [`State::Unsure`] where they differ.
-fn merged(answers: &[Answer]) -> Vec<Proposal> {
-    let rules: BTreeSet<&str> = answers
-        .iter()
-        .flat_map(|a| a.proposals.iter().map(|p| p.rule.as_str()))
-        .collect();
-    let mut out = Vec::new();
-    for rule in rules {
-        let each: Vec<Option<&Proposal>> = answers
-            .iter()
-            .map(|a| a.proposals.iter().find(|p| p.rule == rule))
-            .collect();
-        let first = each
-            .iter()
-            .flatten()
-            .next()
-            .copied()
-            .expect("a rule some reading holds");
-        if each.iter().all(|p| *p == Some(first)) {
-            out.push(first.clone());
-            continue;
-        }
-        out.push(Proposal {
+/// What the record holds once per reading, by its id.
+trait Each: Clone + PartialEq {
+    fn id(&self) -> &str;
+    /// It, where the readings give it different states: what each would say of it dropped.
+    fn unsure(&self) -> Self;
+}
+
+impl Each for Proposal {
+    fn id(&self) -> &str {
+        &self.rule
+    }
+    fn unsure(&self) -> Self {
+        Self {
             state: State::Unsure,
             filed: None,
             since: None,
             deadline: None,
             electorate: Vec::new(),
             unanswered: Vec::new(),
-            ..first.clone()
+            ..self.clone()
+        }
+    }
+}
+
+/// Each lend rule as every reading holds it: as it is where all hold it alike, [`State::Unsure`] where
+/// they differ.
+fn merged<T: Each>(answers: &[Answer], of: fn(&Answer) -> &[T]) -> Vec<T> {
+    let readings: Vec<&[T]> = answers.iter().map(of).collect();
+    let ids: BTreeSet<&str> = readings
+        .iter()
+        .flat_map(|r| r.iter().map(Each::id))
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        let each: Vec<Option<&T>> = (readings.iter())
+            .map(|r| r.iter().find(|p| p.id() == id))
+            .collect();
+        let first = each
+            .iter()
+            .flatten()
+            .next()
+            .copied()
+            .expect("one some reading holds");
+        out.push(if each.iter().all(|p| *p == Some(first)) {
+            first.clone()
+        } else {
+            first.unsure()
         });
     }
     out
@@ -476,8 +563,12 @@ fn merged(answers: &[Answer]) -> Vec<Proposal> {
 fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     let request = serde_json::to_vec(&(room.as_str(), question)).expect("a question serializes");
     let read = read(slice, room, at, &question.lend);
+    let mut unreadable = Vec::new();
     let (verdict, offer, basis, recheck, detail) = match read {
-        Err((verdict, detail)) => (verdict, None, Vec::new(), Recheck::OnSourceChange, detail),
+        Err((verdict, detail, rules)) => {
+            unreadable = rules;
+            (verdict, None, Vec::new(), Recheck::OnSourceChange, detail)
+        }
         Ok((agreed, terms)) => {
             let values: Vec<_> = terms.iter().map(|(t, _)| t.clone()).collect();
             let n = narrow(&question.offer, &question.lend, &values);
@@ -504,7 +595,14 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         _ if question.operation.is_some() => Verdict::Unknown(Reason::Unsupported),
         _ => verdict,
     };
-    let (adoption, proposals) = proposals(slice, room, at);
+    if verdict != Verdict::Refused(Reason::Unreadable) {
+        unreadable.clear();
+    }
+    let Record {
+        adoption,
+        procedure,
+        proposals,
+    } = record(slice, room, at);
     // A hole in a chain of a house that writes rules may hide the agreement itself, or an earlier one.
     let adoption = match adoption {
         _ if !slice.complete && !slice.acts.is_empty() => Adoption::CantTell {
@@ -523,7 +621,9 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         recheck,
         deadline: waits.filter_map(|p| p.deadline).min(),
         adoption,
+        procedure,
         proposals,
+        unreadable,
         detail,
     }
 }
@@ -541,8 +641,16 @@ fn named(a: &Act) -> Option<&str> {
     })
 }
 
-/// Whether the house agreed to set limits, and each lend rule written by `at` with what the house has done with it.
-fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Adoption, Vec<Proposal>) {
+/// What the record says of the house's arrangements at the time asked, apart from any one request.
+struct Record {
+    adoption: Adoption,
+    procedure: Option<Procedure>,
+    proposals: Vec<Proposal>,
+}
+
+/// Whether the house agreed to set limits, how it decides lend rules, and each lend rule written by `at` with what
+/// the house has done with it.
+fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
     let reading = canon_institution::adopted(&slice.acts, &slice.members, room, at);
     let adoption = match &reading {
         Ok(Adopted::Read(arrangements, _)) => Adoption::Adopted {
@@ -553,10 +661,17 @@ fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Adoption, Vec<Proposal>) 
             reason: Doubt::Unread,
         },
     };
-    let reading = match reading {
-        Ok(Adopted::Read(arrangements, institution)) => Some((arrangements.boundary, institution)),
+    let reader = match reading {
+        Ok(Adopted::Read(arrangements, institution)) => Some(Reader {
+            institution,
+            boundary: arrangements.boundary,
+        }),
         _ => None,
     };
+    let procedure = reader.as_ref().map(|r| {
+        let now = r.institution.projection().procedure_at(Some(room), at);
+        procedure(now.unwrap_or(&Ratify::Standing))
+    });
     let held = |a: &&Act| a.ts_unix <= at;
     let acts: Vec<&Act> = slice.acts.iter().filter(held).collect();
     let mut out = Vec::new();
@@ -578,7 +693,7 @@ fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Adoption, Vec<Proposal>) 
         let placed = acts.iter().any(|s| {
             matches!(&s.kind, ActKind::Scoped { commitment, scope } if *commitment == c.id && scope == room)
         });
-        let mut p = Proposal {
+        let fresh = Proposal {
             rule: c.id.to_string(),
             by: key(&c.actor),
             terms: terms.clone().flatten(),
@@ -589,33 +704,107 @@ fn proposals(slice: &Slice, room: &Scope, at: i64) -> (Adoption, Vec<Proposal>) 
             electorate: Vec::new(),
             unanswered: Vec::new(),
         };
-        let why = match (&terms, placed, &reading) {
-            (None, _, _) if values.is_empty() => Some(Why::Unfinished),
-            (None, _, _) => Some(Why::Mismatch),
-            (Some(None), _, _) => Some(Why::Unsupported),
-            (_, false, _) => Some(Why::Unfinished),
-            (_, _, None) => Some(Why::NotOptedIn),
-            (_, _, Some((boundary, _))) if c.ts_unix <= *boundary => Some(Why::TooEarly),
+        // What its value lacks, apart from whether the house agreed it.
+        let bad = match &terms {
+            None if values.is_empty() => Some(Why::Unfinished),
+            None => Some(Why::Mismatch),
+            Some(None) => Some(Why::Unsupported),
+            Some(Some(_)) => None,
+        };
+        let why = match (placed, &reader) {
+            (false, _) => Some(Why::Unfinished),
+            (_, None) => Some(Why::NotOptedIn),
+            (_, Some(r)) if c.ts_unix <= r.boundary => Some(Why::TooEarly),
             _ => None,
         };
-        if let (None, Some((_, institution))) = (why, &reading) {
-            judged(&mut p, c, room, at, (institution, &acts));
-        } else {
-            p.state = State::NotInEffect(why.unwrap_or(Why::Unfinished));
+        let mut p = fresh.clone();
+        match (why, &reader) {
+            (None, Some(r)) => {
+                judged(&mut p, c, room, at, (r, &acts));
+                // Agreed, it shuts what it names though no surface can follow it; anything else it never was.
+                p = match bad {
+                    Some(bad) if p.state == State::Agreed => Proposal {
+                        state: State::AgreedUnfollowable(bad),
+                        ..p
+                    },
+                    Some(bad) => Proposal {
+                        state: State::NotInEffect(bad),
+                        ..fresh
+                    },
+                    None => p,
+                };
+            }
+            _ => p.state = State::NotInEffect(bad.or(why).unwrap_or(Why::Unfinished)),
         }
         out.push(p);
     }
-    (adoption, out)
+    Record {
+        adoption,
+        procedure,
+        proposals: out,
+    }
+}
+
+/// `r`, canon's procedure, as a surface says it.
+fn procedure(r: &Ratify) -> Procedure {
+    let n = |x: usize| u32::try_from(x).unwrap_or(u32::MAX);
+    match r {
+        Ratify::Standing => Procedure::Standing,
+        Ratify::Joint { holders } => Procedure::Joint {
+            people: holders.iter().filter_map(|h| key(h)).collect(),
+        },
+        Ratify::Threshold { approve, block } => Procedure::Threshold {
+            approve: n(*approve),
+            block: n(*block),
+        },
+        Ratify::Majority => Procedure::Majority,
+        Ratify::Unanimous => Procedure::Unanimous,
+        Ratify::Share(bar) => Procedure::Share {
+            numerator: bar.numerator(),
+            denominator: bar.denominator(),
+            more_than: bar.more_than(),
+        },
+        Ratify::Consent { days } => Procedure::Consent { days: *days },
+        Ratify::Twice { each, between } => Procedure::Twice {
+            each: Box::new(procedure(each)),
+            between: match between {
+                Between::Days { days } => Gap::Days { days: *days },
+                Between::Turnover => Gap::Turnover,
+            },
+        },
+    }
+}
+
+/// Canon's reading of a house that agreed to set limits, from when it did.
+struct Reader {
+    institution: Box<Institution>,
+    boundary: i64,
+}
+
+/// Who of `electorate` hasn't answered `id`, `writer`'s: people only, by actor.
+fn waiting<'a>(
+    electorate: &BTreeSet<&'a str>,
+    writer: &str,
+    id: &ActId,
+    acts: &[&Act],
+) -> Vec<&'a str> {
+    let answered: BTreeSet<&str> = (acts.iter())
+        .filter_map(|a| match &a.kind {
+            ActKind::Position { about, .. } if about == id.as_str() => Some(a.actor.as_str()),
+            _ => None,
+        })
+        .collect();
+    let waits = |a: &&&str| **a != writer && !answered.contains(**a) && key(a).is_some();
+    electorate.iter().filter(waits).copied().collect()
+}
+
+fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
+    actors.into_iter().filter_map(|a| key(a)).collect()
 }
 
 /// `p`, the lend rule `c`, as canon's institution reader holds it at `at`.
-fn judged(
-    p: &mut Proposal,
-    c: &Act,
-    room: &Scope,
-    at: i64,
-    (institution, acts): (&canon_institution::Institution, &[&Act]),
-) {
+fn judged(p: &mut Proposal, c: &Act, room: &Scope, at: i64, (reader, acts): (&Reader, &[&Act])) {
+    let institution = &reader.institution;
     let projection = institution.projection();
     let decision = institution.decisions().iter().find(|d| *d.source() == c.id);
     p.filed = decision.map(|d| d.filed);
@@ -638,22 +827,12 @@ fn judged(
         return;
     };
     let electorate = projection.holders_at(Some(room), filed);
-    p.electorate = electorate.iter().filter_map(|a| key(a)).collect();
+    p.electorate = keys(&electorate);
     if p.state != State::Proposed {
         return;
     }
-    let answered: BTreeSet<&str> = (acts.iter())
-        .filter_map(|a| match &a.kind {
-            ActKind::Position { about, .. } if about == c.id.as_str() => Some(a.actor.as_str()),
-            _ => None,
-        })
-        .collect();
-    let waiting = |a: &&&str| **a != c.actor && !answered.contains(**a);
-    p.unanswered = electorate
-        .iter()
-        .filter(waiting)
-        .filter_map(|a| key(a))
-        .collect();
+    let pool = waiting(&electorate, &c.actor, &c.id, acts);
+    p.unanswered = keys(&pool);
     let procedure = projection.procedure_at(Some(room), filed);
     let ends = procedure.map(|r| canon_institution::waits(r, filed, institution.effects()));
     p.deadline = ends.into_iter().flatten().filter(|t| *t > at).min();
@@ -698,7 +877,9 @@ pub fn decide_json(input: &str) -> String {
             adoption: Adoption::CantTell {
                 reason: Doubt::Unread,
             },
+            procedure: None,
             proposals: Vec::new(),
+            unreadable: Vec::new(),
             detail,
         },
     };

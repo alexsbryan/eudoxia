@@ -32,6 +32,9 @@
           "cy-key"
         ]
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -240,6 +243,9 @@
           "cy-key"
         ]
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -447,6 +453,9 @@
           "cy-key"
         ]
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -652,6 +661,9 @@
           "bo-key",
           "cy-key"
         ]
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -862,6 +874,9 @@
           "cy-key"
         ]
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -1070,6 +1085,9 @@
           "cy-key"
         ]
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -1254,6 +1272,9 @@
       "deadline": null,
       "evidence": "3bada7690d554f7e8a6ca2be57f62761ae12db35c368162c69636eac4747d80d",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [],
       "recheck": "on_source_change",
       "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
@@ -1369,16 +1390,23 @@
       "deadline": null,
       "evidence": "8b66f985ffcb4995f748e03c1d53a2964eb715b8c3251e0235660c87fb415c8f",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
           "deadline": null,
-          "electorate": [],
-          "filed": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
           "rule": "can-e04a1ecdac51",
-          "since": null,
+          "since": 1400,
           "state": {
-            "state": "not_in_effect",
+            "state": "agreed_unfollowable",
             "why": "unfinished"
           },
           "terms": null,
@@ -1527,16 +1555,23 @@
       "deadline": null,
       "evidence": "217e30b4c50804f55de32ef33397cefc7ed22893632aa4c77365d0ddd36d247a",
       "offer": null,
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
           "deadline": null,
-          "electorate": [],
-          "filed": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
           "rule": "can-985e230d0318",
-          "since": null,
+          "since": 1400,
           "state": {
-            "state": "not_in_effect",
+            "state": "agreed_unfollowable",
             "why": "unsupported"
           },
           "terms": null,
@@ -1545,6 +1580,9 @@
       ],
       "recheck": "on_source_change",
       "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "unreadable": [
+        "can-985e230d0318"
+      ],
       "verdict": {
         "reason": "unreadable",
         "verdict": "refused"
@@ -1701,16 +1739,23 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
           "deadline": null,
-          "electorate": [],
-          "filed": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
           "rule": "can-6c6c24c56838",
-          "since": null,
+          "since": 1400,
           "state": {
-            "state": "not_in_effect",
+            "state": "agreed_unfollowable",
             "why": "unsupported"
           },
           "terms": null,
@@ -2033,6 +2078,9 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "rule": "majority"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -2217,6 +2265,9 @@
         "limit": 3,
         "longest": null,
         "members": null
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {
@@ -2467,6 +2518,10 @@
         "longest": null,
         "members": null
       },
+      "procedure": {
+        "days": 1,
+        "rule": "consent"
+      },
       "proposals": [
         {
           "by": "ana-key",
@@ -2651,6 +2706,9 @@
         "limit": 5,
         "longest": null,
         "members": null
+      },
+      "procedure": {
+        "rule": "majority"
       },
       "proposals": [
         {

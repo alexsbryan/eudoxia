@@ -6,7 +6,8 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Adoption, Answer, Doubt, Field, LEND_TERMS, Reason, State, Verdict, Why, decide_json,
+    Adoption, Answer, Doubt, Field, LEND_TERMS, Procedure, Proposal, Reason, State, Verdict, Why,
+    decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -135,13 +136,14 @@ fn limit(a: &Answer) -> Option<u16> {
     a.offer.as_ref().and_then(|o| o.limit).map(|l| l.get())
 }
 fn state(a: &Answer, rule: &str) -> State {
+    proposal(a, rule).state
+}
+fn proposal<'a>(a: &'a Answer, rule: &str) -> &'a Proposal {
     a.proposals
         .iter()
         .find(|p| p.rule == rule)
         .expect("its rule")
-        .state
 }
-
 type Cases = Vec<(String, Value, Answer)>;
 
 /// The reviewer's 13 page inputs (svrngs apps/canon/lends.test.mjs): a rule on films placed after it was written,
@@ -303,6 +305,8 @@ fn door() -> Cases {
         missing.input(1500, ana(), None),
         &|a| {
             assert_eq!(a.verdict, Verdict::Unknown(Reason::Missing));
+            // Agreed, and it keeps films shut: never said as not in effect.
+            assert_eq!(state(a, &id), State::AgreedUnfollowable(Why::Unfinished));
         },
     );
     for (name, lend, want) in [
@@ -322,7 +326,14 @@ fn door() -> Cases {
         h.put(agree(&id), 1400, "bo");
         case(name, h.input(1500, ana(), None), &|a| {
             assert_eq!(a.verdict, want);
-            assert_eq!(state(a, &id), State::NotInEffect(Why::Unsupported));
+            // Agreed, it shuts the lend it names, so it is never said as not in effect.
+            assert_eq!(state(a, &id), State::AgreedUnfollowable(Why::Unsupported));
+            let named = if lend == "films" {
+                vec![id.clone()]
+            } else {
+                vec![]
+            };
+            assert_eq!(a.unreadable, named, "the rule a refusal stands on, named");
         });
     }
     let mut not_yet = House::majority();
@@ -337,6 +348,7 @@ fn door() -> Cases {
                 (Verdict::Permitted, Some(5), Adoption::NotAdopted)
             );
             assert_eq!(state(a, &id), State::NotInEffect(Why::NotOptedIn));
+            assert_eq!(a.procedure, None);
         },
     );
     let mut early = House::majority();
@@ -371,6 +383,7 @@ fn door() -> Cases {
         &|a| {
             assert_eq!(state(a, &old), State::NotInEffect(Why::Superseded));
             assert_eq!((state(a, &new), limit(a)), (State::Agreed, Some(3)));
+            assert_eq!(a.procedure, Some(Procedure::Majority));
         },
     );
     let mut turned = House::consent();
@@ -384,6 +397,7 @@ fn door() -> Cases {
                 (state(a, &id), limit(a)),
                 (State::NotInEffect(Why::Refused), Some(5))
             );
+            assert_eq!(a.procedure, Some(Procedure::Consent { days: 1 }));
         },
     );
     let mut wrong = House::majority();

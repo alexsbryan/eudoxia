@@ -474,6 +474,13 @@ cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test)
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",
            "    #[default]\n    WithEachChange,\n    /// Holding", "    WithEachChange,\n    #[default]\n    /// Holding", "conformance",
            "taking_a_role_up_answers_as_the_vectors_say")]
+# Core RBAC as a conservative extension: decide against an independent reference on every small state.
+rbac = "decide_is_core_rbac_on_every_small_state_up_to_renaming"
+cases += [(f"core rbac: {label}", decide, needle, replacement, "core_rbac", rbac) for label, needle, replacement in [
+    ("a role's grant on another lend counts here", "let here = |t: &Terms| t.sets(lend, thing) == Some(true);",
+     "let here = |t: &Terms| t.sets(lend, thing) == Some(true) || t.office.is_some();"),
+    ("a session's roles not judged whole", "if !each.iter().any(Result::is_ok) {", "if false && !each.iter().any(Result::is_ok) {"),
+]]
 house = "community/src/lend/house.rs"
 cases += [(f"decide: {label}", house, needle, replacement, "conformance", "the_access_model_answers_as_the_vectors_say") for label, needle, replacement in [
     ("a value naming a thing matched by its name", "(Some(t), Some(q)) => Some(t == q),",
@@ -554,7 +561,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "conformance") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "conformance", "core_rbac") or name == "src/canon.rs" or test == canon_only
         # The chain's tests take canon through the community package's own dev-dependency on the kernel.
         features = [] if suite in ("chain", "members") else ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None

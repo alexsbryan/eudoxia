@@ -37,3 +37,7 @@ all = "warn"
 [[test]]
 name = "conformance"
 required-features = ["canon"]
+
+[[test]]
+name = "core_rbac"
+required-features = ["canon"]

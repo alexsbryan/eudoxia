@@ -29,6 +29,13 @@
             "cy-key"
           ],
           "filed": 1301,
+          "needs": {
+            "from": [
+              "bo-key",
+              "cy-key"
+            ],
+            "yeses": 1
+          },
           "rule": "can-6f6422984aa1",
           "since": null,
           "state": {

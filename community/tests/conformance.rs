@@ -6,8 +6,8 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Adoption, Answer, Doubt, Field, LEND_TERMS, Procedure, Proposal, Reason, State, Verdict, Why,
-    decide_json,
+    Adoption, Answer, Doubt, Field, LEND_TERMS, Needs, Procedure, Proposal, Reason, Refusal, State,
+    Turned, Verdict, Why, decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -144,6 +144,26 @@ fn proposal<'a>(a: &'a Answer, rule: &str) -> &'a Proposal {
         .find(|p| p.rule == rule)
         .expect("its rule")
 }
+fn keys(people: &[&str]) -> Vec<String> {
+    people.iter().map(|p| format!("{p}-key")).collect()
+}
+fn needs(yeses: u32, from: &[&str]) -> Option<Needs> {
+    Some(Needs {
+        yeses,
+        from: keys(from),
+    })
+}
+fn refused(why: Turned, by: &[&str], at: i64) -> Option<Refusal> {
+    Some(Refusal {
+        why,
+        by: keys(by),
+        at,
+    })
+}
+fn against(about: &str) -> Value {
+    json!({"op":"position","about":about,"pull":"against","because":""})
+}
+
 type Cases = Vec<(String, Value, Answer)>;
 
 /// The reviewer's 13 page inputs (svrngs apps/canon/lends.test.mjs): a rule on films placed after it was written,
@@ -382,6 +402,7 @@ fn door() -> Cases {
         changed.input(1700, ana(), None),
         &|a| {
             assert_eq!(state(a, &old), State::NotInEffect(Why::Superseded));
+            assert_eq!(proposal(a, &old).replaced_by.as_deref(), Some(new.as_str()));
             assert_eq!((state(a, &new), limit(a)), (State::Agreed, Some(3)));
             assert_eq!(a.procedure, Some(Procedure::Majority));
         },
@@ -396,6 +417,10 @@ fn door() -> Cases {
             assert_eq!(
                 (state(a, &id), limit(a)),
                 (State::NotInEffect(Why::Refused), Some(5))
+            );
+            assert_eq!(
+                proposal(a, &id).refused,
+                refused(Turned::Objection, &["cy"], 1400)
             );
             assert_eq!(a.procedure, Some(Procedure::Consent { days: 1 }));
         },
@@ -742,6 +767,82 @@ fn the_unsure_cases_answer_as_the_vectors_say() {
     check("unsure", unsure());
 }
 
+/// What a surface says of the house's own arrangements (HOUSE_ACCESS_WORK "What decide() doesn't give yet"): how it
+/// decides, who turned a rule down, and how many more yeses carry one, from whom.
+fn arrangements() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let mut h = House::majority();
+    let rule = h.propose(json!({"at_once":2}), 1300, 1300, None);
+    case(
+        "a rule nobody has answered: one more yes, from either",
+        h.input(1350, ana(), None),
+        &|a| {
+            assert_eq!(proposal(a, &rule).needs, needs(1, &["bo", "cy"]));
+        },
+    );
+    h.put(against(&rule), 1400, "bo");
+    case(
+        "a rule one person said no to: one more yes, from the other",
+        h.input(1450, ana(), None),
+        &|a| {
+            let p = proposal(a, &rule);
+            assert_eq!(
+                (p.state, &p.unanswered, &p.needs),
+                (State::Proposed, &keys(&["cy"]), &needs(1, &["cy"]))
+            );
+        },
+    );
+    h.put(against(&rule), 1500, "cy");
+    case(
+        "a rule most of the house said no to",
+        h.input(1600, ana(), None),
+        &|a| {
+            let p = proposal(a, &rule);
+            assert_eq!(
+                (p.state, &p.refused, &p.needs),
+                (
+                    State::NotInEffect(Why::Refused),
+                    &refused(Turned::CantCarry, &["bo", "cy"], 1500),
+                    &None
+                )
+            );
+        },
+    );
+    // Lend rules decided jointly by bo and cy: both yeses, from them alone.
+    let mut h = House::new(json!({"rule":"joint","holders":["human:bo-key","human:cy-key"]}));
+    let rule = h.propose(json!({"at_once":2}), 1300, 1300, None);
+    case(
+        "a rule two named people decide: two more yeses, from them",
+        h.input(1400, ana(), None),
+        &|a| {
+            let joint = Procedure::Joint {
+                people: keys(&["bo", "cy"]),
+            };
+            assert_eq!(a.procedure, Some(joint));
+            assert_eq!(proposal(a, &rule).needs, needs(2, &["bo", "cy"]));
+        },
+    );
+    h.put(agree(&rule), 1400, "bo");
+    case(
+        "the same, once one of them said yes",
+        h.input(1500, ana(), None),
+        &|a| {
+            assert_eq!(proposal(a, &rule).needs, needs(1, &["cy"]));
+        },
+    );
+    out
+}
+
+#[test]
+fn the_arrangements_answer_as_the_vectors_say() {
+    check("arrangements", arrangements());
+}
+
 #[test]
 fn the_doors_cases_answer_as_the_vectors_say() {
     check("door", door());
@@ -759,6 +860,7 @@ fn an_answer_reads_back_as_itself() {
         .chain(door())
         .chain(airlock())
         .chain(unsure())
+        .chain(arrangements())
     {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);

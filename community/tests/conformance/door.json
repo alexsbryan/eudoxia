@@ -2279,6 +2279,7 @@
             "cy-key"
           ],
           "filed": 1300,
+          "replaced_by": "can-1da3867c59f8",
           "rule": "can-e04a1ecdac51",
           "since": 1400,
           "state": {
@@ -2532,6 +2533,13 @@
             "cy-key"
           ],
           "filed": 1300,
+          "refused": {
+            "at": 1400,
+            "by": [
+              "cy-key"
+            ],
+            "why": "objection"
+          },
           "rule": "can-e04a1ecdac51",
           "since": null,
           "state": {

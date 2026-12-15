@@ -15,11 +15,11 @@
 use super::{Field, LEND_TERMS, Offer, Terms, narrow};
 use alloc::{
     boxed::Box,
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
     vec::Vec,
 };
-use canon_core::{Act, ActId, ActKind, Between, Ratify, Scope, Status};
+use canon_core::{Act, ActId, ActKind, Between, Effect, Log, Projection, Ratify, Scope, Status};
 use canon_institution::{AdmissionState, Adopted, Institution};
 use eudoxia::Recheck;
 use eudoxia::canon::{Agreed, CanonError, agreed, pin};
@@ -254,6 +254,36 @@ pub enum Gap {
     Turnover,
 }
 
+/// How many more yeses carry something waiting, and whose yes can be one of them: given only where yeses alone can
+/// carry it now (not a wait, nor a second vote's gap).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Needs {
+    pub yeses: u32,
+    pub from: Vec<String>,
+}
+
+/// Why the house turned something down: one closed set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Turned {
+    /// One person's objection decided it.
+    Objection,
+    /// Enough of those who decide said no, or stopped deciding, that it can no longer carry.
+    CantCarry,
+    /// Nobody decided the room when it was put.
+    NobodyDecides,
+}
+
+/// Who turned it down, by first key, when, and why: the objector, or those of its deciders who said no.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Refusal {
+    pub why: Turned,
+    pub by: Vec<String>,
+    pub at: i64,
+}
+
 /// One lend rule as the house's record holds it at the time asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -275,6 +305,15 @@ pub struct Proposal {
     pub electorate: Vec<String>,
     /// Who of them hasn't answered, while it waits; House rules answers are public to the house.
     pub unanswered: Vec<String>,
+    /// How many more yeses carry it, while it waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<Needs>,
+    /// Who turned it down and why, when the house did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Refusal>,
+    /// The rule that replaced it, by id, when one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<String>,
 }
 
 /// The field a rule holds.
@@ -526,6 +565,9 @@ impl Each for Proposal {
             deadline: None,
             electorate: Vec::new(),
             unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+            replaced_by: None,
             ..self.clone()
         }
     }
@@ -662,10 +704,9 @@ fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
         },
     };
     let reader = match reading {
-        Ok(Adopted::Read(arrangements, institution)) => Some(Reader {
-            institution,
-            boundary: arrangements.boundary,
-        }),
+        Ok(Adopted::Read(arrangements, institution)) => {
+            Some(Reader::new(slice, arrangements.boundary, institution))
+        }
         _ => None,
     };
     let procedure = reader.as_ref().map(|r| {
@@ -703,6 +744,9 @@ fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
             deadline: None,
             electorate: Vec::new(),
             unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+            replaced_by: None,
         };
         // What its value lacks, apart from whether the house agreed it.
         let bad = match &terms {
@@ -775,10 +819,148 @@ fn procedure(r: &Ratify) -> Procedure {
     }
 }
 
-/// Canon's reading of a house that agreed to set limits, from when it did.
+/// Each requirement canon judged a request under, from its own record of its decisions: the room, its procedure,
+/// and the refusal (when, by whom: an actor, or none), if it refused.
+type Required = Vec<(Option<Scope>, Ratify, Option<(i64, String)>)>;
+
+/// Canon's reading of a house that agreed to set limits, and what asking it what more yeses would do takes.
 struct Reader {
     institution: Box<Institution>,
     boundary: i64,
+    required: BTreeMap<String, Required>,
+    /// The acts canon counted and the effects it applied, keys aside: a yes nobody wrote has no signature, and a
+    /// key decides nothing else.
+    log: Vec<Act>,
+    effects: Vec<Effect>,
+}
+
+impl Reader {
+    fn new(slice: &Slice, boundary: i64, institution: Box<Institution>) -> Self {
+        let json = institution.to_json();
+        let decisions = json["admissions"].as_array().into_iter().flatten();
+        let required = decisions.filter_map(|d| {
+            let each = d["requirements"].as_array()?.iter().map(|r| {
+                let v = &r["verdict"];
+                let by = || Some((v["at"].as_i64()?, v["by"].as_str()?.to_string()));
+                let refused = if v["verdict"] == "refused" {
+                    Some(by()?)
+                } else {
+                    None
+                };
+                let scope = r["scope"].as_str().and_then(Scope::new);
+                Some((
+                    scope,
+                    serde_json::from_value(r["rule"].clone()).ok()?,
+                    refused,
+                ))
+            });
+            Some((
+                d["source"].as_str()?.to_string(),
+                each.collect::<Option<_>>()?,
+            ))
+        });
+        let required = required.collect();
+        let log: Vec<Act> = (counted(slice).into_iter())
+            .filter(|a| !matches!(a.kind, ActKind::Key { .. }))
+            .collect();
+        let kept = |e: &&Effect| log.iter().any(|a| a.id == e.source);
+        let effects = institution.effects().iter().filter(kept).cloned().collect();
+        Self {
+            institution,
+            boundary,
+            required,
+            log,
+            effects,
+        }
+    }
+
+    /// Whether yeses now from `yes` would carry `put`, filed at `filed`, under every requirement canon judged it by.
+    fn carries(
+        &self,
+        (put, filed): (&Act, i64),
+        required: &Required,
+        yes: &[&str],
+        at: i64,
+    ) -> bool {
+        let (mut acts, mut effects) = (self.log.clone(), self.effects.clone());
+        for who in yes {
+            let a = Act::new(toward(&put.id), at, *who);
+            effects.push(Effect {
+                source: a.id.clone(),
+                effective_at: at,
+            });
+            acts.push(a);
+        }
+        let Ok(view) = Projection::from_effects(&Log::from_acts(acts), &effects, at) else {
+            return false;
+        };
+        required.iter().all(|(scope, rule, _)| {
+            let p = canon_core::Proposal {
+                id: &put.id,
+                scope: scope.as_ref(),
+                at: filed,
+                actor: &put.actor,
+            };
+            matches!(
+                view.ratify_under(rule, &p, at),
+                canon_core::Verdict::Ratified { .. }
+            )
+        })
+    }
+}
+
+/// The acts of `slice` whose signatures canon counts.
+fn counted(slice: &Slice) -> Vec<Act> {
+    let all: Vec<Act> = slice.members.iter().chain(&slice.acts).cloned().collect();
+    let unverified = canon_core::sign::verify(&all).unverified;
+    let counts = |a: &Act| !unverified.iter().any(|(id, _)| *id == a.id);
+    all.into_iter().filter(counts).collect()
+}
+
+/// A yes to `id`, as one nobody has written yet would be.
+fn toward(id: &ActId) -> ActKind {
+    ActKind::Position {
+        about: id.to_string(),
+        citing: None,
+        pull: canon_core::Pull::Toward,
+        because: String::new(),
+    }
+}
+
+/// Most people whose yeses are asked after: past it, how many more yeses carry something isn't said.
+const ASKED: usize = 32;
+
+/// How many more yeses from `pool` carry something, by `carries`, and whose: none if all of theirs wouldn't.
+fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
+    if pool.is_empty() || pool.len() > ASKED || !carries(pool) {
+        return None;
+    }
+    // The fewest that carry it: each left out while the rest still would.
+    let mut fewest = pool.to_vec();
+    for p in pool {
+        let less: Vec<&str> = fewest.iter().copied().filter(|x| x != p).collect();
+        if carries(&less) {
+            fewest = less;
+        }
+    }
+    if fewest.is_empty() {
+        return None;
+    }
+    // Whose yes can be one of so few: one of them, or anyone who carries it in one's place.
+    let swap = |p: &str| {
+        let with = |q: &str| -> Vec<&str> {
+            fewest
+                .iter()
+                .map(|x| if *x == q { p } else { *x })
+                .collect()
+        };
+        fewest.iter().any(|q| carries(&with(q)))
+    };
+    let from = pool.iter().filter(|p| fewest.contains(p) || swap(p));
+    Some(Needs {
+        yeses: u32::try_from(fewest.len()).unwrap_or(u32::MAX),
+        from: from.filter_map(|p| key(p)).collect(),
+    })
 }
 
 /// Who of `electorate` hasn't answered `id`, `writer`'s: people only, by actor.
@@ -802,6 +984,47 @@ fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
     actors.into_iter().filter_map(|a| key(a)).collect()
 }
 
+/// Who turned `id` down and why, from canon's refusal `(at, by)`: the objector it names, or else those of
+/// `electorate` who said no.
+fn refusal(
+    (at, by): &(i64, String),
+    electorate: &BTreeSet<&str>,
+    id: &ActId,
+    acts: &[&Act],
+) -> Refusal {
+    if let Some(by) = key(by) {
+        return Refusal {
+            why: Turned::Objection,
+            by: alloc::vec![by],
+            at: *at,
+        };
+    }
+    let against = |a: &&&Act| match &a.kind {
+        ActKind::Position { about, pull, .. } => {
+            about == id.as_str()
+                && *pull == canon_core::Pull::Against
+                && electorate.contains(a.actor.as_str())
+        }
+        _ => false,
+    };
+    let mut by: Vec<String> = acts
+        .iter()
+        .filter(against)
+        .filter_map(|a| key(&a.actor))
+        .collect();
+    by.sort();
+    by.dedup();
+    Refusal {
+        why: if electorate.is_empty() {
+            Turned::NobodyDecides
+        } else {
+            Turned::CantCarry
+        },
+        by,
+        at: *at,
+    }
+}
+
 /// `p`, the lend rule `c`, as canon's institution reader holds it at `at`.
 fn judged(p: &mut Proposal, c: &Act, room: &Scope, at: i64, (reader, acts): (&Reader, &[&Act])) {
     let institution = &reader.institution;
@@ -820,6 +1043,9 @@ fn judged(p: &mut Proposal, c: &Act, room: &Scope, at: i64, (reader, acts): (&Re
         (_, Some(_)) => State::Agreed,
         (_, None) => State::NotInEffect(Why::OutsideRoom),
     };
+    if let Some(Status::Superseded { by }) = status {
+        p.replaced_by = Some(by.to_string());
+    }
     let Some(filed) = p
         .filed
         .filter(|_| decision.is_some_and(|d| d.unsupported().is_none()))
@@ -828,11 +1054,17 @@ fn judged(p: &mut Proposal, c: &Act, room: &Scope, at: i64, (reader, acts): (&Re
     };
     let electorate = projection.holders_at(Some(room), filed);
     p.electorate = keys(&electorate);
+    let required = reader.required.get(c.id.as_str());
+    if p.state == State::NotInEffect(Why::Refused) {
+        let by = required.into_iter().flatten().find_map(|x| x.2.as_ref());
+        p.refused = by.map(|by| refusal(by, &electorate, &c.id, acts));
+    }
     if p.state != State::Proposed {
         return;
     }
     let pool = waiting(&electorate, &c.actor, &c.id, acts);
     p.unanswered = keys(&pool);
+    p.needs = required.and_then(|req| needs(&pool, |yes| reader.carries((c, filed), req, yes, at)));
     let procedure = projection.procedure_at(Some(room), filed);
     let ends = procedure.map(|r| canon_institution::waits(r, filed, institution.effects()));
     p.deadline = ends.into_iter().flatten().filter(|t| *t > at).min();

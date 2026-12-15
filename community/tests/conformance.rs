@@ -2161,6 +2161,134 @@ fn access_model() -> Cases {
         under(&others, 1700, "dee", feature(1), &["editor", "curator"]),
         &refused(Reason::NotAppointed),
     );
+
+    // My powers stay with the catalogue I agreed to manage: Ana's films and Bo's films are two things under one name.
+    let x = json!({"owner":"ana-key","id":"catalogue-1"});
+    let y = json!({"owner":"bo-key","id":"catalogue-7"});
+    let x_again = json!({"owner":"ana-key","id":"catalogue-2"});
+    let of = |mut input: Value, name: &str, thing: Option<&Value>| {
+        input["question"]["lend"] = json!(name);
+        if let Some(t) = thing {
+            input["question"]["thing"] = t.clone();
+        }
+        input
+    };
+    let mut kept = curators();
+    let mut office = office_of("curator", &["feature"]);
+    office["thing"] = x.clone();
+    let curator = carried(&mut kept, office, 1300, None);
+    let kim_c = carried(
+        &mut kept,
+        appoint_to("curator", "kim", &curator),
+        1400,
+        None,
+    );
+    let edit = |name: &str, thing: Option<&Value>| {
+        of(
+            under(&kept, 1500, "kim", feature(1), &["curator"]),
+            name,
+            thing,
+        )
+    };
+    case(
+        "identity: Kim's edit on Ana's films",
+        edit("films", Some(&x)),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "identity: Kim's edit on Bo's films, the same name",
+        edit("films", Some(&y)),
+        &|a| assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsupported)),
+    );
+    case(
+        "identity: Kim's edit on Ana's films renamed",
+        edit("cinema", Some(&x)),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "identity: Kim's edit on a new catalogue Ana put in its place, the same name",
+        edit("films", Some(&x_again)),
+        &|a| assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsupported)),
+    );
+    case(
+        "identity: Kim's edit, the surface saying no identity",
+        edit("films", None),
+        &|a| assert_eq!(a.verdict, Verdict::Unknown(Reason::Unidentified)),
+    );
+    let mut lender = of(under(&kept, 1500, "kim", feature(1), &[]), "films", None);
+    lender["question"]["who"] = json!("lender");
+    case(
+        "identity: Ana's own use, the surface saying no identity",
+        lender,
+        &|a| assert_eq!(a.verdict, Verdict::Inapplicable),
+    );
+    // A narrowing by identity holds for that thing alone, under any name; one this build can't read shuts only it.
+    let mut fewer = json!({"at_once":2});
+    fewer["thing"] = x.clone();
+    fewer["lend"] = json!("films");
+    carried(&mut kept, fewer, 1600, None);
+    let mut odd = json!({"lend":"films","guests":false,"spin":1});
+    odd["thing"] = y.clone();
+    let odd = carried(&mut kept, odd, 1700, None);
+    let watching = |name: &str, thing: &Value| {
+        let mut input = of(watch(&kept, 1800, "kim"), name, Some(thing));
+        input["slice"]["members"] = json!(members(&["ana", "bo", "cy", "kim", "dee"]));
+        input
+    };
+    case(
+        "identity: Kim watches Ana's films, two at once",
+        watching("films", &x),
+        &|a| assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(2))),
+    );
+    case(
+        "identity: Kim watches Ana's films renamed, two at once",
+        watching("cinema", &x),
+        &|a| assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(2))),
+    );
+    case(
+        "identity: Kim watches Bo's films, a rule for it this build can't read",
+        watching("films", &y),
+        &|a| {
+            assert_eq!(a.verdict, Verdict::Refused(Reason::Unreadable));
+            assert_eq!(a.unreadable, vec![odd.clone()]);
+        },
+    );
+    // A decision made by name keeps its name-wide scope: every thing lent as films, and nothing renamed away from it.
+    let mut named = curators();
+    let curator = carried(&mut named, office_of("curator", &["feature"]), 1300, None);
+    let kim_n = carried(
+        &mut named,
+        appoint_to("curator", "kim", &curator),
+        1400,
+        None,
+    );
+    let by_name = |name: &str, thing: Option<&Value>| {
+        of(
+            under(&named, 1500, "kim", feature(1), &["curator"]),
+            name,
+            thing,
+        )
+    };
+    case(
+        "by name: Kim's edit on Ana's films",
+        by_name("films", Some(&x)),
+        &on("kim", &[("curator", kim_n.clone())]),
+    );
+    case(
+        "by name: Kim's edit on Bo's films, the same name",
+        by_name("films", Some(&y)),
+        &on("kim", &[("curator", kim_n.clone())]),
+    );
+    case(
+        "by name: Kim's edit on Ana's films renamed",
+        by_name("cinema", Some(&x)),
+        &|a| assert_eq!(a.verdict, Verdict::Unknown(Reason::Unsupported)),
+    );
+    case(
+        "by name: Kim's edit, the surface saying no identity",
+        by_name("films", None),
+        &on("kim", &[("curator", kim_n.clone())]),
+    );
     out
 }
 

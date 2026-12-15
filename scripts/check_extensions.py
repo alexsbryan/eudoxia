@@ -458,11 +458,24 @@ judged = [
      "the_access_model_answers_as_the_vectors_say"),
     ("a role no office keeps said as nobody holding it", "let why = if each.is_empty() {", "let why = if false {",
      "the_access_model_answers_as_the_vectors_say"),
+    # A shared thing by its identity, never its name; a value written by name keeps its name-wide scope.
+    ("a value naming a thing, asked of a lend whose identity is unsaid, passed over",
+     "if terms.iter().any(|(t, _)| t.sets(lend, thing).is_none()) {", "if false && terms.iter().any(|(t, _)| t.sets(lend, thing).is_none()) {",
+     "the_access_model_answers_as_the_vectors_say"),
+    ("a value this build can't read for another thing shuts this one", "Some(Ok(t)) => thing.is_some_and(|q| t != *q),",
+     "Some(Ok(_)) => false,", "the_access_model_answers_as_the_vectors_say"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",
            "    #[default]\n    WithEachChange,\n    /// Holding", "    WithEachChange,\n    #[default]\n    /// Holding", "conformance",
            "taking_a_role_up_answers_as_the_vectors_say")]
+house = "community/src/lend/house.rs"
+cases += [(f"decide: {label}", house, needle, replacement, "conformance", "the_access_model_answers_as_the_vectors_say") for label, needle, replacement in [
+    ("a value naming a thing matched by its name", "(Some(t), Some(q)) => Some(t == q),",
+     "(Some(_), Some(_)) => Some(self.lend.as_deref().is_none_or(|l| l == name)),"),
+    ("a value written by name narrowed to the thing first asked of", "(None, _) => Some(self.lend.as_deref().is_none_or(|l| l == name)),",
+     "(None, q) => Some(q.is_none() && self.lend.as_deref().is_none_or(|l| l == name)),"),
+]]
 # A house's raw record read and decided as svrngs's door did (record.rs, caution.rs; ported from svrngs door/house.rs).
 record = "community/src/lend/house/record.rs"
 caution = "community/src/lend/house/caution.rs"

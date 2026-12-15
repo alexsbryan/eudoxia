@@ -18058,5 +18058,5604 @@
       }
     },
     "name": "whole set: Dee as editor and curator, Kim the curator"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "given": {
+        "active": [
+          {
+            "appointment": "can-f899a1508686",
+            "role": "curator"
+          }
+        ],
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "a5a50e537637ee4d5c6c4bc9c0c819ced3f952236f75051e8725135029fbcbed",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-f899a1508686",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-635bde1c7c42",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim's edit on Ana's films"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "436d608696f5dfa76ab9f835e40973e225e4eb0838d6d018d25bf53003beab57",
+      "verdict": {
+        "reason": "unsupported",
+        "verdict": "unknown"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-7",
+          "owner": "bo-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim's edit on Bo's films, the same name"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "given": {
+        "active": [
+          {
+            "appointment": "can-f899a1508686",
+            "role": "curator"
+          }
+        ],
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "9163cfe1db461b7f0c3db670795e0b96061e23494b3d801929d4793b46f19b35",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-f899a1508686",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-635bde1c7c42",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "cinema",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim's edit on Ana's films renamed"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "468ef5524b8be2eceaf2535cdb5cd8b0bbf766f09c3587339d5b1444309f1ed0",
+      "verdict": {
+        "reason": "unsupported",
+        "verdict": "unknown"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-2",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim's edit on a new catalogue Ana put in its place, the same name"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "56bfc0c04002a9eb898bccb4091b71386e849dc86aa6f2f661a299cb547e4856",
+      "verdict": {
+        "reason": "unidentified",
+        "verdict": "unknown"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim's edit, the surface saying no identity"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "97f78a59e01a273ece65ffc36153da588d13bbf1fdfbcb3473895823e61307af",
+      "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "4f3d68e956c92f4435848f4889253c590eb327311c1e6f6f27b9cce198dfe23d",
+      "verdict": {
+        "verdict": "inapplicable"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "who": "lender"
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Ana's own use, the surface saying no identity"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1800,
+      "basis": [
+        {
+          "field": "at_once",
+          "rule": "can-92b620996b16"
+        }
+      ],
+      "deadline": null,
+      "evidence": "22466a46ac08343c4fb12919c1d0396ac5a0dea7807c69c5381ea2cb2ac39db7",
+      "given": {
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 2,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1600,
+          "rule": "can-92b620996b16",
+          "since": 1620,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-92b620996b16",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1700,
+          "rule": "can-031d9fad3ea6",
+          "since": 1720,
+          "state": {
+            "state": "agreed_unfollowable",
+            "why": "unsupported"
+          },
+          "terms": null,
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "d711ca292f5fd0bbd9950b529265ecf7137daf698ec488d62c2b36fc4a01c10f",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-f899a1508686",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-635bde1c7c42",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1800,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-92b620996b16",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:b027509263d15131318ffc6e18d59c5044828ecaf6a899b3d283d521c219cf53",
+            "text": "A lend rule",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-92b620996b16",
+            "id": "can-4f547531106d",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-e6847f43ac0e",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-062a1fa6b6fc",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1610,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-7c4225f70b5d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1620,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-031d9fad3ea6",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:4d884ec3de3c763419aaa55e1921bdc4e754f0e7559e7157350f149ea6cdc289",
+            "text": "A lend rule",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-031d9fad3ea6",
+            "id": "can-287306b392b0",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:ana-key",
+            "guests": false,
+            "id": "can-70c080102626",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "spin": 1,
+            "thing": {
+              "id": "catalogue-7",
+              "owner": "bo-key"
+            },
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-f2ea6aa09583",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1710,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-298f8fffcee5",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1720,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim watches Ana's films, two at once"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1800,
+      "basis": [
+        {
+          "field": "at_once",
+          "rule": "can-92b620996b16"
+        }
+      ],
+      "deadline": null,
+      "evidence": "22466a46ac08343c4fb12919c1d0396ac5a0dea7807c69c5381ea2cb2ac39db7",
+      "given": {
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 2,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1600,
+          "rule": "can-92b620996b16",
+          "since": 1620,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-92b620996b16",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1700,
+          "rule": "can-031d9fad3ea6",
+          "since": 1720,
+          "state": {
+            "state": "agreed_unfollowable",
+            "why": "unsupported"
+          },
+          "terms": null,
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "830e6785be3431f132f515b1517d1b07ff370e5de9bc0c62e4a701a6037425fb",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-f899a1508686",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-635bde1c7c42",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1800,
+      "question": {
+        "lend": "cinema",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-92b620996b16",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:b027509263d15131318ffc6e18d59c5044828ecaf6a899b3d283d521c219cf53",
+            "text": "A lend rule",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-92b620996b16",
+            "id": "can-4f547531106d",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-e6847f43ac0e",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-062a1fa6b6fc",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1610,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-7c4225f70b5d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1620,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-031d9fad3ea6",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:4d884ec3de3c763419aaa55e1921bdc4e754f0e7559e7157350f149ea6cdc289",
+            "text": "A lend rule",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-031d9fad3ea6",
+            "id": "can-287306b392b0",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:ana-key",
+            "guests": false,
+            "id": "can-70c080102626",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "spin": 1,
+            "thing": {
+              "id": "catalogue-7",
+              "owner": "bo-key"
+            },
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-f2ea6aa09583",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1710,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-298f8fffcee5",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1720,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim watches Ana's films renamed, two at once"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1800,
+      "basis": [],
+      "deadline": null,
+      "evidence": "22466a46ac08343c4fb12919c1d0396ac5a0dea7807c69c5381ea2cb2ac39db7",
+      "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-635bde1c7c42",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-635bde1c7c42",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-f899a1508686",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-f899a1508686",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1600,
+          "rule": "can-92b620996b16",
+          "since": 1620,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-92b620996b16",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1700,
+          "rule": "can-031d9fad3ea6",
+          "since": 1720,
+          "state": {
+            "state": "agreed_unfollowable",
+            "why": "unsupported"
+          },
+          "terms": null,
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "b25c07c5af7e4bce4ac8ff7788955797522e92b7b60b477fd5056277a41c4a6d",
+      "unreadable": [
+        "can-031d9fad3ea6"
+      ],
+      "verdict": {
+        "reason": "unreadable",
+        "verdict": "refused"
+      }
+    },
+    "input": {
+      "at": 1800,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "thing": {
+          "id": "catalogue-7",
+          "owner": "bo-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-635bde1c7c42",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:0e9c493500c466c5d1fc3b0949be46cb1e26dce13e916d7234c2160596997fc7",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-635bde1c7c42",
+            "id": "can-ea71d8d9bd18",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:ana-key",
+            "id": "can-4513a312ab62",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a56c193bd95f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-635bde1c7c42",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2059c0dc7f9b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-f899a1508686",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:ab12d54351e2301c15e5bfaa64af3ef315df20fcc2192d4e1044459796042590",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-f899a1508686",
+            "id": "can-dc2d60f20051",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-635bde1c7c42"
+            },
+            "id": "can-12672bd29245",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-eea763ea1112",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-f899a1508686",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-fd7e469c1635",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-92b620996b16",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:b027509263d15131318ffc6e18d59c5044828ecaf6a899b3d283d521c219cf53",
+            "text": "A lend rule",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-92b620996b16",
+            "id": "can-4f547531106d",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-e6847f43ac0e",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "thing": {
+              "id": "catalogue-1",
+              "owner": "ana-key"
+            },
+            "ts_unix": 1600,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-062a1fa6b6fc",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1610,
+            "v": 2
+          },
+          {
+            "about": "can-92b620996b16",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-7c4225f70b5d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1620,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-031d9fad3ea6",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:4d884ec3de3c763419aaa55e1921bdc4e754f0e7559e7157350f149ea6cdc289",
+            "text": "A lend rule",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-031d9fad3ea6",
+            "id": "can-287306b392b0",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:ana-key",
+            "guests": false,
+            "id": "can-70c080102626",
+            "lend": "films",
+            "op": "svrngs.lend-terms/1",
+            "spin": 1,
+            "thing": {
+              "id": "catalogue-7",
+              "owner": "bo-key"
+            },
+            "ts_unix": 1700,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-f2ea6aa09583",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1710,
+            "v": 2
+          },
+          {
+            "about": "can-031d9fad3ea6",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-298f8fffcee5",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1720,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "identity: Kim watches Bo's films, a rule for it this build can't read"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "9e25e9c0d084b85da5b7fdb70945dac58711a9830712e5f7de20b6e866f26aef",
+      "given": {
+        "active": [
+          {
+            "appointment": "can-78225c649c1b",
+            "role": "curator"
+          }
+        ],
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-d021e984db92",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-d021e984db92",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-78225c649c1b",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-78225c649c1b",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "a5a50e537637ee4d5c6c4bc9c0c819ced3f952236f75051e8725135029fbcbed",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-78225c649c1b",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-d021e984db92",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-d021e984db92",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:943c0bed215a0615589ef6bc1424e8b6914f33b69848263e6650fc969358cf29",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-d021e984db92",
+            "id": "can-6957fd5eeef3",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:ana-key",
+            "id": "can-6051eddc9c75",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-0fca02b8be2d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-b5ad24b74e9f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-78225c649c1b",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:cd87402ffa01b1638d5688532d9be07acc917d2be683414c643de0ca65accf23",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-78225c649c1b",
+            "id": "can-d597f082ace5",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "id": "can-e39d1ce3f6b8",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-79b2ae2737f1",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-bea6aec1255b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "by name: Kim's edit on Ana's films"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "9e25e9c0d084b85da5b7fdb70945dac58711a9830712e5f7de20b6e866f26aef",
+      "given": {
+        "active": [
+          {
+            "appointment": "can-78225c649c1b",
+            "role": "curator"
+          }
+        ],
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-d021e984db92",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-d021e984db92",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-78225c649c1b",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-78225c649c1b",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "436d608696f5dfa76ab9f835e40973e225e4eb0838d6d018d25bf53003beab57",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-78225c649c1b",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-d021e984db92",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-7",
+          "owner": "bo-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-d021e984db92",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:943c0bed215a0615589ef6bc1424e8b6914f33b69848263e6650fc969358cf29",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-d021e984db92",
+            "id": "can-6957fd5eeef3",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:ana-key",
+            "id": "can-6051eddc9c75",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-0fca02b8be2d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-b5ad24b74e9f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-78225c649c1b",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:cd87402ffa01b1638d5688532d9be07acc917d2be683414c643de0ca65accf23",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-78225c649c1b",
+            "id": "can-d597f082ace5",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "id": "can-e39d1ce3f6b8",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-79b2ae2737f1",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-bea6aec1255b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "by name: Kim's edit on Bo's films, the same name"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "9e25e9c0d084b85da5b7fdb70945dac58711a9830712e5f7de20b6e866f26aef",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-d021e984db92",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-d021e984db92",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-78225c649c1b",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-78225c649c1b",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "9163cfe1db461b7f0c3db670795e0b96061e23494b3d801929d4793b46f19b35",
+      "verdict": {
+        "reason": "unsupported",
+        "verdict": "unknown"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "cinema",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "thing": {
+          "id": "catalogue-1",
+          "owner": "ana-key"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-d021e984db92",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:943c0bed215a0615589ef6bc1424e8b6914f33b69848263e6650fc969358cf29",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-d021e984db92",
+            "id": "can-6957fd5eeef3",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:ana-key",
+            "id": "can-6051eddc9c75",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-0fca02b8be2d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-b5ad24b74e9f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-78225c649c1b",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:cd87402ffa01b1638d5688532d9be07acc917d2be683414c643de0ca65accf23",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-78225c649c1b",
+            "id": "can-d597f082ace5",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "id": "can-e39d1ce3f6b8",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-79b2ae2737f1",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-bea6aec1255b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "by name: Kim's edit on Ana's films renamed"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1210
+      },
+      "at": 1500,
+      "basis": [],
+      "deadline": null,
+      "evidence": "9e25e9c0d084b85da5b7fdb70945dac58711a9830712e5f7de20b6e866f26aef",
+      "given": {
+        "active": [
+          {
+            "appointment": "can-78225c649c1b",
+            "role": "curator"
+          }
+        ],
+        "given": "standing",
+        "member": "kim-key"
+      },
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null,
+        "operations": [
+          {
+            "most": {
+              "unit": "days",
+              "value": 3
+            },
+            "operation": "feature"
+          }
+        ]
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1210,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1300,
+          "rule": "can-d021e984db92",
+          "since": 1320,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-d021e984db92",
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": "films",
+            "longest": null,
+            "members": null,
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            }
+          },
+          "unanswered": []
+        },
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key",
+            "dee-key",
+            "kim-key"
+          ],
+          "filed": 1400,
+          "rule": "can-78225c649c1b",
+          "since": 1420,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-78225c649c1b",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "at_once": null,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "request": "56bfc0c04002a9eb898bccb4091b71386e849dc86aa6f2f661a299cb547e4856",
+      "roles": [
+        {
+          "awaiting": [],
+          "ceilings": [],
+          "holders": [
+            {
+              "appointment": "can-78225c649c1b",
+              "member": "kim-key"
+            }
+          ],
+          "office": "can-d021e984db92",
+          "operations": [
+            "feature"
+          ],
+          "role": "curator",
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
+        }
+      ],
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1500,
+      "question": {
+        "active": [
+          {
+            "role": "curator"
+          }
+        ],
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null,
+          "operations": [
+            {
+              "most": {
+                "unit": "days",
+                "value": 3
+              },
+              "operation": "feature"
+            }
+          ]
+        },
+        "operation": {
+          "adjust": "never",
+          "amount": {
+            "unit": "days",
+            "value": 1
+          },
+          "name": "feature"
+        },
+        "who": {
+          "member": "kim-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-d07d375d49f6",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1210,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-d021e984db92",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:943c0bed215a0615589ef6bc1424e8b6914f33b69848263e6650fc969358cf29",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-d021e984db92",
+            "id": "can-6957fd5eeef3",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:ana-key",
+            "id": "can-6051eddc9c75",
+            "lend": "films",
+            "office": {
+              "operations": [
+                "feature"
+              ],
+              "role": "curator",
+              "takes_effect": "on_decision"
+            },
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-0fca02b8be2d",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1310,
+            "v": 2
+          },
+          {
+            "about": "can-d021e984db92",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-b5ad24b74e9f",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1320,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-78225c649c1b",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:cd87402ffa01b1638d5688532d9be07acc917d2be683414c643de0ca65accf23",
+            "text": "A lend rule",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-78225c649c1b",
+            "id": "can-d597f082ace5",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:ana-key",
+            "appoint": {
+              "member": "kim-key",
+              "role": "curator",
+              "under": "can-d021e984db92"
+            },
+            "id": "can-e39d1ce3f6b8",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-79b2ae2737f1",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1410,
+            "v": 2
+          },
+          {
+            "about": "can-78225c649c1b",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-bea6aec1255b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1420,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:kim-key",
+            "id": "can-8996a65978cc",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:dee-key",
+            "id": "can-2e313e478b7c",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "by name: Kim's edit, the surface saying no identity"
   }
 ]

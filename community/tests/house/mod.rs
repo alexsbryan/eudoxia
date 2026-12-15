@@ -298,7 +298,7 @@ impl House {
                 Err(e) => unreadable.push((v.annotation.clone(), e.to_string())),
             }
         }
-        let narrowed = narrow(&offer(), lend, &terms);
+        let narrowed = narrow(&offer(), lend, None, &terms);
         Ok(Read {
             values,
             terms,

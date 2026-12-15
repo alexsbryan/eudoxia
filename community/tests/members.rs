@@ -191,7 +191,7 @@ impl House {
         let terms: Vec<Terms> = (self.values().map(|v| v.in_force).unwrap_or_default().iter())
             .filter_map(|v| serde_json::from_value(Value::Object(v.body.clone())).ok())
             .collect();
-        narrow(&offer(), "films", &terms).offer
+        narrow(&offer(), "films", None, &terms).offer
     }
     fn in_force(&self, rule: &str) -> bool {
         self.values()
@@ -784,7 +784,7 @@ fn values_that_narrow_a_field_alike_are_all_cited_whatever_their_order() {
     let b = make("B", json!({ "members": [SAM, KIM], "at_once": 2 }));
     let c = make("C", json!({ "at_once": 3 }));
     let cited = |values: &[Terms]| {
-        let n = narrow(&offer(), "films", values);
+        let n = narrow(&offer(), "films", None, values);
         let mut by: Vec<_> = (n.by.iter())
             .map(|(f, i)| (*f, values[*i].about.clone()))
             .collect();

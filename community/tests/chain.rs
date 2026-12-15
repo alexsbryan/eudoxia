@@ -100,7 +100,7 @@ fn a_house_value_never_widens_what_the_lender_offers() {
         no_amount: Default::default(),
     };
     let read = house.read();
-    let narrowed = narrow(&lender, "films", &read.terms);
+    let narrowed = narrow(&lender, "films", None, &read.terms);
     assert_eq!(
         narrowed.offer, lender,
         "a house adds nothing to what was lent"
@@ -941,6 +941,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                                 ceiling: None,
                                 appoint: None,
                                 together: None,
+                                thing: None,
                             });
                         }
                     }
@@ -968,7 +969,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
         for (i, a) in values.iter().enumerate().step_by(7) {
             for b in values.iter().skip(i % 5).step_by(11) {
                 let pair = [a.clone(), b.clone()];
-                let got = narrow(offer, "films", &pair);
+                let got = narrow(offer, "films", None, &pair);
                 assert_eq!(
                     got.offer,
                     model(offer, "films", &pair),
@@ -976,7 +977,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                 );
                 assert!(looser(&got.offer, offer).is_empty());
                 // Cited alike in either order: the same values, each by the other's index.
-                let back = narrow(offer, "films", &[b.clone(), a.clone()]);
+                let back = narrow(offer, "films", None, &[b.clone(), a.clone()]);
                 let mut by: Vec<_> = back.by.iter().map(|(f, i)| (*f, 1 - i)).collect();
                 by.sort();
                 assert_eq!((back.offer, by), (got.offer, got.by), "{offer:?} {pair:?}");

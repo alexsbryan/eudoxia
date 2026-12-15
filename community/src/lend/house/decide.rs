@@ -12,7 +12,9 @@
 //! reasons and states as closed sets, never an id or a canon word shown as
 //! is. A rule's id is given only so a surface can match it to its own
 //! entries.
-use super::{Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, TakesUp, Terms, narrow};
+use super::{
+    Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, TakesUp, Terms, Thing, narrow,
+};
 use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet},
@@ -61,6 +63,11 @@ pub enum Who {
 pub struct Question {
     /// The lend, by the name its lender gave it.
     pub lend: String,
+    /// The lend's identity, where its surface knows it: what a value naming a thing by identity is matched against.
+    /// The surface's word, as the lend's name is: its door says which thing it serves, carried across a rename or a
+    /// move to another of its owner's computers, never confirmed here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thing: Option<Thing>,
     /// What its lender offers the house.
     pub offer: Offer,
     pub who: Who,
@@ -141,6 +148,8 @@ pub enum Reason {
     Missing,
     /// A rule in force for this lend, or every lend, says something this build can't read.
     Unreadable,
+    /// A rule in force names a shared thing by its identity, and the question doesn't say which thing this is.
+    Unidentified,
     /// The house doesn't open the lend to guests.
     Guests,
     /// The house names who may use the lend, and not this member.
@@ -576,7 +585,7 @@ fn evidence(slice: &Slice) -> String {
 /// said for a log, and each rule in force it can't read that shuts it.
 type Read = Result<(Agreed, Vec<(Terms, String)>), (Verdict, Option<String>, Vec<String>)>;
 
-fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
+fn read(slice: &Slice, room: &Scope, at: i64, (lend, thing): (&str, Option<&Thing>)) -> Read {
     if !slice.complete && !slice.acts.is_empty() {
         return Err((Verdict::Unknown(Reason::Incomplete), None, Vec::new()));
     }
@@ -592,8 +601,14 @@ fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
     let (mut terms, mut unreadable) = (Vec::new(), Vec::new());
     for v in read.clone().values().into_iter().flat_map(|v| v.in_force) {
         let parsed = serde_json::from_value::<Terms>(Value::Object(v.body.clone()));
-        // A value this build can't read is never enforced in part: it shuts the lend it names, or every lend.
-        let other = (v.body.get("lend").and_then(Value::as_str)).is_some_and(|n| n != lend);
+        // A value this build can't read is never enforced in part: it shuts the lend it names, or every lend; one
+        // naming a thing, that thing, or any lend whose identity isn't known.
+        let named = (v.body.get("thing").cloned()).map(serde_json::from_value::<Thing>);
+        let other = match named {
+            Some(Ok(t)) => thing.is_some_and(|q| t != *q),
+            Some(Err(_)) => false,
+            None => (v.body.get("lend").and_then(Value::as_str)).is_some_and(|n| n != lend),
+        };
         match parsed {
             Ok(t) => terms.push((t, v.commitment)),
             Err(_) if !other => unreadable.push(v.commitment),
@@ -604,6 +619,10 @@ fn read(slice: &Slice, room: &Scope, at: i64, lend: &str) -> Read {
         unreadable.sort();
         unreadable.dedup();
         return Err((Verdict::Refused(Reason::Unreadable), None, unreadable));
+    }
+    // A value naming a thing by identity, asked of a lend whose identity isn't known, may or may not set it.
+    if terms.iter().any(|(t, _)| t.sets(lend, thing).is_none()) {
+        return Err((Verdict::Unknown(Reason::Unidentified), None, Vec::new()));
     }
     Ok((read, terms))
 }
@@ -822,7 +841,8 @@ fn merged<T: Each>(answers: &[Answer], of: fn(&Answer) -> &[T]) -> Vec<T> {
 /// [`decide`] for a slice every entry of which the carrier could tell.
 fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     let request = serde_json::to_vec(&(room.as_str(), question)).expect("a question serializes");
-    let read = read(slice, room, at, &question.lend);
+    let thing = question.thing.as_ref();
+    let read = read(slice, room, at, (&question.lend, thing));
     let mut unreadable = Vec::new();
     // The values in force, once the house's rules were read.
     let mut held = None;
@@ -833,7 +853,7 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         }
         Ok((agreed, terms)) => {
             let values: Vec<_> = terms.iter().map(|(t, _)| t.clone()).collect();
-            let n = narrow(&question.offer, &question.lend, &values);
+            let n = narrow(&question.offer, &question.lend, thing, &values);
             let basis = (n.by.iter())
                 .map(|(field, i)| Held {
                     field: *field,
@@ -861,7 +881,7 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         removals,
     } = record(slice, room, at);
     let terms = held.unwrap_or_default();
-    let roles = roles(slice, (&question.lend, at), &terms, &proposals);
+    let roles = roles(slice, (&question.lend, thing, at), &terms, &proposals);
     let (mut instead, mut active) = (None, Vec::new());
     let verdict = match (&question.who, &question.operation) {
         (Who::Lender, _) => Verdict::Inapplicable,
@@ -911,11 +931,11 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
 /// since if on acceptance; the rest wait on their appointee.
 fn roles(
     slice: &Slice,
-    (lend, at): (&str, i64),
+    (lend, thing, at): (&str, Option<&Thing>, i64),
     terms: &[(Terms, String)],
     proposals: &[Proposal],
 ) -> Vec<Role> {
-    let here = |t: &Terms| t.lend.as_deref().is_none_or(|l| l == lend);
+    let here = |t: &Terms| t.sets(lend, thing) == Some(true);
     let counted = counted(slice);
     // Only the appointee's own acceptance of this exact appointment, made once the house agreed it, by `at`.
     let accepted = |member: &str, appointment: &str| {
@@ -1045,7 +1065,7 @@ fn operation(
         (false, Some(a)) if lender.iter().all(|c| c.most.unit == a.unit) => Some(a),
         _ => return judged(Verdict::Refused(Reason::Malformed)),
     };
-    let here = |t: &Terms| t.lend.as_deref().is_none_or(|l| l == question.lend);
+    let here = |t: &Terms| t.sets(&question.lend, question.thing.as_ref()) == Some(true);
     let house: Vec<(&Ceiling, &String)> = (terms.iter())
         .filter(|(t, _)| here(t))
         .filter_map(|(t, c)| Some((t.ceiling.as_ref().filter(|x| x.operation == op.name)?, c)))

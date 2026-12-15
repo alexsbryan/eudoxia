@@ -31,9 +31,14 @@ pub const LEND_TERMS: &str = "svrngs.lend-terms/1";
 pub struct Terms {
     /// The commitment it was written with.
     pub about: String,
-    /// The lend it sets, by name; none sets every lend lent to the house.
+    /// The lend it sets, by name; none sets every lend lent to the house. Where it names a [`Thing`], only the name
+    /// that thing was shown by when the value was written: never matched.
     #[serde(default)]
     pub lend: Option<String>,
+    /// The shared thing it sets, by identity: that thing alone, under any name. Without one, `lend` sets by name every
+    /// thing lent under it, as a value written by name always has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thing: Option<Thing>,
     /// At most this many at once.
     #[serde(default)]
     pub at_once: Option<NonZeroU16>,
@@ -63,6 +68,16 @@ pub struct Terms {
     /// keeps it, never a grant. Without one, any one role taken up that keeps the operation is enough.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub together: Option<Together>,
+}
+
+/// A shared thing by its stable identity: its owner's first key and the id its owner gave it when first lending it.
+/// The same through a rename or a move to another of its owner's computers; a thing put in its place under the same
+/// name has another id. Its name is only how it is shown.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thing {
+    pub owner: String,
+    pub id: String,
 }
 
 /// An operation within a lend asked only under every one of these roles, each taken up by the one asking: one person
@@ -183,10 +198,24 @@ pub struct Narrowed {
     pub by: Vec<(Field, usize)>,
 }
 
-/// The lender's `offer` for lend `name`, narrowed by every house value that names it or no lend.
-pub fn narrow(offer: &Offer, name: &str, values: &[Terms]) -> Narrowed {
+impl Terms {
+    /// Whether this value sets the lend `name`, whose identity is `thing` where its surface knows it: by identity where
+    /// the value names a thing, by name where it names only a lend, every lend where it names neither. None where it
+    /// names a thing and the lend's identity isn't known: which thing it is can't be told.
+    pub fn sets(&self, name: &str, thing: Option<&Thing>) -> Option<bool> {
+        match (&self.thing, thing) {
+            (Some(t), Some(q)) => Some(t == q),
+            (Some(_), None) => None,
+            (None, _) => Some(self.lend.as_deref().is_none_or(|l| l == name)),
+        }
+    }
+}
+
+/// The lender's `offer` for lend `name`, of identity `thing` where known, narrowed by every house value that sets it
+/// ([`Terms::sets`]), and by one that can't be told not to: a narrowing never widens.
+pub fn narrow(offer: &Offer, name: &str, thing: Option<&Thing>, values: &[Terms]) -> Narrowed {
     let applies: Vec<_> = (values.iter().enumerate())
-        .filter(|(_, t)| t.lend.as_deref().is_none_or(|l| l == name))
+        .filter(|(_, t)| t.sets(name, thing) != Some(false))
         .collect();
     let mut o = offer.clone();
     for (_, t) in &applies {

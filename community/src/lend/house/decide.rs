@@ -161,7 +161,8 @@ pub enum Reason {
     Withdrawn,
     /// The operation is kept for a role nobody holds: nobody may ask it, never everybody.
     NobodyHolds,
-    /// The asker isn't appointed to the role the operation is kept for (a guest never is).
+    /// The asker isn't appointed to the role the operation is kept for (a guest never is), or to a role the request
+    /// is made under, whether or not it keeps the operation.
     NotAppointed,
     /// The amount asked is over the house's ceiling, which is the lower.
     OverHouse,
@@ -1070,10 +1071,27 @@ fn operation(
     let Who::Member(k) = &question.who else {
         return judged(Verdict::Refused(Reason::NotAppointed));
     };
+    // Every role the request is made under is one this asker holds now, whether or not it keeps this operation (Core
+    // RBAC: each active role is assigned to the session's user): the set is judged whole, before any grant.
+    for a in &question.active {
+        let each: Vec<_> = (roles.iter().filter(|r| r.role == a.role))
+            .map(|r| holding(k, r, core::slice::from_ref(a), terms, proposals))
+            .collect();
+        if !each.iter().any(Result::is_ok) {
+            let why: Vec<Reason> = each.iter().filter_map(|r| r.clone().err()).collect();
+            // A role no office in force here keeps anything for is one nobody is appointed to.
+            let why = if each.is_empty() {
+                Reason::NotAppointed
+            } else {
+                nearest(&why)
+            };
+            return judged(Verdict::Refused(why));
+        }
+    }
     // Any one role taken up that keeps it is enough (Core RBAC's CheckAccess): each that does, the permission's.
     let (mut active, mut why) = (Vec::new(), Vec::new());
     for role in keeping {
-        match holding(k, role, question, terms, proposals) {
+        match holding(k, role, &question.active, terms, proposals) {
             Ok(a) => active.push(a),
             Err(r) => why.push(r),
         }
@@ -1087,7 +1105,7 @@ fn operation(
     for name in together.flat_map(|x| &x.roles) {
         let (mut took, mut why) = (None, Vec::new());
         for role in roles.iter().filter(|r| r.role == *name) {
-            match holding(k, role, question, terms, proposals) {
+            match holding(k, role, &question.active, terms, proposals) {
                 Ok(a) => took = took.or(Some(a)),
                 Err(r) => why.push(r),
             }
@@ -1132,20 +1150,18 @@ fn nearest(why: &[Reason]) -> Reason {
     held.copied().unwrap_or(Reason::NobodyHolds)
 }
 
-/// Whether member `k` holds `role` and this request is made under it: named by role, the appointment they hold it by
-/// now; taken up in a session, exactly that appointment; where holding is enough, their one appointment unnamed.
-/// That role taken up, bound to its appointment, or why not.
+/// Whether member `k` holds `role` and a request made under `active` is made under it: named by role, the appointment
+/// they hold it by now; taken up in a session, exactly that appointment; where holding is enough, their one
+/// appointment unnamed. That role taken up, bound to its appointment, or why not.
 fn holding(
     k: &str,
     role: &Role,
-    question: &Question,
+    active: &[Active],
     terms: &[(Terms, String)],
     proposals: &[Proposal],
 ) -> Result<Active, Reason> {
     let held: Vec<&Appointed> = role.holders.iter().filter(|h| h.member == k).collect();
-    let taken: Vec<&Active> = (question.active.iter())
-        .filter(|a| a.role == role.role)
-        .collect();
+    let taken: Vec<&Active> = (active.iter()).filter(|a| a.role == role.role).collect();
     // Taken up in a session under exactly what they hold it by now: the appointment, and the acceptance that made it
     // effective.
     let now = |a: &&&Active| {

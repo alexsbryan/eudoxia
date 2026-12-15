@@ -451,6 +451,13 @@ judged = [
      "let bare = lender.is_empty();", "the_access_model_answers_as_the_vectors_say"),
     ("a house ceiling on an operation with no amount ignored", "amount.is_none_or(|a| x.most.unit != a.unit)",
      "amount.is_some_and(|a| x.most.unit != a.unit)", "the_access_model_answers_as_the_vectors_say"),
+    # The roles a request is made under, judged whole before any grant.
+    ("a role the asker doesn't hold passes beside one that keeps the operation", "if !each.iter().any(Result::is_ok) {",
+     "if false && !each.iter().any(Result::is_ok) {", "the_access_model_answers_as_the_vectors_say"),
+    ("a set judged by its first role alone", "for a in &question.active {", "for a in question.active.iter().take(1) {",
+     "the_access_model_answers_as_the_vectors_say"),
+    ("a role no office keeps said as nobody holding it", "let why = if each.is_empty() {", "let why = if false {",
+     "the_access_model_answers_as_the_vectors_say"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",

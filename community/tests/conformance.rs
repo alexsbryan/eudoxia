@@ -2081,6 +2081,29 @@ fn access_model() -> Cases {
         under(&listing, 1700, "kim", list.clone(), &["editor"]),
         &refused(Reason::Malformed),
     );
+    // I choose which roles I use: one session takes up both, another drops editor; only that one can't list.
+    case(
+        "sessions: Kim lists as curator and editor",
+        declared(under(
+            &listing,
+            1700,
+            "kim",
+            list.clone(),
+            &["curator", "editor"],
+        )),
+        &on("kim", &[("editor", kim_e.clone())]),
+    );
+    case(
+        "sessions: Kim features as curator and editor",
+        declared(under(
+            &listing,
+            1700,
+            "kim",
+            feature(1),
+            &["curator", "editor"],
+        )),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
     let most =
         json!({"lend":"films","ceiling":{"operation":"list","most":{"value":1,"unit":"days"}}});
     let capped = carried(&mut listing, most, 1800, None);
@@ -2091,6 +2114,52 @@ fn access_model() -> Cases {
             refused(Reason::Unreadable)(x);
             assert_eq!(x.unreadable, vec![capped.clone()]);
         },
+    );
+
+    // Every role a request is made under is one the asker holds, checked whole before any grant: Kim's curator alone
+    // keeps the edit, but she can't ask it under a set naming Dee's editor too.
+    let mut others = curators();
+    let curator = carried(&mut others, office_of("curator", &["feature"]), 1300, None);
+    let editor = carried(&mut others, office_of("editor", &["list"]), 1400, None);
+    let kim_c = carried(
+        &mut others,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    let dee_e = carried(
+        &mut others,
+        appoint_to("editor", "dee", &editor),
+        1600,
+        None,
+    );
+    case(
+        "whole set: Kim as curator",
+        under(&others, 1700, "kim", feature(1), &["curator"]),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "whole set: Kim as curator and editor, Dee the editor",
+        under(&others, 1700, "kim", feature(1), &["curator", "editor"]),
+        &refused(Reason::NotAppointed),
+    );
+    case(
+        "whole set: Kim as curator and host, a role this house has no office for",
+        under(&others, 1700, "kim", feature(1), &["curator", "host"]),
+        &refused(Reason::NotAppointed),
+    );
+    let mut theirs = under(&others, 1700, "kim", feature(1), &["curator"]);
+    theirs["question"]["active"] =
+        json!([{"role":"curator"},{"role":"editor","appointment":dee_e}]);
+    case(
+        "whole set: Kim as curator and under Dee's editor appointment",
+        theirs,
+        &refused(Reason::NotAppointed),
+    );
+    case(
+        "whole set: Dee as editor and curator, Kim the curator",
+        under(&others, 1700, "dee", feature(1), &["editor", "curator"]),
+        &refused(Reason::NotAppointed),
     );
     out
 }

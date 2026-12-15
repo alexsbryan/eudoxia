@@ -89,8 +89,9 @@ pub struct Together {
     pub roles: BTreeSet<String>,
 }
 
-/// A role a house keeps operations within a lend for: no holder means nobody may ask them, never everybody. Two
-/// offices keeping one operation are alternatives: either role, taken up, is enough ([`Together`] says otherwise).
+/// A role a house keeps operations within a lend for: no holder means nobody may ask them, never everybody. Offices
+/// written to grant alone ([`Grant::Alone`]) are alternatives: any one role taken up is enough. Those written
+/// without, as every office was before, are one joint grant: all of them ([`Together`] says it of any roles).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Office {
@@ -102,6 +103,30 @@ pub struct Office {
     /// [`TakesUp::WithEachChange`].
     #[serde(default, skip_serializing_if = "TakesUp::is_default")]
     pub takes_up: TakesUp,
+    /// Whether its role alone grants its operations, or together with every other office of the same kind keeping
+    /// them. Absent, [`Grant::Joint`]: what an office written before alternatives always meant.
+    #[serde(default, skip_serializing_if = "Grant::is_joint")]
+    pub grant: Grant,
+}
+
+/// How an office's role grants the operations it keeps, beside other offices keeping the same ones.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Grant {
+    /// Every joint office keeping an operation is required, each role taken up by the one asking: one grant of them
+    /// all, as an office with no `grant` was always read, so an existing house's rights never change unasked.
+    #[default]
+    Joint,
+    /// Any one role taken up that keeps the operation is enough (Core RBAC's CheckAccess), and an alternative to the
+    /// joint offices' grant: what the House rules page writes now.
+    Alone,
+}
+
+impl Grant {
+    /// Whether it is [`Grant::Joint`], the meaning of an office written without one.
+    pub fn is_joint(&self) -> bool {
+        *self == Self::Joint
+    }
 }
 
 /// How someone holding a role takes it up to ask an operation kept for it: friction is a house's opt-in.

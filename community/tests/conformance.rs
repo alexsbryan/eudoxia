@@ -1822,7 +1822,15 @@ fn a_role_is_held_by_whom_the_answer_names() {
 }
 
 /// An office for `role` keeping `operations` within films, appointments taking effect once the house agrees them.
+/// An office for `role` keeping `operations` within films, its role granting them alone, as the House rules page
+/// writes one now; appointments to it take effect once the house agrees them.
 fn office_of(role: &str, operations: &[&str]) -> Value {
+    let mut v = office_written_before(role, operations);
+    v["office"]["grant"] = json!("alone");
+    v
+}
+/// The same office as written before alternatives, with no `grant`: one joint grant with every other such office.
+fn office_written_before(role: &str, operations: &[&str]) -> Value {
     json!({"lend":"films","office":{"role":role,"operations":operations,"takes_effect":"on_decision"}})
 }
 fn appoint_to(role: &str, member: &str, under: &str) -> Value {
@@ -1856,22 +1864,28 @@ fn access_model() -> Cases {
         out.push((name.into(), input, a));
     };
     let refused = |r: Reason| move |a: &Answer| assert_eq!(a.verdict, Verdict::Refused(r), "{a:?}");
-    // Permitted, standing on exactly these roles, each by role alone resolved to the appointment held now.
+    // Permitted, standing on exactly these roles, each by role alone resolved to the appointment held now, in the
+    // order their offices are kept.
     let on = |who: &'static str, roles: &[(&'static str, String)]| {
-        let active: Vec<Active> = (roles.iter())
+        let mut active: Vec<Active> = (roles.iter())
             .map(|(r, a)| Active {
                 role: (*r).into(),
                 appointment: Some(a.clone()),
                 accepted: None,
             })
             .collect();
+        active.sort_by(|x, y| x.role.cmp(&y.role));
         move |a: &Answer| {
+            let mut stood = a.given.clone();
+            if let Some(Given::Standing { active, .. }) = &mut stood {
+                active.sort_by(|x, y| x.role.cmp(&y.role));
+            }
             let given = Given::Standing {
                 member: format!("{who}-key"),
                 active: active.clone(),
             };
             assert_eq!(
-                (a.verdict, &a.given),
+                (a.verdict, &stood),
                 (Verdict::Permitted, &Some(given)),
                 "{a:?}"
             );
@@ -1921,6 +1935,71 @@ fn access_model() -> Cases {
         "either: Kim as both, four days, over Ada's three",
         under(&either, 1700, "kim", feature(4), &["curator", "editor"]),
         &refused(Reason::OverLender),
+    );
+    // The same two offices as written before alternatives, no `grant`: their meaning is kept, both roles at once.
+    let mut before = curators();
+    let curator = carried(
+        &mut before,
+        office_written_before("curator", &["feature"]),
+        1300,
+        None,
+    );
+    let editor = carried(
+        &mut before,
+        office_written_before("editor", &["feature"]),
+        1400,
+        None,
+    );
+    let kim_c = carried(
+        &mut before,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    let kim_e = carried(
+        &mut before,
+        appoint_to("editor", "kim", &editor),
+        1600,
+        None,
+    );
+    case(
+        "written before: Kim as curator alone",
+        under(&before, 1700, "kim", feature(1), &["curator"]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "written before: Kim as editor alone",
+        under(&before, 1700, "kim", feature(1), &["editor"]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "written before: Kim as both",
+        under(&before, 1700, "kim", feature(1), &["curator", "editor"]),
+        &on(
+            "kim",
+            &[("curator", kim_c.clone()), ("editor", kim_e.clone())],
+        ),
+    );
+    // A house adds an office granting alone beside them: an alternative to their joint grant, which still holds.
+    let host = carried(&mut before, office_of("host", &["feature"]), 1700, None);
+    let dee_h = carried(&mut before, appoint_to("host", "dee", &host), 1800, None);
+    case(
+        "written before, a host added alone: Dee as host",
+        under(&before, 1900, "dee", feature(1), &["host"]),
+        &on("dee", &[("host", dee_h.clone())]),
+    );
+    case(
+        "written before, a host added alone: Kim as curator alone",
+        under(&before, 1900, "kim", feature(1), &["curator"]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "written before, a host added alone: Kim as both",
+        under(&before, 1900, "kim", feature(1), &["curator", "editor"]),
+        &on(
+            "kim",
+            &[("curator", kim_c.clone()), ("editor", kim_e.clone())],
+        ),
     );
     // Kim curator, Dee editor: adding Dee's grant leaves Kim's edit working, and each works alone.
     let mut shift = curators();
@@ -2295,4 +2374,30 @@ fn access_model() -> Cases {
 #[test]
 fn the_access_model_answers_as_the_vectors_say() {
     check("access_model", access_model());
+}
+
+/// Records Eudoxia 6a69daa wrote and answered, replayed unchanged (`tests/conformance/written_before.json`, made by
+/// that build's decide.js and canon): two offices with no `grant` keeping one operation still need both roles, so no
+/// existing house's rights change unasked. Never blessed: each answer is the one 6a69daa gave.
+#[test]
+fn records_written_before_alternatives_answer_as_they_did() {
+    let path = format!(
+        "{}/tests/conformance/written_before.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let kept: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(kept.len(), 7);
+    for k in &kept {
+        let answer: Value = serde_json::from_str(&decide_json(&k["input"].to_string())).unwrap();
+        assert_eq!(answer, k["answer"], "{}: as 6a69daa answered", k["name"]);
+    }
+    let alone = kept.iter().filter(|k| {
+        let n = k["name"].as_str().unwrap();
+        n.ends_with("as curator alone") || n.ends_with("as editor alone")
+    });
+    assert!(
+        alone
+            .map(|k| &k["answer"]["verdict"]["verdict"])
+            .all(|v| v == "refused")
+    );
 }

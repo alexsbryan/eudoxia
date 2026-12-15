@@ -442,6 +442,11 @@ judged = [
      "the_access_model_answers_as_the_vectors_say"),
     ("one role nobody holds said of an operation another role keeps", "why.iter().filter(|r| **r != Reason::NobodyHolds).min()",
      "why.iter().min()", "the_access_model_answers_as_the_vectors_say"),
+    # An office written before alternatives keeps its joint meaning; one granting alone is an alternative to it.
+    ("an office written without a grant read as granting alone", "            grant: office.grant,\n", "            grant: Grant::Alone,\n",
+     "records_written_before_alternatives_answer_as_they_did"),
+    ("the joint offices' grant dropped beside an office granting alone", "if !joint.is_empty() {",
+     "if !joint.is_empty() && joint.len() == keeping.len() {", "the_access_model_answers_as_the_vectors_say"),
     # An operation its app declares with no amount: asked with none, never a number made up for it.
     ("an operation declared with no amount refused as malformed", "(true, None) if lender.is_empty() => None,",
      "(true, None) if false => None,", "the_access_model_answers_as_the_vectors_say"),

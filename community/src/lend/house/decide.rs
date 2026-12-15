@@ -13,7 +13,7 @@
 //! is. A rule's id is given only so a surface can match it to its own
 //! entries.
 use super::{
-    Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, TakesUp, Terms, Thing, narrow,
+    Amount, Ceiling, Field, Grant, LEND_TERMS, Offer, TakesEffect, TakesUp, Terms, Thing, narrow,
 };
 use alloc::{
     boxed::Box,
@@ -472,6 +472,9 @@ pub struct Role {
     pub takes_effect: TakesEffect,
     /// Whether a request names the role it is made under, or holding it is enough.
     pub takes_up: TakesUp,
+    /// Whether it grants its operations alone or jointly with the other joint offices keeping them.
+    #[serde(default, skip_serializing_if = "Grant::is_joint")]
+    pub grant: Grant,
     /// Who holds it now, each by the appointment they hold it by.
     pub holders: Vec<Appointed>,
     /// Whom the house appointed and waits on to accept.
@@ -968,6 +971,7 @@ fn roles(
             operations: office.operations.clone(),
             takes_effect: office.takes_effect,
             takes_up: office.takes_up,
+            grant: office.grant,
             holders: Vec::new(),
             awaiting: Vec::new(),
             ceilings: Vec::new(),
@@ -1108,9 +1112,21 @@ fn operation(
             return judged(Verdict::Refused(why));
         }
     }
-    // Any one role taken up that keeps it is enough (Core RBAC's CheckAccess): each that does, the permission's.
+    // The offices written before alternatives keep their meaning, one grant needing every one of them, the first
+    // refusal as it always was; besides it, any one role taken up that an office granting alone keeps is enough
+    // (Core RBAC's CheckAccess). Each grant that holds, the permission's.
     let (mut active, mut why) = (Vec::new(), Vec::new());
-    for role in keeping {
+    let joint: Vec<&&Role> = keeping.iter().filter(|r| r.grant == Grant::Joint).collect();
+    if !joint.is_empty() {
+        let each = joint
+            .iter()
+            .map(|r| holding(k, r, &question.active, terms, proposals));
+        match each.collect::<Result<Vec<_>, _>>() {
+            Ok(all) => active.extend(all),
+            Err(r) => why.push(r),
+        }
+    }
+    for role in keeping.iter().filter(|r| r.grant == Grant::Alone) {
         match holding(k, role, &question.active, terms, proposals) {
             Ok(a) => active.push(a),
             Err(r) => why.push(r),
@@ -1135,8 +1151,13 @@ fn operation(
             None => return judged(Verdict::Refused(nearest(&why))),
         }
     }
-    active.sort_by(|x, y| (&x.role, &x.appointment).cmp(&(&y.role, &y.appointment)));
-    active.dedup();
+    // In the order the offices are kept, as a permission always stood, each role once.
+    let mut seen = Vec::new();
+    active.retain(|a| {
+        let first = !seen.contains(a);
+        seen.push(a.clone());
+        first
+    });
     let lender = lender.iter().map(|c| c.most.value).min();
     let house = house.iter().map(|(x, _)| x.most.value).min();
     if let Some((most, amount)) = (lender.into_iter().chain(house).min())

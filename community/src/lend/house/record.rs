@@ -407,7 +407,7 @@ impl Lined<'_> {
             if !self.busy.insert(i) {
                 return Vec::new();
             }
-            let made = self.make(i, false);
+            let made = self.make(i);
             self.busy.remove(&i);
             self.ids.extend(made.acts().iter().map(|a| a.id.clone()));
             self.made[i] = Some(made);
@@ -417,8 +417,9 @@ impl Lined<'_> {
             .map_or(Vec::new(), |m| m.acts().to_vec())
     }
 
-    /// Entry `i` read; `widen`, once every act is read, keeps each reference as written as one more reading.
-    fn make(&mut self, i: usize, widen: bool) -> Made {
+    /// Entry `i` read. A reference keeps its id as written only when it names nothing here: the same facts read alike in
+    /// any order they arrive.
+    fn make(&mut self, i: usize) -> Made {
         let kept = self.kept;
         let e = &kept[i];
         let op = e.act.get("op").and_then(Value::as_str).unwrap_or_default();
@@ -445,7 +446,7 @@ impl Lined<'_> {
                         Target::Uncounted(_) => old.to_string(),
                     })
                     .collect();
-                if widen || each.is_empty() {
+                if each.is_empty() {
                     each.insert(old.to_string());
                 }
                 if each.len() > 1 {
@@ -553,7 +554,7 @@ fn acts(record: &Record, room: &Scope) -> Acts {
         };
         let grew = was.iter().any(|(v, n)| lined.targets(i, v).len() != *n);
         if grew {
-            let made = lined.make(i, true);
+            let made = lined.make(i);
             lined.ids.extend(made.acts().iter().map(|a| a.id.clone()));
             lined.made[i] = Some(made);
         }

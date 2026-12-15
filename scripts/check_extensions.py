@@ -470,6 +470,7 @@ moved = [
     (caution, "a writer's head moved back", "if head.is_none_or(|(s, i)| (e.seq, &e.id) > (*s, i)) {", "if true {"),
     (record, "an undoing of an earlier act from a fork dropped", "undoes.extend(u.into_iter().filter(earlier));", "undoes.extend(u.into_iter().filter(earlier).filter(|_| false));"),
     (caution, "a refused entry's writer's head lost", "RecordGap::Refused { id, .. } => Some(id),", "RecordGap::Refused { .. } => None::<&String>,"),
+    (record, "a reference read again once all is read widened to its id as written", "if each.is_empty() {", "if each.is_empty() || self.made[i].is_some() {"),
 ]
 cases += [(f"record: {label}", name, needle, replacement, "conformance", read_back) for name, label, needle, replacement in moved]
 

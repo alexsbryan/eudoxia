@@ -409,6 +409,48 @@ fn given(verdict: Verdict, who: &Who, active: &[Active]) -> Option<Given> {
     }
 }
 
+impl Given {
+    /// The roles a standing names, as decide resolved them: what a later check of the same request asks under again.
+    pub fn active(&self) -> Option<&[Active]> {
+        match self {
+            Given::Standing { active, .. } => Some(active),
+            Given::Visit => None,
+        }
+    }
+}
+
+impl Answer {
+    /// Holds a permission only on what the asker's surface verified: `who` as it asked, and each role as `sent` it or
+    /// decide's resolution of one named by role alone. Any other permission is [`Reason::Malformed`], its offer gone.
+    /// Whether it held.
+    pub fn stand_on(&mut self, who: &Who, sent: &[Active]) -> bool {
+        let resolved = |a: &Active| {
+            let by_role: Vec<_> = sent.iter().filter(|s| s.role == a.role).collect();
+            by_role.is_empty() || by_role.iter().any(|s| *s == a || s.appointment.is_none())
+        };
+        let same = match (&self.given, given(Verdict::Permitted, who, &[])) {
+            (Some(Given::Standing { member, active }), Some(Given::Standing { member: m, .. })) => {
+                *member == m && active.iter().all(resolved)
+            }
+            (given, verified) => *given == verified,
+        };
+        let holds = self.verdict != Verdict::Permitted || same;
+        if !holds {
+            self.verdict = Verdict::Unknown(Reason::Malformed);
+            self.offer = None;
+        }
+        holds
+    }
+
+    /// Whether `member` holds, here, a role that keeps `operation` (the role `named`, if the request names one).
+    pub fn holds(&self, member: &str, operation: &str, named: Option<&str>) -> bool {
+        let makes =
+            |r: &&Role| r.operations.contains(operation) && named.is_none_or(|n| r.role == n);
+        let mut roles = self.roles.iter().filter(makes);
+        roles.any(|r| r.holders.iter().any(|h| h.member == member))
+    }
+}
+
 /// A role an office in force keeps operations within the lend for, and who holds it, by first key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

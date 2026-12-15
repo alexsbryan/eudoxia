@@ -428,6 +428,13 @@ judged = [
      "taking_a_role_up_answers_as_the_vectors_say"),
     ("the request fingerprint takes the clock", "to_vec(&(room.as_str(), question))", "to_vec(&(room.as_str(), question, at))",
      "airlocks_cases_answer_as_the_vectors_say"),
+    # What a permission stands on, checked against what the asker's surface verified; who holds a role.
+    ("a role believed as given", "*member == m && active.iter().all(resolved)", "*member == m",
+     "a_houses_record_reads_and_decides_as_svrngs_did"),
+    ("another member's standing believed", "*member == m && active.iter().all(resolved)", "active.iter().all(resolved)",
+     "a_houses_record_reads_and_decides_as_svrngs_did"),
+    ("any holder said to hold the role", "r.holders.iter().any(|h| h.member == member)", "!r.holders.is_empty()",
+     "a_role_is_held_by_whom_the_answer_names"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",

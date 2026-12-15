@@ -8,7 +8,7 @@ use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
     ACCEPTS, Active, Adoption, Amount, Answer, Appointed, Doubt, Field, Given, LEND_TERMS, Motion,
     Needs, Procedure, Proposal, Reason, Refusal, Role, State, TakesEffect, TakesUp, Turned,
-    Verdict, Why, decide_json, forgotten, record_json,
+    Verdict, Who, Why, decide_json, forgotten, record_json,
 };
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -1740,6 +1740,28 @@ fn a_houses_record_reads_and_decides_as_svrngs_did() {
             );
             *said.entry("forgotten".into()).or_default() += 1;
         }
+        // What the door verified of who asks, and each role as it sent it: a permission stands on it, or is malformed.
+        for stood in case
+            .get("stood")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let mut answer: Answer = serde_json::from_value(got["ok"]["answer"].clone()).unwrap();
+            answer.given = serde_json::from_value(stood["given"].clone()).unwrap();
+            let who: Who = serde_json::from_value(stood["who"].clone()).unwrap();
+            let sent: Vec<Active> = serde_json::from_value(stood["sent"].clone()).unwrap();
+            let holds = answer.stand_on(&who, &sent);
+            assert_eq!(holds, stood["holds"], "{name}: {stood}");
+            if !holds {
+                assert_eq!(
+                    (answer.verdict, answer.offer),
+                    (Verdict::Unknown(Reason::Malformed), None),
+                    "{name}"
+                );
+            }
+            *said.entry("stood".into()).or_default() += 1;
+        }
     }
     if bless {
         let lines: Vec<String> = cases.iter().map(Value::to_string).collect();
@@ -1752,10 +1774,48 @@ fn a_houses_record_reads_and_decides_as_svrngs_did() {
         "\"decide\" caught",
         "\"decide\" remembered",
         "forgotten",
+        "stood",
     ] {
         assert!(
             said.get(part).is_some_and(|n| *n > 0),
             "the door's {part} is checked: {said:?}"
         );
     }
+}
+
+/// A role is held by whom decide names, for the operations its office keeps, and the roles a standing names are what a
+/// later check asks under (svrngs door/governed.rs): the curator run's answers, as curator.json keeps them.
+#[test]
+fn a_role_is_held_by_whom_the_answer_names() {
+    let path = format!(
+        "{}/tests/conformance/curator.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let answer = |name: &str| -> Answer {
+        let case = cases.iter().find(|c| c["name"] == name).expect(name);
+        serde_json::from_value(case["answer"].clone()).unwrap()
+    };
+    let kim = answer("B: accepted and taken up: one day");
+    assert!(kim.holds("kim-key", "feature", None));
+    assert!(kim.holds("kim-key", "feature", Some("curator")));
+    assert!(
+        !kim.holds("kim-key", "feature", Some("host")),
+        "another role named"
+    );
+    assert!(
+        !kim.holds("kim-key", "list", None),
+        "an operation no office keeps"
+    );
+    assert!(
+        !kim.holds("ana-key", "feature", None),
+        "a member who holds nothing"
+    );
+    assert!(!answer("B: withdrawn, Kim still watches").holds("kim-key", "feature", None));
+    let given = kim.given.clone().unwrap();
+    let Given::Standing { active, .. } = &given else {
+        panic!("a standing")
+    };
+    assert_eq!(given.active(), Some(&active[..]));
+    assert_eq!(Given::Visit.active(), None);
 }

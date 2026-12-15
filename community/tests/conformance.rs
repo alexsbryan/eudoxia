@@ -2017,6 +2017,81 @@ fn access_model() -> Cases {
         under(&split, 1700, "kim", feature(1), &["curator"]),
         &refused(Reason::NotAppointed),
     );
+
+    // Listing the catalogue chooses no number: Ada's app declares `list` with no amount, `feature` with days.
+    let mut listing = curators();
+    let curator = carried(&mut listing, office_of("curator", &["feature"]), 1300, None);
+    let editor = carried(&mut listing, office_of("editor", &["list"]), 1400, None);
+    let kim_c = carried(
+        &mut listing,
+        appoint_to("curator", "kim", &curator),
+        1500,
+        None,
+    );
+    let kim_e = carried(
+        &mut listing,
+        appoint_to("editor", "kim", &editor),
+        1600,
+        None,
+    );
+    let declared = |mut input: Value| {
+        input["question"]["offer"]["no_amount"] = json!(["list"]);
+        input
+    };
+    let list = json!({"name":"list","adjust":"never"});
+    case(
+        "no amount: Kim lists as editor",
+        declared(under(&listing, 1700, "kim", list.clone(), &["editor"])),
+        &on("kim", &[("editor", kim_e.clone())]),
+    );
+    case(
+        "no amount: Kim lists as curator alone",
+        declared(under(&listing, 1700, "kim", list.clone(), &["curator"])),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "no amount: Kim lists as editor with a day",
+        declared(under(
+            &listing,
+            1700,
+            "kim",
+            json!({"name":"list","amount":{"value":1,"unit":"days"},"adjust":"never"}),
+            &["editor"],
+        )),
+        &refused(Reason::Malformed),
+    );
+    case(
+        "no amount: Kim features as curator, no days",
+        declared(under(
+            &listing,
+            1700,
+            "kim",
+            json!({"name":"feature","adjust":"never"}),
+            &["curator"],
+        )),
+        &refused(Reason::Malformed),
+    );
+    case(
+        "no amount: Kim features one day as curator",
+        declared(under(&listing, 1700, "kim", feature(1), &["curator"])),
+        &on("kim", &[("curator", kim_c.clone())]),
+    );
+    case(
+        "no amount: Kim lists as editor, the app's declaration unsaid",
+        under(&listing, 1700, "kim", list.clone(), &["editor"]),
+        &refused(Reason::Malformed),
+    );
+    let most =
+        json!({"lend":"films","ceiling":{"operation":"list","most":{"value":1,"unit":"days"}}});
+    let capped = carried(&mut listing, most, 1800, None);
+    case(
+        "no amount: Kim lists as editor, a house ceiling on listing",
+        declared(under(&listing, 1900, "kim", list.clone(), &["editor"])),
+        &|x| {
+            refused(Reason::Unreadable)(x);
+            assert_eq!(x.unreadable, vec![capped.clone()]);
+        },
+    );
     out
 }
 

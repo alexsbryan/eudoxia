@@ -442,6 +442,15 @@ judged = [
      "the_access_model_answers_as_the_vectors_say"),
     ("one role nobody holds said of an operation another role keeps", "why.iter().filter(|r| **r != Reason::NobodyHolds).min()",
      "why.iter().min()", "the_access_model_answers_as_the_vectors_say"),
+    # An operation its app declares with no amount: asked with none, never a number made up for it.
+    ("an operation declared with no amount refused as malformed", "(true, None) if lender.is_empty() => None,",
+     "(true, None) if false => None,", "the_access_model_answers_as_the_vectors_say"),
+    ("an amount on an operation declared with none read", "(false, Some(a)) if lender.iter()", "(_, Some(a)) if lender.iter()",
+     "the_access_model_answers_as_the_vectors_say"),
+    ("an operation's declaration taken from a missing ceiling", "let bare = question.offer.no_amount.contains(&op.name);",
+     "let bare = lender.is_empty();", "the_access_model_answers_as_the_vectors_say"),
+    ("a house ceiling on an operation with no amount ignored", "amount.is_none_or(|a| x.most.unit != a.unit)",
+     "amount.is_some_and(|a| x.most.unit != a.unit)", "the_access_model_answers_as_the_vectors_say"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",

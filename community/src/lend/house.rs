@@ -158,6 +158,10 @@ pub struct Offer {
     /// The most the lender lets one ask of each operation within the lend it caps.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub operations: Vec<Ceiling>,
+    /// The operations within the lend its app declares with no amount: each asked with none, never one, and no
+    /// ceiling caps it. Any other is asked with an amount.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub no_amount: BTreeSet<String>,
 }
 
 /// A setting a house's value can narrow.

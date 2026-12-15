@@ -30,6 +30,7 @@ fn offer() -> Offer {
         guest_slots: 4,
         members: None,
         operations: vec![],
+        no_amount: Default::default(),
     }
 }
 fn n16(n: u16) -> Option<NonZeroU16> {

@@ -52,6 +52,7 @@ pub fn offer() -> Offer {
         guest_slots: 4,
         members: None,
         operations: vec![],
+        no_amount: Default::default(),
     }
 }
 

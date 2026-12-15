@@ -97,6 +97,7 @@ fn a_house_value_never_widens_what_the_lender_offers() {
         guest_slots: 1,
         members: Some(members(&[KIM])),
         operations: vec![],
+        no_amount: Default::default(),
     };
     let read = house.read();
     let narrowed = narrow(&lender, "films", &read.terms);
@@ -958,6 +959,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                 guest_slots: 4,
                 members: m.clone(),
                 operations: vec![],
+                no_amount: Default::default(),
             })
         })
         .collect();

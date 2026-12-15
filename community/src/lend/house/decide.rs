@@ -1036,19 +1036,23 @@ fn operation(
     let lender: Vec<&Ceiling> = (question.offer.operations.iter())
         .filter(|c| c.operation == op.name)
         .collect();
-    let Some(amount) =
-        (op.amount.as_ref()).filter(|a| lender.iter().all(|c| c.most.unit == a.unit))
-    else {
-        return judged(Verdict::Refused(Reason::Malformed));
+    // Exactly as the app declares it: an amount in the lender's unit, or none for an operation declared without one,
+    // which no lender's ceiling caps. Never a number made up for it.
+    let bare = question.offer.no_amount.contains(&op.name);
+    let amount = match (bare, op.amount.as_ref()) {
+        (true, None) if lender.is_empty() => None,
+        (false, Some(a)) if lender.iter().all(|c| c.most.unit == a.unit) => Some(a),
+        _ => return judged(Verdict::Refused(Reason::Malformed)),
     };
     let here = |t: &Terms| t.lend.as_deref().is_none_or(|l| l == question.lend);
     let house: Vec<(&Ceiling, &String)> = (terms.iter())
         .filter(|(t, _)| here(t))
         .filter_map(|(t, c)| Some((t.ceiling.as_ref().filter(|x| x.operation == op.name)?, c)))
         .collect();
-    // A house ceiling in another unit than the app declares can't be followed: it keeps the operation shut.
+    // A house ceiling in another unit than the app declares, or on an operation declared with no amount, can't be
+    // followed: it keeps the operation shut.
     let mut other: Vec<String> = (house.iter())
-        .filter(|(x, _)| x.most.unit != amount.unit)
+        .filter(|(x, _)| amount.is_none_or(|a| x.most.unit != a.unit))
         .map(|(_, c)| (*c).clone())
         .collect();
     if !other.is_empty() {
@@ -1097,11 +1101,9 @@ fn operation(
     active.dedup();
     let lender = lender.iter().map(|c| c.most.value).min();
     let house = house.iter().map(|(x, _)| x.most.value).min();
-    if let Some(most) = lender
-        .into_iter()
-        .chain(house)
-        .min()
-        .filter(|m| amount.value > *m)
+    if let Some((most, amount)) = (lender.into_iter().chain(house).min())
+        .zip(amount)
+        .filter(|(m, a)| a.value > *m)
     {
         // Whose ceiling binds: the house's where it is the lower; the lender's where they meet, which no house raises.
         let why = match (house, lender) {

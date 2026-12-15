@@ -191,10 +191,16 @@ appointment takes effect, on its decision or on the appointee's acceptance, and
 of how a holder takes it up, `takes_up`: `with_each_change`, the default when
 absent, where a request not naming the role is `NotActivated`, or `holding`,
 where holding exactly one effective appointment to it is enough); any other is
-`Unknown(Unsupported)`. Two offices keeping one operation are alternatives: any
-one role taken up that keeps it is enough (Core RBAC's CheckAccess), and a
-house wanting several roles at once says so apart (`Terms::together`: the
-operation and the roles, every one held and taken up by the one asking). Every
+`Unknown(Unsupported)`. An office written to grant alone (`Office::grant`,
+`alone`) is an alternative: any one such role taken up that keeps the
+operation is enough (Core RBAC's CheckAccess; `community/tests/core_rbac.rs`
+compares decide with an independent reference on every state of two users,
+roles, operations and resources). An office written without it, as every
+office was before, keeps its meaning: the offices keeping an operation are one
+joint grant, every one taken up (`written_before.json` replays 6a69daa's own
+records and answers). A house wanting several roles at once says so apart
+(`Terms::together`: the operation and the roles, every one held and taken up
+by the one asking). Every
 role a request is made under must be one the asker holds now, judged whole
 before any grant. Offices,
 appointments (`Terms::appoint`, bound to the office's commitment, the procedure

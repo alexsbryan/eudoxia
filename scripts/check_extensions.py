@@ -379,7 +379,7 @@ judged = [
      "the_unsure_cases_answer_as_the_vectors_say"),
     # The curator run: each refusal an operation kept for a role has, and what a permission stands on.
     ("a role nobody holds lets everybody", "return Err(Reason::NobodyHolds);",
-     "return Ok(Active { role: role.role.clone(), appointment: String::new(), accepted: None });", "the_curator_run_answers_as_the_vectors_say"),
+     "return Ok(Active { role: role.role.clone(), appointment: None, accepted: None });", "the_curator_run_answers_as_the_vectors_say"),
     ("a withdrawal said as nobody holding the role", "return Err(Reason::Withdrawn);", "return Err(Reason::NobodyHolds);",
      "the_curator_run_answers_as_the_vectors_say"),
     ("an appointment on acceptance takes effect unaccepted", "None => role.awaiting.push(seat),", "None => role.holders.push(seat),", "the_curator_run_answers_as_the_vectors_say"),
@@ -387,14 +387,15 @@ judged = [
      "the_curator_run_answers_as_the_vectors_say"),
     ("a role taken up under another appointment counts", "taken.iter().find(now)", "taken.iter().next()",
      "the_curator_run_answers_as_the_vectors_say"),
-    ("a role taken up before its acceptance counts once accepted", "h.appointment == a.appointment && h.accepted == a.accepted", "h.appointment == a.appointment",
+    ("a role taken up before its acceptance counts once accepted", "a.appointment.as_ref() == Some(&h.appointment) && h.accepted == a.accepted",
+     "a.appointment.as_ref() == Some(&h.appointment)",
      "the_curator_run_answers_as_the_vectors_say"),
     ("an appointment under a replaced office counts", "if a.role != office.role || a.under != *id {", "if a.role != office.role {",
      "the_curator_run_answers_as_the_vectors_say"),
     ("a role held but not taken up permits", "None if taken.is_empty() => Err(Reason::NotActivated),",
-     "None if taken.is_empty() => Ok(Active { role: role.role.clone(), appointment: held[0].appointment.clone(), accepted: None }),",
+     "None if taken.is_empty() => Ok(current(held[0])),",
      "the_curator_run_answers_as_the_vectors_say"),
-    ("a member not appointed permitted", "    Err(Reason::NotAppointed)\n}", "    Ok(Active { role: role.role.clone(), appointment: String::new(), accepted: None })\n}",
+    ("a member not appointed permitted", "    Err(Reason::NotAppointed)\n}", "    Ok(Active { role: role.role.clone(), appointment: None, accepted: None })\n}",
      "the_curator_run_answers_as_the_vectors_say"),
     ("a guest permitted an operation kept for a role", "return judged(Verdict::Refused(Reason::NotAppointed));", "return judged(Verdict::Permitted);",
      "the_curator_run_answers_as_the_vectors_say"),
@@ -408,10 +409,30 @@ judged = [
      "the_curator_run_answers_as_the_vectors_say"),
     ("a permission on a role taken up said as on standing alone", "            active: active.to_vec(),\n", "            active: Vec::new(),\n",
      "the_curator_run_answers_as_the_vectors_say"),
+    # Taking a role up: with each change by default, holding enough where a house opts out.
+    ("holding enough under every office", "let implied = role.takes_up == TakesUp::Holding && held.len() == 1;",
+     "let implied = held.len() == 1;", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("holding never enough", "let implied = role.takes_up == TakesUp::Holding && held.len() == 1;",
+     "let implied = role.takes_up == TakesUp::Holding && held.is_empty();", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("holding by two appointments enough unnamed", "let implied = role.takes_up == TakesUp::Holding && held.len() == 1;",
+     "let implied = role.takes_up == TakesUp::Holding && !held.is_empty();", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("the role named on the change ignored", "let named = taken.iter().any(|a| a.appointment.is_none());",
+     "let named = false && taken.iter().any(|a| a.appointment.is_none());", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("a permission on a role named on the change said without its appointment", "appointment: Some(h.appointment.clone()),",
+     "appointment: None,", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("a role named on the change stands on no acceptance", "        accepted: h.accepted.clone(),\n    };",
+     "        accepted: None,\n    };", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("an acceptance without its appointment read as the role named", "if question.active.iter().any(unbound) {",
+     "if false && question.active.iter().any(unbound) {", "taking_a_role_up_answers_as_the_vectors_say"),
+    ("a role's way of taking it up not said", "            takes_up: office.takes_up,\n", "            takes_up: TakesUp::WithEachChange,\n",
+     "taking_a_role_up_answers_as_the_vectors_say"),
     ("the request fingerprint takes the clock", "to_vec(&(room.as_str(), question))", "to_vec(&(room.as_str(), question, at))",
      "airlocks_cases_answer_as_the_vectors_say"),
 ]
 cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test) for label, needle, replacement, test in judged]
+cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",
+           "    #[default]\n    WithEachChange,\n    /// Holding", "    WithEachChange,\n    #[default]\n    /// Holding", "conformance",
+           "taking_a_role_up_answers_as_the_vectors_say")]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

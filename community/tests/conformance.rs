@@ -7,8 +7,8 @@ use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
     ACCEPTS, Active, Adoption, Amount, Answer, Appointed, Doubt, Field, Given, LEND_TERMS, Motion,
-    Needs, Procedure, Proposal, Reason, Refusal, Role, State, TakesEffect, Turned, Verdict, Why,
-    decide_json,
+    Needs, Procedure, Proposal, Reason, Refusal, Role, State, TakesEffect, TakesUp, Turned,
+    Verdict, Why, decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -1332,6 +1332,11 @@ fn replace(h: &mut House, b: Value, at: i64, old: &[&str]) -> String {
 fn office(operations: &[&str], takes_effect: &str) -> Value {
     json!({"lend":"films","office":{"role":"curator","operations":operations,"takes_effect":takes_effect}})
 }
+fn taken_up(operations: &[&str], takes_effect: &str, takes_up: &str) -> Value {
+    let mut v = office(operations, takes_effect);
+    v["office"]["takes_up"] = json!(takes_up);
+    v
+}
 fn ceiling(days: i64) -> Value {
     json!({"lend":"films","ceiling":{"operation":"feature","most":{"value":days,"unit":"days"}}})
 }
@@ -1354,6 +1359,10 @@ fn watch(h: &House, at: i64, who: &str) -> Value {
 fn took(appointment: &str) -> Value {
     json!({"role":"curator","appointment":appointment})
 }
+/// The curator role named by the change itself ("as curator"), no appointment.
+fn as_curator() -> Value {
+    json!({"role":"curator"})
+}
 /// The same, once its appointee's acceptance `accepted` made it effective.
 fn took_after(appointment: &str, accepted: &str) -> Value {
     json!({"role":"curator","appointment":appointment,"accepted":accepted})
@@ -1373,6 +1382,298 @@ fn the_curator_run_answers_as_the_vectors_say() {
     check("curator", curator());
 }
 
+/// Taking a role up (operator direction, 15 December): by default the change itself names the role it is made under
+/// ("as curator") and decide stands it on the appointment held now; a house may opt out, holding being enough. The
+/// curator run's five steps under the default for A and B, the same request unnamed, and a house that opted out.
+fn taking_up() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let refused = |r: Reason| move |a: &Answer| assert_eq!(a.verdict, Verdict::Refused(r), "{a:?}");
+    // Permitted, standing on exactly the appointment (and acceptance) Kim holds the role by when asked.
+    let on = |appointment: &str, accepted: Option<&str>| {
+        let active = Active {
+            role: "curator".into(),
+            appointment: Some(appointment.into()),
+            accepted: accepted.map(String::from),
+        };
+        move |a: &Answer| {
+            let given = Given::Standing {
+                member: "kim-key".into(),
+                active: vec![active.clone()],
+            };
+            assert_eq!(
+                (a.verdict, &a.given),
+                (Verdict::Permitted, &Some(given)),
+                "{a:?}"
+            );
+        }
+    };
+    let instead = |r: Reason, days: i64| {
+        move |a: &Answer| {
+            assert_eq!(a.verdict, Verdict::Refused(r));
+            assert_eq!(a.instead.as_ref().map(|m| m.value), Some(days));
+        }
+    };
+    let named = [as_curator()];
+
+    // 1. Appoint. A and B each keep the edit for curators, neither naming how it is taken up.
+    let mut a = curators();
+    let office_a = carried(&mut a, office(&["feature"], "on_decision"), 1300, None);
+    let mut b = curators();
+    let office_b = carried(&mut b, office(&["feature"], "on_acceptance"), 1300, None);
+    let two = carried(&mut b, ceiling(2), 1400, None);
+    case(
+        "1 A: kept for curators, nobody appointed, the edit as curator",
+        operate(&a, 1350, "kim", 1, &named),
+        &|x| {
+            refused(Reason::NobodyHolds)(x);
+            assert_eq!(x.roles[0].takes_up, TakesUp::WithEachChange);
+        },
+    );
+    let kim_a = carried(&mut a, appoint("kim", &office_a), 1500, None);
+    let kim_b = carried(&mut b, appoint("kim", &office_b), 1500, None);
+    case(
+        "1 A: appointed, the edit not made as curator",
+        operate(&a, 1600, "kim", 1, &[]),
+        &refused(Reason::NotActivated),
+    );
+    // 2. Show the difference.
+    case(
+        "2 A: the edit as curator: one day",
+        operate(&a, 1600, "kim", 1, &named),
+        &on(&kim_a, None),
+    );
+    case(
+        "2 B: appointed, not yet accepted, the edit as curator",
+        operate(&b, 1600, "kim", 1, &named),
+        &refused(Reason::AwaitingAcceptance),
+    );
+    case(
+        "2 B: appointed, not yet accepted, the edit not made as curator",
+        operate(&b, 1600, "kim", 1, &[]),
+        &refused(Reason::AwaitingAcceptance),
+    );
+    let yes_b = b.put(accepts(&kim_b), 1700, "kim");
+    case(
+        "2 B: accepted, the edit not made as curator",
+        operate(&b, 1800, "kim", 1, &[]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "2 B: accepted, the edit as curator: one day",
+        operate(&b, 1800, "kim", 1, &named),
+        &on(&kim_b, Some(&yes_b)),
+    );
+    // 3. Limit.
+    case(
+        "3 B: two days as curator, the house's ceiling",
+        operate(&b, 1800, "kim", 2, &named),
+        &on(&kim_b, Some(&yes_b)),
+    );
+    case(
+        "3 B: three days as curator, over the house's two",
+        operate(&b, 1800, "kim", 3, &named),
+        &instead(Reason::OverHouse, 2),
+    );
+    carried(&mut b, ceiling(4), 1900, Some(&two));
+    case(
+        "3 B: raised to four, three days as curator",
+        operate(&b, 2000, "kim", 3, &named),
+        &on(&kim_b, Some(&yes_b)),
+    );
+    case(
+        "3 B: four days as curator, over Ada's three",
+        operate(&b, 2000, "kim", 4, &named),
+        &instead(Reason::OverLender, 3),
+    );
+    // 4. Withdraw.
+    let removal = b.put(retract(&kim_b), 2100, "ana");
+    b.put(agree(&removal), 2110, "bo");
+    b.put(agree(&removal), 2120, "cy");
+    case(
+        "4 B: withdrawn, the paused edit as curator resumed",
+        operate(&b, 2200, "kim", 1, &named),
+        &refused(Reason::Withdrawn),
+    );
+    case(
+        "4 B: no curator, another member's edit as curator",
+        operate(&b, 2200, "bo", 1, &named),
+        &refused(Reason::NobodyHolds),
+    );
+    case(
+        "4 B: withdrawn, Kim still watches",
+        watch(&b, 2200, "kim"),
+        &|x| assert_eq!(x.verdict, Verdict::Permitted),
+    );
+    case(
+        "4 A: a separate two-day edit as curator",
+        operate(&a, 2200, "kim", 2, &named),
+        &on(&kim_a, None),
+    );
+    // 5. Resolve.
+    let again = carried(&mut b, appoint("kim", &office_b), 2300, None);
+    b.put(accepts(&kim_b), 2350, "kim");
+    case(
+        "5 B: chosen afresh, her earlier acceptance replayed, the edit as curator",
+        operate(&b, 2400, "kim", 1, &named),
+        &refused(Reason::AwaitingAcceptance),
+    );
+    let yes_again = b.put(accepts(&again), 2500, "kim");
+    case(
+        "5 B: accepted afresh, the edit as curator stands on the fresh appointment",
+        operate(&b, 2600, "kim", 1, &named),
+        &on(&again, Some(&yes_again)),
+    );
+    case(
+        "5 B: accepted afresh, a session's take-up under the withdrawn appointment",
+        operate(&b, 2600, "kim", 1, &[took_after(&kim_b, &yes_b)]),
+        &refused(Reason::StaleActivation),
+    );
+    case(
+        "5 B: accepted afresh, the role taken up in the session under the fresh appointment",
+        operate(&b, 2600, "kim", 1, &[took_after(&again, &yes_again)]),
+        &on(&again, Some(&yes_again)),
+    );
+    let mut unbound = operate(&b, 2600, "kim", 1, &[]);
+    unbound["question"]["active"] = json!([{"role":"curator","accepted":yes_again}]);
+    case(
+        "an acceptance named without its appointment",
+        unbound,
+        &refused(Reason::Malformed),
+    );
+
+    // The default named: the same as left out.
+    let mut said = curators();
+    let office_said = carried(
+        &mut said,
+        taken_up(&["feature"], "on_decision", "with_each_change"),
+        1300,
+        None,
+    );
+    let kim_said = carried(&mut said, appoint("kim", &office_said), 1500, None);
+    case(
+        "with each change, said: the edit not made as curator",
+        operate(&said, 1600, "kim", 1, &[]),
+        &refused(Reason::NotActivated),
+    );
+    case(
+        "with each change, said: the edit as curator",
+        operate(&said, 1600, "kim", 1, &named),
+        &on(&kim_said, None),
+    );
+
+    // A house that opted out: holding the role is enough.
+    let mut h = curators();
+    let office_h = carried(
+        &mut h,
+        taken_up(&["feature"], "on_acceptance", "holding"),
+        1300,
+        None,
+    );
+    let kim_h = carried(&mut h, appoint("kim", &office_h), 1500, None);
+    case(
+        "holding: appointed, not yet accepted, the edit unnamed",
+        operate(&h, 1600, "kim", 1, &[]),
+        &|x| {
+            refused(Reason::AwaitingAcceptance)(x);
+            assert_eq!(x.roles[0].takes_up, TakesUp::Holding);
+        },
+    );
+    let yes_h = h.put(accepts(&kim_h), 1700, "kim");
+    case(
+        "holding: accepted, the edit unnamed: one day",
+        operate(&h, 1800, "kim", 1, &[]),
+        &on(&kim_h, Some(&yes_h)),
+    );
+    case(
+        "holding: accepted, the edit as curator: one day",
+        operate(&h, 1800, "kim", 1, &named),
+        &on(&kim_h, Some(&yes_h)),
+    );
+    case(
+        "holding: accepted, a session's take-up from before she accepted",
+        operate(&h, 1800, "kim", 1, &[took(&kim_h)]),
+        &on(&kim_h, Some(&yes_h)),
+    );
+    case(
+        "holding: another member, unnamed",
+        operate(&h, 1800, "bo", 1, &[]),
+        &refused(Reason::NotAppointed),
+    );
+    case(
+        "holding: over Ada's three, unnamed",
+        operate(&h, 1800, "kim", 4, &[]),
+        &instead(Reason::OverLender, 3),
+    );
+    let twice = carried(&mut h, appoint("kim", &office_h), 1900, None);
+    let yes_twice = h.put(accepts(&twice), 1950, "kim");
+    case(
+        "holding: held by two appointments, the edit unnamed",
+        operate(&h, 2000, "kim", 1, &[]),
+        &|x| {
+            refused(Reason::NotActivated)(x);
+            assert_eq!(x.roles[0].holders.len(), 2);
+        },
+    );
+    case(
+        "holding: held by two appointments, the edit as curator",
+        operate(&h, 2000, "kim", 1, &named),
+        &|x| {
+            let first = &x.roles[0].holders[0];
+            let (id, yes) = if first.appointment == kim_h {
+                (&kim_h, &yes_h)
+            } else {
+                (&twice, &yes_twice)
+            };
+            on(id, Some(yes))(x);
+        },
+    );
+    let removal = h.put(retract(&kim_h), 2100, "ana");
+    h.put(agree(&removal), 2110, "bo");
+    h.put(agree(&removal), 2120, "cy");
+    case(
+        "holding: one of the two withdrawn, the edit unnamed",
+        operate(&h, 2200, "kim", 1, &[]),
+        &on(&twice, Some(&yes_twice)),
+    );
+    let removal = h.put(retract(&twice), 2300, "ana");
+    h.put(agree(&removal), 2310, "bo");
+    h.put(agree(&removal), 2320, "cy");
+    case(
+        "holding: both withdrawn, the edit unnamed",
+        operate(&h, 2400, "kim", 1, &[]),
+        &refused(Reason::Withdrawn),
+    );
+
+    // A way of taking a role up this build doesn't know: the office can't be followed, never read as the default.
+    let mut odd = curators();
+    let office_odd = carried(
+        &mut odd,
+        taken_up(&["feature"], "on_decision", "once_per_session"),
+        1300,
+        None,
+    );
+    carried(&mut odd, appoint("kim", &office_odd), 1500, None);
+    case(
+        "a way of taking it up this build can't read",
+        operate(&odd, 1600, "kim", 1, &named),
+        &|x| {
+            refused(Reason::Unreadable)(x);
+            assert_eq!(x.unreadable, vec![office_odd.clone()]);
+        },
+    );
+    out
+}
+
+#[test]
+fn taking_a_role_up_answers_as_the_vectors_say() {
+    check("taking_up", taking_up());
+}
+
 #[test]
 fn an_answer_reads_back_as_itself() {
     for (_, _, a) in pages()
@@ -1382,6 +1683,7 @@ fn an_answer_reads_back_as_itself() {
         .chain(unsure())
         .chain(arrangements())
         .chain(curator())
+        .chain(taking_up())
     {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);

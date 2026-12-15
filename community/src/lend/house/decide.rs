@@ -12,7 +12,7 @@
 //! reasons and states as closed sets, never an id or a canon word shown as
 //! is. A rule's id is given only so a surface can match it to its own
 //! entries.
-use super::{Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, Terms, narrow};
+use super::{Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, TakesUp, Terms, narrow};
 use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet},
@@ -73,21 +73,26 @@ pub struct Question {
     /// An operation within the lend an app declared governed, for an operation question; none for admission.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<Operation>,
-    /// Each role the asker took up in this session, as their surface knows it: decide never confirms it, so a
-    /// permission standing on one says so ([`Given::Standing`]).
+    /// Each role this request is made under, as the asker's surface names it: by role alone, the change saying
+    /// "as curator" ([`super::TakesUp::WithEachChange`]), or as taken up earlier in a session, bound to the exact
+    /// appointment. Decide never confirms it, so a permission standing on one says so ([`Given::Standing`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub active: Vec<Active>,
 }
 
-/// A role someone took up in one session, under the exact appointment they hold it by and, where it takes effect
-/// on acceptance, the acceptance that made it effective, each by id as [`Answer::roles`] gives them. One taken up
-/// under any other (an earlier appointment, one withdrawn, or the same one before it was accepted) counts for
-/// nothing: it is [`Reason::StaleActivation`], and the person takes the role up again.
+/// A role a request is made under. Named by `role` alone, it stands on whatever appointment the asker holds the role
+/// by when asked, resolved here, so it can never be stale. Taken up in a session, it names the exact appointment
+/// they hold it by and, where it takes effect on acceptance, the acceptance that made it effective, each by id as
+/// [`Answer::roles`] gives them; one taken up under any other (an earlier appointment, one withdrawn, or the same one
+/// before it was accepted) counts for nothing: it is [`Reason::StaleActivation`], and the person takes the role up
+/// again. An acceptance without its appointment is [`Reason::Malformed`]. What a permission stands on
+/// ([`Given::Standing`]) always names the appointment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Active {
     pub role: String,
-    pub appointment: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appointment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted: Option<String>,
 }
@@ -142,7 +147,8 @@ pub enum Reason {
     Members,
     /// As many as the house lets use it at once already are.
     Full,
-    /// The asker holds the role but hasn't taken it up in this session.
+    /// The asker holds the role but the request doesn't name it (or, where holding is enough, they hold it by more
+    /// than one appointment and it names none).
     NotActivated,
     /// The asker holds the role, but this session took it up under something no longer what they hold it by: an
     /// earlier appointment, or this one before they accepted it.
@@ -412,6 +418,8 @@ pub struct Role {
     pub office: String,
     pub operations: BTreeSet<String>,
     pub takes_effect: TakesEffect,
+    /// Whether a request names the role it is made under, or holding it is enough.
+    pub takes_up: TakesUp,
     /// Who holds it now, each by the appointment they hold it by.
     pub holders: Vec<Appointed>,
     /// Whom the house appointed and waits on to accept.
@@ -896,6 +904,7 @@ fn roles(
             office: id.clone(),
             operations: office.operations.clone(),
             takes_effect: office.takes_effect,
+            takes_up: office.takes_up,
             holders: Vec::new(),
             awaiting: Vec::new(),
             ceilings: Vec::new(),
@@ -1008,6 +1017,10 @@ fn operation(
             ..judged(Verdict::Refused(Reason::Unreadable))
         };
     }
+    let unbound = |a: &Active| a.appointment.is_none() && a.accepted.is_some();
+    if question.active.iter().any(unbound) {
+        return judged(Verdict::Refused(Reason::Malformed));
+    }
     let Who::Member(k) = &question.who else {
         return judged(Verdict::Refused(Reason::NotAppointed));
     };
@@ -1046,8 +1059,9 @@ fn operation(
     }
 }
 
-/// Whether member `k` holds `role` and took it up in this session under the appointment they hold it by: that role
-/// taken up, or why not.
+/// Whether member `k` holds `role` and this request is made under it: named by role, the appointment they hold it by
+/// now; taken up in a session, exactly that appointment; where holding is enough, their one appointment unnamed.
+/// That role taken up, bound to its appointment, or why not.
 fn holding(
     k: &str,
     role: &Role,
@@ -1059,13 +1073,24 @@ fn holding(
     let taken: Vec<&Active> = (question.active.iter())
         .filter(|a| a.role == role.role)
         .collect();
-    // Taken up under exactly what they hold it by now: the appointment, and the acceptance that made it effective.
+    // Taken up in a session under exactly what they hold it by now: the appointment, and the acceptance that made it
+    // effective.
     let now = |a: &&&Active| {
-        (held.iter()).any(|h| h.appointment == a.appointment && h.accepted == a.accepted)
+        (held.iter())
+            .any(|h| a.appointment.as_ref() == Some(&h.appointment) && h.accepted == a.accepted)
+    };
+    // Named with this request, or held by exactly one appointment where holding is enough: what they hold it by now.
+    let named = taken.iter().any(|a| a.appointment.is_none());
+    let implied = role.takes_up == TakesUp::Holding && held.len() == 1;
+    let current = |h: &Appointed| Active {
+        role: role.role.clone(),
+        appointment: Some(h.appointment.clone()),
+        accepted: h.accepted.clone(),
     };
     if !held.is_empty() {
         return match taken.iter().find(now) {
             Some(a) => Ok((*a).clone()),
+            None if named || implied => Ok(current(held[0])),
             None if taken.is_empty() => Err(Reason::NotActivated),
             None => Err(Reason::StaleActivation),
         };

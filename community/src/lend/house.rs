@@ -61,6 +61,29 @@ pub struct Office {
     /// The operations, by the names their app declares, only a holder may ask.
     pub operations: BTreeSet<String>,
     pub takes_effect: TakesEffect,
+    /// How a holder takes the role up to ask one of its operations: the house's one choice of friction. Absent,
+    /// [`TakesUp::WithEachChange`].
+    #[serde(default, skip_serializing_if = "TakesUp::is_default")]
+    pub takes_up: TakesUp,
+}
+
+/// How someone holding a role takes it up to ask an operation kept for it: friction is a house's opt-in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakesUp {
+    /// The change itself names the role it is made under ("as curator"): no separate step, and the appointment it
+    /// stands on is the one the person holds the role by when it is asked, never one a session remembers.
+    #[default]
+    WithEachChange,
+    /// Holding the role is enough: someone holding exactly one effective appointment to it takes it up without
+    /// naming it. Naming it still works.
+    Holding,
+}
+
+impl TakesUp {
+    fn is_default(&self) -> bool {
+        *self == Self::WithEachChange
+    }
 }
 
 /// When an appointment to an office takes effect: the house's one choice of lifecycle (HOUSE_ACCESS_RIGOR, two

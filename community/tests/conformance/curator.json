@@ -138,7 +138,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -561,7 +562,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -1052,7 +1054,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -1545,7 +1548,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -2055,7 +2059,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -2565,7 +2570,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -3068,7 +3074,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -3614,7 +3621,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -4209,7 +4217,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -4816,7 +4825,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -5451,7 +5461,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -6083,7 +6094,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -6738,7 +6750,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -7468,7 +7481,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -8218,7 +8232,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -8843,7 +8858,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -9264,7 +9280,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -9653,7 +9670,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -10047,7 +10065,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -10435,7 +10454,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -10820,7 +10840,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -11205,7 +11226,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -11588,7 +11610,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -11964,7 +11987,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -12349,7 +12373,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -12726,7 +12751,8 @@
           "office": "can-b0cf44199011",
           "operations": [],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -13139,7 +13165,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -13608,7 +13635,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -14076,7 +14104,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -14574,7 +14603,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -15139,7 +15169,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_decision"
+          "takes_effect": "on_decision",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {
@@ -15693,7 +15724,8 @@
             "feature"
           ],
           "role": "curator",
-          "takes_effect": "on_acceptance"
+          "takes_effect": "on_acceptance",
+          "takes_up": "with_each_change"
         }
       ],
       "verdict": {

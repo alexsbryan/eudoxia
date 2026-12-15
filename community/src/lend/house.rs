@@ -10,9 +10,17 @@ use core::num::{NonZeroU16, NonZeroU32};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "canon")]
+mod caution;
+#[cfg(feature = "canon")]
 mod decide;
 #[cfg(feature = "canon")]
+mod record;
+#[cfg(feature = "canon")]
+pub use caution::*;
+#[cfg(feature = "canon")]
 pub use decide::*;
+#[cfg(feature = "canon")]
+pub use record::*;
 
 /// The annotation kind a house writes a lend's value as, beside its commitment.
 pub const LEND_TERMS: &str = "svrngs.lend-terms/1";

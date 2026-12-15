@@ -433,6 +433,43 @@ cases += [(f"decide: {label}", decide, needle, replacement, "conformance", test)
 cases += [("decide: an absent way of taking a role up read as holding", "community/src/lend/house.rs",
            "    #[default]\n    WithEachChange,\n    /// Holding", "    WithEachChange,\n    #[default]\n    /// Holding", "conformance",
            "taking_a_role_up_answers_as_the_vectors_say")]
+# A house's raw record read and decided as svrngs's door did (record.rs, caution.rs; ported from svrngs door/house.rs).
+record = "community/src/lend/house/record.rs"
+caution = "community/src/lend/house/caution.rs"
+read_back = "a_houses_record_reads_and_decides_as_svrngs_did"
+moved = [
+    (record, "a founder's say begins with the house, not when they began", "let at = s.joined.unwrap_or(FOUNDED_AT);", "let at = s.joined.unwrap_or(0);"),
+    (record, "a leaver keeps their say", "        acts.extend(left);\n", "        drop(left);\n"),
+    (record, "an entry for a name two people had counted as the first's", "(Some(one), None) => Ok(one),", "(Some(one), _) => Ok(one),"),
+    (record, "an entry dated before the house counted", "if e.ts_unix <= FOUNDED_AT {", "if false && e.ts_unix <= FOUNDED_AT {"),
+    (record, "refs this build can't read read as keyed", "Some(_) => return Err(Some(Uncounted::Unreadable)),", "Some(_) => Refs::Keyed,"),
+    (record, "an act speaking as someone else counted", "if (act.get(\"actor\"))", "if false && (act.get(\"actor\"))"),
+    (record, "a grant of the house's say counted", "if scope == room => {", "if false && scope == room => {"),
+    (record, "an undoing of membership counted", "if targets.iter().any(|t| ours.contains(t)) => {", "if false && targets.iter().any(|t| ours.contains(t)) => {"),
+    (record, "a position's older `about` not read", "(\"position\", &[\"about\", \"citing\"]),", "(\"position\", &[\"citing\"]),"),
+    (record, "an unsure entry read as its first reading", "Some(acts) => Made::Unsure(acts, read, could),", "Some(acts) => Made::Line(Box::new(acts[0].clone()), read),"),
+    (record, "a correction not its writer's undoing", "let Some(by) = by.map(human).filter(|_| !targets.is_empty()) else {", "let Some(by) = by.map(human).filter(|_| false) else {"),
+    (record, "the simplest fork not told as its two readings", "let simple = forks == 1", "let simple = false && forks == 1"),
+    (record, "a forked act never absent", "unsure.push([r, vec![gone]].concat());", "unsure.push([r.clone(), vec![gone, r[0].clone()]].concat()[..1].to_vec());"),
+    (record, "an entry not following its writer's last not a gap", "RecordGap::SequenceHole { actor, .. } | RecordGap::WrongPrevious { actor, .. } => {", "RecordGap::SequenceHole { actor, .. } => {"),
+    (record, "a fork not said as whose", "(None, Some(name)) => Whose::Forked(name),", "(None, Some(_)) => Whose::Nobody,"),
+    (record, "a carrier's `<part>/act` not read", "k == \"act\" || k.ends_with(\"/act\")", "k == \"act\""),
+    (record, "a page's own `act` not read", "k == \"act\" || k.ends_with(\"/act\")", "k.ends_with(\"/act\")"),
+    (record, "another app's entry read as House rules'", "p.get(\"app\").and_then(Value::as_str) == Some(app)", "p.get(\"app\").is_some() || app.is_empty()"),
+    (caution, "light caution pauses a house with no sign of House rules", "(true, Caution::Light, false) => Some(Caught::LetThrough),", "(true, Caution::Light, false) => Some(Caught::Paused),"),
+    (caution, "an adoption not a sign of House rules", "let sign = answer.adoption != Adoption::NotAdopted ||", "let sign = false ||"),
+    (caution, "a remembered House rules writer forgotten", "|a: &String| writers.contains(a) ||", "|a: &String| false && writers.contains(a) ||"),
+    (caution, "a paused answer said as unsure", "        answer.verdict = Verdict::Unknown(Reason::Incomplete);\n", "        answer.verdict = Verdict::Unknown(Reason::Unsure);\n"),
+    (caution, "a lost newest entry never a gap", ".filter(|(_, (_, id))| !ids.contains(id))", ".filter(|(_, (_, id))| false && !ids.contains(id))"),
+    (caution, "what caution did counted every time", "let began = self.last != caught;", "let began = true;"),
+    (caution, "House rules writers never remembered", "        self.writers.extend(pens(entries, app).cloned());\n", ""),
+    (caution, "a house known by its writers not held when its memory is lost", "let known = caution == Caution::Strict || !remembered.writers.is_empty();", "let known = caution == Caution::Strict;"),
+    (record, "an entry for a name counted for one who joined after it", "        .filter(joined)\n", "        .filter(|s| joined(s) || true)\n"),
+    (record, "a keyed entry's references read as older ids", "let fields = if e.refs == Refs::Named { refs(op) } else { &[] };", "let fields = refs(op);"),
+    (caution, "the lender's own use held by a gap", "let holed = !read.slice.complete && answer.verdict != Verdict::Inapplicable;", "let holed = !read.slice.complete;"),
+    (caution, "a writer's head moved back", "if head.is_none_or(|(s, i)| (e.seq, &e.id) > (*s, i)) {", "if true {"),
+]
+cases += [(f"record: {label}", name, needle, replacement, "conformance", read_back) for name, label, needle, replacement in moved]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

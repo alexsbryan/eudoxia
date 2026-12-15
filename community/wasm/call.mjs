@@ -1,6 +1,7 @@
-// `decide(request) -> answer` and canon's `call(request) -> answer`, over either build's exports: the wasm instance's,
-// or the module wasm2js wrote. They move bytes and nothing else; every answer is eudoxia's `lend::house::decide_json`
-// or canon-core's (src/lib.rs, src/canon.rs).
+// `decide(request) -> answer`, a house's raw record read or decided by `record(request) -> answer`, and canon's
+// `call(request) -> answer`, over either build's exports: the wasm instance's, or the module wasm2js wrote. They move
+// bytes and nothing else; every answer is eudoxia's `lend::house::decide_json` or `record_json`, or canon-core's
+// (src/lib.rs, src/canon.rs).
 export function bind(exports) {
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -25,6 +26,23 @@ export function bindCanon(exports) {
     const len = exports.canon_call();
     const answer = JSON.parse(dec.decode(new Uint8Array(exports.memory.buffer, exports.canon_output(), len)));
     if ('error' in answer) throw new Error(`canon: ${answer.error}`);
+    return answer.ok;
+  };
+}
+
+// A house's raw record (src/lib.rs `record_*`): `{call: 'read', record, room}` to what `decide` reads and each entry as
+// read, or `{call: 'decide', record, room, at, question, caution, remembered}` to the answer, caution's and what to
+// remember next. The answer's `ok`, or eudoxia's refusal thrown, never defaulted.
+export function bindRecord(exports) {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  return function record(request) {
+    const bytes = enc.encode(JSON.stringify(request));
+    const at = exports.record_input(bytes.length);
+    new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
+    const len = exports.record_call();
+    const answer = JSON.parse(dec.decode(new Uint8Array(exports.memory.buffer, exports.record_output(), len)));
+    if ('error' in answer) throw new Error(`record: ${answer.error}`);
     return answer.ok;
   };
 }

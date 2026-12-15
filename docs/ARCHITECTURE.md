@@ -211,6 +211,32 @@ the curator run's steps for both lifecycles (`curator.json`), and its five steps
 with the role named on each change, and a house where holding it is enough
 (`taking_up.json`).
 
+The slice is read here too, from the raw record, so the door and the page hold
+no copy of the reading. `lend::house::read_entries` takes a `Record` (the group,
+the `app` a House rules entry carries, its entries past admission as svrngs
+hands an app, who stood when as spans, and the gaps a carrier knows: a hole, an
+entry not following its writer's last, a fork, an entry held but refused) and
+the room, and gives the slice, `Whose` record it waits on, each writer with a
+gap between verified entries, and each House rules entry and correction as
+read (`Counted`, `Unsure` with what it could name, `Forked`, or `Uncounted`
+with a closed why). Membership becomes the house's grants by first key; an
+entry speaks for its writer's first key, or, in older records, the one person
+of that name joined by its time; an act naming another by the id a page before
+keys made from names names the one thing it can, and two make it unsure under
+each reading; a correction is its writer's undoing at its time; a fork told
+whole is two readings, any other makes each act from it on maybe absent.
+`decide_record` is the door's whole judgment of a use: what the carrier
+`Remembered` (each writer's newest entry, who wrote House rules, what caution
+did) makes a lost newest entry a gap, `decide` answers, and `Caution` holds a
+gap between verified entries, under `Light` only for a house with a sign of
+House rules (its adoption said, or a House rules writer's gap), as
+`Unknown(Incomplete)`; it says what to remember next and leaves keeping it to
+the carrier, and `forgotten` is the answer for a known house whose memory was
+lost. `record_json` is both over JSON, `{"ok": …}` or `{"error": …}`.
+`entries.json` holds 409 records: 404 svrngs's own door tests handed its door
+(the gaps, refs, stories and curator tests at 052c72d04), with each part the
+door said of them, and five read here alone.
+
 ## Context and identity
 
 `Exercise` is a key-authenticated descriptor for profile-owned operation/resource

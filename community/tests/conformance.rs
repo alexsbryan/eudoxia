@@ -8,9 +8,10 @@ use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
     ACCEPTS, Active, Adoption, Amount, Answer, Appointed, Doubt, Field, Given, LEND_TERMS, Motion,
     Needs, Procedure, Proposal, Reason, Refusal, Role, State, TakesEffect, TakesUp, Turned,
-    Verdict, Why, decide_json,
+    Verdict, Why, decide_json, forgotten, record_json,
 };
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 const DAY: i64 = 86_400;
 const MOST: &str = "Most of you agree";
@@ -1688,5 +1689,73 @@ fn an_answer_reads_back_as_itself() {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);
         assert!(a.request.len() == 64 && a.request.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+}
+
+/// A house's raw record, read and decided as svrngs's door did (`tests/conformance/entries.json`): each case is a
+/// record svrngs's own tests handed its door (crates/svrngs-node/src/door/house*_tests.rs, tests/door/house.rs and
+/// curator.rs @052c72d04), with the answer `record_json` gives, of which each part named in `door` is what the door
+/// itself made of it, and `forgotten` what it answered once what it remembered was lost. `CONFORMANCE_BLESS=1` writes
+/// each answer, never a part the door said: those must already be the same.
+#[test]
+fn a_houses_record_reads_and_decides_as_svrngs_did() {
+    let path = format!(
+        "{}/tests/conformance/entries.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut cases: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let bless = std::env::var_os("CONFORMANCE_BLESS").is_some();
+    let mut said = BTreeMap::<String, usize>::new();
+    for case in &mut cases {
+        let name = case["name"].clone();
+        let got: Value = serde_json::from_str(&record_json(&case["input"].to_string())).unwrap();
+        for part in case["door"].as_array().unwrap() {
+            let part = part.as_str().unwrap();
+            assert_eq!(
+                got["ok"][part], case["answer"]["ok"][part],
+                "{name}: {part} is the door's"
+            );
+            *said
+                .entry(format!("{} {part}", case["input"]["call"]))
+                .or_default() += 1;
+        }
+        if bless {
+            case["answer"] = got.clone();
+        }
+        assert_eq!(
+            got, case["answer"],
+            "{name}: record_json answers as the vector says"
+        );
+        // What the door said once what it remembered was lost: Unread for a house it knew, else its answer.
+        if let Some(lost) = case.get("forgotten") {
+            let mut answer: Answer = serde_json::from_value(got["ok"]["answer"].clone()).unwrap();
+            let caution = serde_json::from_value(case["input"]["caution"].clone()).unwrap();
+            let next = serde_json::from_value(got["ok"]["remembered"].clone()).unwrap();
+            forgotten(&mut answer, caution, &next);
+            assert_eq!(
+                serde_json::to_value(&answer).unwrap(),
+                *lost,
+                "{name}: the door's answer, its memory lost"
+            );
+            *said.entry("forgotten".into()).or_default() += 1;
+        }
+    }
+    if bless {
+        let lines: Vec<String> = cases.iter().map(Value::to_string).collect();
+        std::fs::write(&path, format!("[\n{}\n]\n", lines.join(",\n"))).unwrap();
+    }
+    for part in [
+        "\"read\" slice",
+        "\"read\" whose",
+        "\"decide\" answer",
+        "\"decide\" caught",
+        "\"decide\" remembered",
+        "forgotten",
+    ] {
+        assert!(
+            said.get(part).is_some_and(|n| *n > 0),
+            "the door's {part} is checked: {said:?}"
+        );
     }
 }

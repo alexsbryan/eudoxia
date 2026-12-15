@@ -149,12 +149,19 @@ every act, and pair of acts, one member and their own agent can write.
 house's lend rules for every surface: the lender's door, the House rules page
 and an app the house lets ask. The verified slice (the carrier's membership
 acts, the House rules acts, whether every chain arrived whole), the room, the
-reader's clock and one question (a lend and its lender's offer; a member by
-first key, a guest or the lender; a count, for a count question) go in. Out
+reader's clock and one question (a lend, by name and, where its surface knows
+it, by identity, `Thing`: its owner's first key and the id its owner gave it;
+its lender's offer; a member by first key, a guest or the lender; a count, for
+a count question) go in. A value naming a `Thing` (`Terms::thing`) sets that
+thing alone under any name, so a rename keeps it and a new thing put in its
+place under its name doesn't; a value written by name keeps its name-wide
+scope. Asked without an identity where such a value is in force, the answer is
+`Unknown(Unidentified)`, never a match by name. Out
 come a verdict (`Permitted`, `Refused` or `Unknown` with one closed `Reason`,
 `Inapplicable` for the lender's own use), judged in `Reason`'s order: the
 record (a holed chain, a missing value, canon's refusal), a value this build
-can't read for this lend or every lend, then guests, members and the count.
+can't read for this lend or every lend, a value naming a thing the question
+doesn't identify, then guests, members and the count.
 An entry the carrier couldn't tell (an older page's reference two acts share)
 arrives as the act it is under each reading; every combination of readings is
 judged, none dropped or picked by arrival, and a question all of them answer
@@ -170,7 +177,8 @@ end, and each lend rule's state as a closed set (`Proposed`, `Agreed`,
 answered, by first key, from canon's `Decision::filed`, `waits` and the
 projection's holders. Nothing in it is meant to be shown as is: surfaces
 render names and words. A question may name an `Operation` an app declares governed on the lend
-(name, an integer `Amount` with its unit, whether it lets a lower amount run),
+(name, an integer `Amount` with its unit, or none where the offer declares the
+operation with no amount, `Offer::no_amount`; whether it lets a lower amount run),
 and the roles the request is made under (`Active`: by role alone, the change
 itself saying "as curator", which decide stands on the appointment the asker
 holds the role by when asked, so it can't be stale; or as taken up earlier in a
@@ -183,7 +191,12 @@ appointment takes effect, on its decision or on the appointee's acceptance, and
 of how a holder takes it up, `takes_up`: `with_each_change`, the default when
 absent, where a request not naming the role is `NotActivated`, or `holding`,
 where holding exactly one effective appointment to it is enough); any other is
-`Unknown(Unsupported)`. Offices,
+`Unknown(Unsupported)`. Two offices keeping one operation are alternatives: any
+one role taken up that keeps it is enough (Core RBAC's CheckAccess), and a
+house wanting several roles at once says so apart (`Terms::together`: the
+operation and the roles, every one held and taken up by the one asking). Every
+role a request is made under must be one the asker holds now, judged whole
+before any grant. Offices,
 appointments (`Terms::appoint`, bound to the office's commitment, the procedure
 revision it was made under) and the house's ceilings (`Terms::ceiling`) are
 ordinary lend rules, decided by the room's procedure through canon's
@@ -209,7 +222,9 @@ vectors every surface reproduces: the reviewer's 13 House rules page inputs,
 the door's reasons in order, the Airlock cases a house decision answers, and
 the curator run's steps for both lifecycles (`curator.json`), and its five steps
 with the role named on each change, and a house where holding it is enough
-(`taking_up.json`).
+(`taking_up.json`), and the access model's hard cases: alternative and joint
+roles, an operation with no amount, the roles of a request judged whole, and a
+shared thing by identity (`access_model.json`).
 
 The slice is read here too, from the raw record, so the door and the page hold
 no copy of the reading. `lend::house::read_entries` takes a `Record` (the group,

@@ -51,6 +51,7 @@ pub fn offer() -> Offer {
         guests: true,
         guest_slots: 4,
         members: None,
+        operations: vec![],
     }
 }
 

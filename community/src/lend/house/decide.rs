@@ -12,7 +12,7 @@
 //! reasons and states as closed sets, never an id or a canon word shown as
 //! is. A rule's id is given only so a surface can match it to its own
 //! entries.
-use super::{Field, LEND_TERMS, Offer, Terms, narrow};
+use super::{Amount, Ceiling, Field, LEND_TERMS, Offer, TakesEffect, Terms, narrow};
 use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet},
@@ -73,11 +73,29 @@ pub struct Question {
     /// An operation within the lend an app declared governed, for an operation question; none for admission.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<Operation>,
+    /// Each role the asker took up in this session, as their surface knows it: decide never confirms it, so a
+    /// permission standing on one says so ([`Given::Standing`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub active: Vec<Active>,
+}
+
+/// A role someone took up in one session, under the exact appointment they hold it by and, where it takes effect
+/// on acceptance, the acceptance that made it effective, each by id as [`Answer::roles`] gives them. One taken up
+/// under any other (an earlier appointment, one withdrawn, or the same one before it was accepted) counts for
+/// nothing: it is [`Reason::StaleActivation`], and the person takes the role up again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Active {
+    pub role: String,
+    pub appointment: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<String>,
 }
 
 /// One governed operation as its app declares it on the lend: its name, the amount asked in the declared unit at an
-/// exact integer scale, and whether the app lets a lower amount run in its place. No house rule governs operations
-/// yet, so a question naming one is [`Reason::Unsupported`]; the shape is fixed now so adding them breaks no caller.
+/// exact integer scale, and whether the app lets a lower amount run in its place. It is judged only where an office in
+/// force keeps it for a role ([`super::Office`]); any other is [`Reason::Unsupported`]. Exact either way: an amount
+/// over a ceiling is refused with the most permitted as [`Answer::instead`], never lowered here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Operation {
@@ -85,14 +103,6 @@ pub struct Operation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub amount: Option<Amount>,
     pub adjust: Adjust,
-}
-
-/// An amount at an exact integer scale, never a float: `celsius` 260, not 260.0.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Amount {
-    pub value: i64,
-    pub unit: String,
 }
 
 /// Whether the app runs a lower amount in place of a refused one.
@@ -132,7 +142,26 @@ pub enum Reason {
     Members,
     /// As many as the house lets use it at once already are.
     Full,
-    /// A question this build can't judge yet: an operation within the lend, before any house rule governs one.
+    /// The asker holds the role but hasn't taken it up in this session.
+    NotActivated,
+    /// The asker holds the role, but this session took it up under something no longer what they hold it by: an
+    /// earlier appointment, or this one before they accepted it.
+    StaleActivation,
+    /// The asker's appointment was made under an office the house has since replaced: never joined to the new one.
+    MixedRevisions,
+    /// The house appointed the asker to the role and waits for them to accept that exact appointment.
+    AwaitingAcceptance,
+    /// The asker had been appointed to the role, and the house withdrew or replaced that appointment.
+    Withdrawn,
+    /// The operation is kept for a role nobody holds: nobody may ask it, never everybody.
+    NobodyHolds,
+    /// The asker isn't appointed to the role the operation is kept for (a guest never is).
+    NotAppointed,
+    /// The amount asked is over the house's ceiling, which is the lower.
+    OverHouse,
+    /// The amount asked is over the lender's own ceiling, which the house can't raise.
+    OverLender,
+    /// A question this build can't judge: an operation within the lend no office in force keeps for a role.
     Unsupported,
 }
 
@@ -351,20 +380,60 @@ pub struct Proposal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "given", rename_all = "snake_case")]
 pub enum Given {
-    /// The member whose first key this is stands in the house now, as their surface verified.
-    Standing { member: String },
+    /// The member whose first key this is stands in the house now, as their surface verified, and has taken up each
+    /// of these roles in this session under the appointment named, as it says.
+    Standing {
+        member: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        active: Vec<Active>,
+    },
     /// A member's visit lets this guest in now, as their surface verified.
     Visit,
 }
 
-/// What `verdict`, for `who`, takes as given: only a permission does.
-fn given(verdict: Verdict, who: &Who) -> Option<Given> {
+/// What `verdict`, for `who`, takes as given, with the roles `active` it stands on: only a permission does.
+fn given(verdict: Verdict, who: &Who, active: &[Active]) -> Option<Given> {
     match (verdict, who) {
-        (Verdict::Permitted, Who::Member(k)) => Some(Given::Standing { member: k.clone() }),
+        (Verdict::Permitted, Who::Member(k)) => Some(Given::Standing {
+            member: k.clone(),
+            active: active.to_vec(),
+        }),
         (Verdict::Permitted, Who::Guest) => Some(Given::Visit),
         _ => None,
     }
 }
+
+/// A role an office in force keeps operations within the lend for, and who holds it, by first key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Role {
+    pub role: String,
+    /// The office's id: the procedure each appointment is made under, for a surface to match its own entries.
+    pub office: String,
+    pub operations: BTreeSet<String>,
+    pub takes_effect: TakesEffect,
+    /// Who holds it now, each by the appointment they hold it by.
+    pub holders: Vec<Appointed>,
+    /// Whom the house appointed and waits on to accept.
+    pub awaiting: Vec<Appointed>,
+    /// The house's ceiling on each of its operations, where it set one: the lowest in force.
+    pub ceilings: Vec<Ceiling>,
+}
+
+/// A member appointed to a role, by first key, the appointment's id, and, for a holder where appointments take
+/// effect on acceptance, the id of their first acceptance of it: what a session takes the role up under.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appointed {
+    pub member: String,
+    pub appointment: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<String>,
+}
+
+/// The kind a member accepts an appointment with, an entry of their own: `{"appointment": its id}`. Only theirs, made
+/// once the house agreed that exact appointment, counts; a vote, silence, or an acceptance of another never does.
+pub const ACCEPTS: &str = "svrngs.accepts/1";
 
 /// The field a rule holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -391,6 +460,9 @@ pub struct Answer {
     pub given: Option<Given>,
     /// The lender's offer as the house narrows it, once its rules were read.
     pub offer: Option<Offer>,
+    /// For an amount over a ceiling, the most that would be permitted: a proposal to ask again, exactly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead: Option<Amount>,
     /// Each field the house narrowed and every rule that holds it, sorted.
     pub basis: Vec<Held>,
     /// The question asked, its time aside: an unchanged fingerprint never extends an answer.
@@ -412,6 +484,9 @@ pub struct Answer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opt_in: Vec<Motion>,
     pub proposals: Vec<Proposal>,
+    /// Each role an office in force keeps operations within this lend for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<Role>,
     /// Each proposal to take a lend rule away.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub removals: Vec<Motion>,
@@ -521,9 +596,10 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
         .map(|r| once(&whole(r), room, at, question))
         .collect();
     let alike = |a: &&Answer| {
-        answers
-            .iter()
-            .all(|b| (b.verdict, &b.offer) == (a.verdict, &a.offer))
+        answers.iter().all(|b| {
+            (b.verdict, &b.offer, &b.instead, &b.given)
+                == (a.verdict, &a.offer, &a.instead, &a.given)
+        })
     };
     let mut out = match answers.first().filter(alike) {
         Some(a) => a.clone(),
@@ -534,6 +610,7 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
                 (_, false) => Verdict::Unknown(Reason::Unsure),
             },
             offer: None,
+            instead: None,
             ..once(&whole(&Vec::new()), room, at, question)
         },
     };
@@ -556,6 +633,11 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
     out.proposals = merged(&answers, |a| &a.proposals);
     out.opt_in = merged(&answers, |a| &a.opt_in);
     out.removals = merged(&answers, |a| &a.removals);
+    let alike = |a: &Answer| answers.first().is_some_and(|f| f.roles == a.roles);
+    out.roles = match answers.first() {
+        Some(f) if answers.iter().all(alike) => f.roles.clone(),
+        _ => Vec::new(),
+    };
     let alike = |a: &Answer| answers.first().is_some_and(|f| f.procedure == a.procedure);
     out.procedure = answers
         .first()
@@ -573,7 +655,11 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
     out.deadline = waits.filter_map(|p| p.deadline).min();
     out.evidence = Some(evidence(slice));
     out.detail = None;
-    out.given = given(out.verdict, &question.who);
+    let relied = match &out.given {
+        Some(Given::Standing { active, .. }) => active.clone(),
+        _ => Vec::new(),
+    };
+    out.given = given(out.verdict, &question.who, &relied);
     out
 }
 
@@ -687,6 +773,8 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     let request = serde_json::to_vec(&(room.as_str(), question)).expect("a question serializes");
     let read = read(slice, room, at, &question.lend);
     let mut unreadable = Vec::new();
+    // The values in force, once the house's rules were read.
+    let mut held = None;
     let (verdict, offer, basis, recheck, detail) = match read {
         Err((verdict, detail, rules)) => {
             unreadable = rules;
@@ -710,17 +798,10 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
                     _ => Verdict::Permitted,
                 },
             };
+            held = Some(terms);
             (verdict, Some(n.offer), basis, agreed.recheck(), None)
         }
     };
-    let verdict = match question.who {
-        Who::Lender => Verdict::Inapplicable,
-        _ if question.operation.is_some() => Verdict::Unknown(Reason::Unsupported),
-        _ => verdict,
-    };
-    if verdict != Verdict::Refused(Reason::Unreadable) {
-        unreadable.clear();
-    }
     let Record {
         adoption,
         procedure,
@@ -728,6 +809,22 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         proposals,
         removals,
     } = record(slice, room, at);
+    let terms = held.unwrap_or_default();
+    let roles = roles(slice, (&question.lend, at), &terms, &proposals);
+    let (mut instead, mut active) = (None, Vec::new());
+    let verdict = match (&question.who, &question.operation) {
+        (Who::Lender, _) => Verdict::Inapplicable,
+        (_, Some(op)) if verdict == Verdict::Permitted => {
+            let judged = operation(question, op, &roles, &terms, &proposals);
+            (instead, active) = (judged.instead, judged.active);
+            unreadable = judged.unreadable;
+            judged.verdict
+        }
+        _ => verdict,
+    };
+    if verdict != Verdict::Refused(Reason::Unreadable) {
+        unreadable.clear();
+    }
     // A hole in a chain of a house that writes rules may hide the agreement itself, or an earlier one.
     let adoption = match adoption {
         _ if !slice.complete && !slice.acts.is_empty() => Adoption::CantTell {
@@ -737,9 +834,10 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     };
     let waits = proposals.iter().filter(|p| p.state == State::Proposed);
     Answer {
-        given: given(verdict, &question.who),
+        given: given(verdict, &question.who, &active),
         verdict,
         offer,
+        instead,
         basis,
         request: hex(&request),
         evidence: Some(evidence(slice)),
@@ -750,10 +848,255 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         procedure,
         opt_in,
         proposals,
+        roles,
         removals,
         unreadable,
         detail,
     }
+}
+
+/// Each role an office in force for `lend` keeps operations for, at `at`, and who holds it: of the appointments in
+/// force made under that office, each the house agreed if it takes effect on decision, each its appointee accepted
+/// since if on acceptance; the rest wait on their appointee.
+fn roles(
+    slice: &Slice,
+    (lend, at): (&str, i64),
+    terms: &[(Terms, String)],
+    proposals: &[Proposal],
+) -> Vec<Role> {
+    let here = |t: &Terms| t.lend.as_deref().is_none_or(|l| l == lend);
+    let counted = counted(slice);
+    // Only the appointee's own acceptance of this exact appointment, made once the house agreed it, by `at`.
+    let accepted = |member: &str, appointment: &str| {
+        let since = proposals
+            .iter()
+            .find(|p| p.rule == appointment)
+            .and_then(|p| p.since);
+        let actor = alloc::format!("human:{member}");
+        let accepts = |a: &&Act| match &a.kind {
+            ActKind::Annotation { kind, body } => {
+                kind == ACCEPTS
+                    && body.len() == 1
+                    && body.get("appointment").and_then(Value::as_str) == Some(appointment)
+            }
+            _ => false,
+        };
+        let when = |a: &&Act| since.is_some_and(|s| s <= a.ts_unix) && a.ts_unix <= at;
+        (counted.iter().filter(accepts).filter(when))
+            .filter(|a| a.actor == actor)
+            .map(|a| (a.ts_unix, a.id.to_string()))
+            .min()
+            .map(|(_, id)| id)
+    };
+    let mut out = Vec::new();
+    for (t, id) in terms.iter().filter(|(t, _)| here(t)) {
+        let Some(office) = &t.office else { continue };
+        let mut role = Role {
+            role: office.role.clone(),
+            office: id.clone(),
+            operations: office.operations.clone(),
+            takes_effect: office.takes_effect,
+            holders: Vec::new(),
+            awaiting: Vec::new(),
+            ceilings: Vec::new(),
+        };
+        for (a, appointment) in terms
+            .iter()
+            .filter_map(|(t, c)| Some((t.appoint.as_ref()?, c)))
+        {
+            if a.role != office.role || a.under != *id {
+                continue;
+            }
+            let mut seat = Appointed {
+                member: a.member.clone(),
+                appointment: appointment.clone(),
+                accepted: None,
+            };
+            match office.takes_effect {
+                TakesEffect::OnDecision => role.holders.push(seat),
+                TakesEffect::OnAcceptance => match accepted(&a.member, appointment) {
+                    Some(id) => {
+                        seat.accepted = Some(id);
+                        role.holders.push(seat);
+                    }
+                    None => role.awaiting.push(seat),
+                },
+            }
+        }
+        for c in terms
+            .iter()
+            .filter(|(t, _)| here(t))
+            .filter_map(|(t, _)| t.ceiling.as_ref())
+        {
+            if !office.operations.contains(&c.operation) {
+                continue;
+            }
+            let alike = |x: &&mut Ceiling| x.operation == c.operation && x.most.unit == c.most.unit;
+            match role.ceilings.iter_mut().find(alike) {
+                Some(x) => x.most.value = x.most.value.min(c.most.value),
+                None => role.ceilings.push(c.clone()),
+            }
+        }
+        let by = |x: &Appointed, y: &Appointed| {
+            (&x.member, &x.appointment).cmp(&(&y.member, &y.appointment))
+        };
+        role.holders.sort_by(by);
+        role.awaiting.sort_by(by);
+        role.ceilings
+            .sort_by(|x, y| (&x.operation, &x.most.unit).cmp(&(&y.operation, &y.most.unit)));
+        out.push(role);
+    }
+    out.sort_by(|x, y| x.office.cmp(&y.office));
+    out
+}
+
+/// An operation question judged: the verdict, the most permitted instead of an amount over a ceiling, the roles
+/// taken up a permission stands on, and the rules in force an unreadable refusal stands on.
+struct Judged {
+    verdict: Verdict,
+    instead: Option<Amount>,
+    active: Vec<Active>,
+    unreadable: Vec<String>,
+}
+
+/// `op`, asked by someone the house lets use the lend, judged against each role in force that keeps it, then the
+/// house's ceilings and the lender's: exact, never lowered. Whether any office keeps it is judged first, then its
+/// amount's shape, then who asks, then how much.
+fn operation(
+    question: &Question,
+    op: &Operation,
+    roles: &[Role],
+    terms: &[(Terms, String)],
+    proposals: &[Proposal],
+) -> Judged {
+    let judged = |verdict| Judged {
+        verdict,
+        instead: None,
+        active: Vec::new(),
+        unreadable: Vec::new(),
+    };
+    let keeping: Vec<&Role> = roles
+        .iter()
+        .filter(|r| r.operations.contains(&op.name))
+        .collect();
+    if keeping.is_empty() {
+        return judged(Verdict::Unknown(Reason::Unsupported));
+    }
+    let lender: Vec<&Ceiling> = (question.offer.operations.iter())
+        .filter(|c| c.operation == op.name)
+        .collect();
+    let Some(amount) =
+        (op.amount.as_ref()).filter(|a| lender.iter().all(|c| c.most.unit == a.unit))
+    else {
+        return judged(Verdict::Refused(Reason::Malformed));
+    };
+    let here = |t: &Terms| t.lend.as_deref().is_none_or(|l| l == question.lend);
+    let house: Vec<(&Ceiling, &String)> = (terms.iter())
+        .filter(|(t, _)| here(t))
+        .filter_map(|(t, c)| Some((t.ceiling.as_ref().filter(|x| x.operation == op.name)?, c)))
+        .collect();
+    // A house ceiling in another unit than the app declares can't be followed: it keeps the operation shut.
+    let mut other: Vec<String> = (house.iter())
+        .filter(|(x, _)| x.most.unit != amount.unit)
+        .map(|(_, c)| (*c).clone())
+        .collect();
+    if !other.is_empty() {
+        other.sort();
+        other.dedup();
+        return Judged {
+            unreadable: other,
+            ..judged(Verdict::Refused(Reason::Unreadable))
+        };
+    }
+    let Who::Member(k) = &question.who else {
+        return judged(Verdict::Refused(Reason::NotAppointed));
+    };
+    let mut active = Vec::new();
+    for role in keeping {
+        match holding(k, role, question, terms, proposals) {
+            Ok(a) => active.push(a),
+            Err(why) => return judged(Verdict::Refused(why)),
+        }
+    }
+    let lender = lender.iter().map(|c| c.most.value).min();
+    let house = house.iter().map(|(x, _)| x.most.value).min();
+    if let Some(most) = lender
+        .into_iter()
+        .chain(house)
+        .min()
+        .filter(|m| amount.value > *m)
+    {
+        // Whose ceiling binds: the house's where it is the lower; the lender's where they meet, which no house raises.
+        let why = match (house, lender) {
+            (Some(h), Some(l)) if h < l => Reason::OverHouse,
+            (Some(_), None) => Reason::OverHouse,
+            _ => Reason::OverLender,
+        };
+        return Judged {
+            instead: Some(Amount {
+                value: most,
+                unit: amount.unit.clone(),
+            }),
+            ..judged(Verdict::Refused(why))
+        };
+    }
+    Judged {
+        active,
+        ..judged(Verdict::Permitted)
+    }
+}
+
+/// Whether member `k` holds `role` and took it up in this session under the appointment they hold it by: that role
+/// taken up, or why not.
+fn holding(
+    k: &str,
+    role: &Role,
+    question: &Question,
+    terms: &[(Terms, String)],
+    proposals: &[Proposal],
+) -> Result<Active, Reason> {
+    let held: Vec<&Appointed> = role.holders.iter().filter(|h| h.member == k).collect();
+    let taken: Vec<&Active> = (question.active.iter())
+        .filter(|a| a.role == role.role)
+        .collect();
+    // Taken up under exactly what they hold it by now: the appointment, and the acceptance that made it effective.
+    let now = |a: &&&Active| {
+        (held.iter()).any(|h| h.appointment == a.appointment && h.accepted == a.accepted)
+    };
+    if !held.is_empty() {
+        return match taken.iter().find(now) {
+            Some(a) => Ok((*a).clone()),
+            None if taken.is_empty() => Err(Reason::NotActivated),
+            None => Err(Reason::StaleActivation),
+        };
+    }
+    if role.awaiting.iter().any(|h| h.member == k) {
+        return Err(Reason::AwaitingAcceptance);
+    }
+    let theirs =
+        |t: &Terms| (t.appoint.as_ref()).is_some_and(|a| a.role == role.role && a.member == k);
+    // An appointment in force made under an office no longer in force: never joined to the office that replaced it.
+    let office = |id: &str| terms.iter().any(|(t, c)| c == id && t.office.is_some());
+    let stale = |(t, _): &&(Terms, String)| {
+        theirs(t) && t.appoint.as_ref().is_some_and(|a| !office(&a.under))
+    };
+    if terms.iter().any(|t| stale(&t)) {
+        return Err(Reason::MixedRevisions);
+    }
+    let ended = |p: &&Proposal| {
+        matches!(
+            p.state,
+            State::NotInEffect(Why::Withdrawn | Why::Superseded)
+        ) && p.since.is_some()
+            && p.terms.as_ref().is_some_and(theirs)
+    };
+    if proposals.iter().any(|p| ended(&p)) {
+        return Err(Reason::Withdrawn);
+    }
+    if role.holders.is_empty() {
+        return Err(Reason::NobodyHolds);
+    }
+    Err(Reason::NotAppointed)
 }
 
 /// The pin a lend rule names its value by: an assert's `source`, a supersession's `rationale` (eudoxia `canon`).
@@ -1348,6 +1691,7 @@ pub fn decide_json(input: &str) -> String {
             verdict: Verdict::Refused(Reason::Malformed),
             given: None,
             offer: None,
+            instead: None,
             basis: Vec::new(),
             // The question as read, keys sorted, so the same question fingerprints alike whoever wrote it.
             request: hex(&serde_json::from_str::<Value>(input)
@@ -1363,6 +1707,7 @@ pub fn decide_json(input: &str) -> String {
             procedure: None,
             opt_in: Vec::new(),
             proposals: Vec::new(),
+            roles: Vec::new(),
             removals: Vec::new(),
             unreadable: Vec::new(),
             detail,

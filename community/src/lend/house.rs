@@ -41,6 +41,62 @@ pub struct Terms {
     /// Only these members may open it, by their stable id in the group.
     #[serde(default)]
     pub members: Option<BTreeSet<String>>,
+    /// Operations within the lend only a holder of this role may ask, and how someone comes to hold it: the
+    /// procedure every appointment to it is made under, by this value's commitment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub office: Option<Office>,
+    /// The most one asking of an operation within the lend may ask: a ceiling under the lender's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<Ceiling>,
+    /// A member appointed to a role, under the office (its commitment) in force when it was put.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appoint: Option<Appoint>,
+}
+
+/// A role a house keeps operations within a lend for: no holder means nobody may ask them, never everybody.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Office {
+    pub role: String,
+    /// The operations, by the names their app declares, only a holder may ask.
+    pub operations: BTreeSet<String>,
+    pub takes_effect: TakesEffect,
+}
+
+/// When an appointment to an office takes effect: the house's one choice of lifecycle (HOUSE_ACCESS_RIGOR, two
+/// curator lifecycles).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakesEffect {
+    /// Once the house agrees it.
+    OnDecision,
+    /// Once, after the house agrees it, the person appointed accepts that exact appointment.
+    OnAcceptance,
+}
+
+/// The most an operation may ask.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ceiling {
+    pub operation: String,
+    pub most: Amount,
+}
+
+/// An amount at an exact integer scale, never a float: `celsius` 260, not 260.0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Amount {
+    pub value: i64,
+    pub unit: String,
+}
+
+/// A member, by first key, appointed to `role` under the office whose commitment is `under`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appoint {
+    pub role: String,
+    pub member: String,
+    pub under: String,
 }
 
 /// What a lender offers a group, and what the door enforces once narrowed.
@@ -54,6 +110,9 @@ pub struct Offer {
     pub guest_slots: u8,
     /// None: every member the lend reaches.
     pub members: Option<BTreeSet<String>>,
+    /// The most the lender lets one ask of each operation within the lend it caps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub operations: Vec<Ceiling>,
 }
 
 /// A setting a house's value can narrow.

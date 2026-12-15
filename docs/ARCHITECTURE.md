@@ -170,15 +170,38 @@ end, and each lend rule's state as a closed set (`Proposed`, `Agreed`,
 answered, by first key, from canon's `Decision::filed`, `waits` and the
 projection's holders. Nothing in it is meant to be shown as is: surfaces
 render names and words. A question may name an `Operation` an app declares governed on the lend
-(name, an integer `Amount` with its unit, whether it lets a lower amount run):
-the shape is fixed so operation rules can be added without breaking a caller,
-and until a house rule governs one it is `Unknown(Unsupported)`. Inputs deny
+(name, an integer `Amount` with its unit, whether it lets a lower amount run),
+and the roles the asker took up in this session (`Active`, each naming the exact
+appointment and, where it takes effect on acceptance, the acceptance that made
+it effective: the surface's fact, never confirmed here, so a permission says it
+stands on it in `Given::Standing`). It is judged only where a lend rule in force
+keeps it for a role (`Terms::office`: the role, its operations, and the house's
+one choice of when an appointment takes effect, on its decision or on the
+appointee's acceptance); any other is `Unknown(Unsupported)`. Offices,
+appointments (`Terms::appoint`, bound to the office's commitment, the procedure
+revision it was made under) and the house's ceilings (`Terms::ceiling`) are
+ordinary lend rules, decided by the room's procedure through canon's
+institution reader; withdrawal is a removal, reappointment a fresh rule. An
+acceptance is the appointee's own entry (`ACCEPTS`) naming that exact
+appointment, made once the house agreed it; a vote, an acceptance of an earlier
+appointment or one after withdrawal counts for nothing. A role nobody holds lets
+nobody ask. Refusals are closed (`NotActivated`, `StaleActivation`,
+`MixedRevisions`, `AwaitingAcceptance`, `Withdrawn`, `NobodyHolds`,
+`NotAppointed`, `OverHouse`, `OverLender`): a role taken up under anything but
+what the person holds it by now (an earlier appointment, or this one before it
+was accepted) is `StaleActivation`, and an appointment under an office since
+replaced is `MixedRevisions`; neither joins with the newer revision. Amounts are exact: over the lower of the house's
+and the lender's ceilings (`Offer::operations`) nothing is permitted and the
+most that would be is `Answer::instead`. `Answer::roles` gives each role's
+office, who holds it and whom the house waits on to accept, by first key and
+appointment, and its ceilings. Inputs deny
 unknown fields; an `Answer` reader ignores fields it doesn't know.
 `decide_json` is the same over JSON and refuses
 anything not exactly that input as `Malformed` before any rule is read (a
 `NaN` count arrives as `null`). `community/tests/conformance/*.json` are the
 vectors every surface reproduces: the reviewer's 13 House rules page inputs,
-the door's reasons in order, and the Airlock cases a house decision answers.
+the door's reasons in order, the Airlock cases a house decision answers, and
+the curator run's steps for both lifecycles (`curator.json`).
 
 ## Context and identity
 

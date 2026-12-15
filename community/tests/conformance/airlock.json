@@ -1806,7 +1806,7 @@
       "at": 0,
       "basis": [],
       "deadline": null,
-      "detail": "unknown field `celsius`, expected one of `lend`, `offer`, `who`, `count`, `operation`",
+      "detail": "unknown field `celsius`, expected one of `lend`, `offer`, `who`, `count`, `operation`, `active`",
       "evidence": null,
       "offer": null,
       "proposals": [],

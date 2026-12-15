@@ -6,8 +6,9 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Adoption, Answer, Doubt, Field, Given, LEND_TERMS, Motion, Needs, Procedure, Proposal, Reason,
-    Refusal, State, Turned, Verdict, Why, decide_json,
+    ACCEPTS, Active, Adoption, Amount, Answer, Appointed, Doubt, Field, Given, LEND_TERMS, Motion,
+    Needs, Procedure, Proposal, Reason, Refusal, Role, State, TakesEffect, Turned, Verdict, Why,
+    decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -276,6 +277,7 @@ fn door() -> Cases {
             // Permitted only on bo's standing, which the surface verifies: decide never confirms it.
             let bo = Given::Standing {
                 member: "bo-key".into(),
+                active: vec![],
             };
             assert_eq!(a.given, Some(bo));
         },
@@ -999,6 +1001,378 @@ fn airlocks_cases_answer_as_the_vectors_say() {
     check("airlock", airlock());
 }
 
+/// The curator run (HOUSE_ACCESS_WORK "Who can change the catalogue?"), as the door asks it at each step: house A,
+/// whose appointments take effect on its decision, and house B, on the appointee's acceptance of that exact
+/// appointment; Ada's offer of up to three days of `feature` on films; B's ceiling of two, raised to four; B's
+/// withdrawal and fresh appointment, an earlier acceptance replayed; and revisions that must never combine.
+fn curator() -> Cases {
+    let mut out: Cases = Vec::new();
+    let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
+        let a = ask(&input);
+        check(&a);
+        out.push((name.into(), input, a));
+    };
+    let refused = |r: Reason| move |a: &Answer| assert_eq!(a.verdict, Verdict::Refused(r), "{a:?}");
+    let permitted = |active: Value| {
+        let active: Active = serde_json::from_value(active).unwrap();
+        move |a: &Answer| {
+            let given = Given::Standing {
+                member: "kim-key".into(),
+                active: vec![active.clone()],
+            };
+            assert_eq!((a.verdict, &a.given), (Verdict::Permitted, &Some(given)));
+        }
+    };
+    let instead = |r: Reason, days: i64| {
+        move |a: &Answer| {
+            let most = Amount {
+                value: days,
+                unit: "days".into(),
+            };
+            assert_eq!((a.verdict, &a.instead), (Verdict::Refused(r), &Some(most)));
+        }
+    };
+    let seats = |a: &Answer| -> (Vec<String>, Vec<String>) {
+        let role: &Role = &a.roles[0];
+        let who = |s: &[Appointed]| s.iter().map(|s| s.member.clone()).collect();
+        (who(&role.holders), who(&role.awaiting))
+    };
+
+    // House B: appointments take effect once their appointee accepts them.
+    let mut b = curators();
+    let office_b = carried(&mut b, office(&["feature"], "on_acceptance"), 1300, None);
+    let two = carried(&mut b, ceiling(2), 1400, None);
+    case(
+        "B: an edit kept for curators before anyone is appointed: nobody may",
+        operate(&b, 1450, "bo", 1, &[]),
+        &|a| {
+            refused(Reason::NobodyHolds)(a);
+            let role = &a.roles[0];
+            assert_eq!(
+                (role.takes_effect, role.office.as_str()),
+                (TakesEffect::OnAcceptance, office_b.as_str())
+            );
+            assert_eq!(seats(a), (vec![], vec![]));
+        },
+    );
+    let kim_b = carried(&mut b, appoint("kim", &office_b), 1500, None);
+    // Her own yes to it is a vote, never her acceptance.
+    b.put(agree(&kim_b), 1515, "kim");
+    case(
+        "B: chosen, her vote cast, the role taken up, not yet accepted",
+        operate(&b, 1600, "kim", 1, &[took(&kim_b)]),
+        &|a| {
+            refused(Reason::AwaitingAcceptance)(a);
+            assert_eq!(seats(a), (vec![], keys(&["kim"])));
+            assert_eq!(a.given, None);
+        },
+    );
+    let yes_b = b.put(accepts(&kim_b), 1700, "kim");
+    case(
+        "B: accepted, not taken up in this session",
+        operate(&b, 1800, "kim", 1, &[]),
+        &|a| {
+            refused(Reason::NotActivated)(a);
+            assert_eq!(seats(a), (keys(&["kim"]), vec![]));
+        },
+    );
+    case(
+        "B: taken up before she accepted, the same session once she has",
+        operate(&b, 1800, "kim", 1, &[took(&kim_b)]),
+        &|a| {
+            refused(Reason::StaleActivation)(a);
+            let held = &a.roles[0].holders[0];
+            assert_eq!(held.accepted.as_deref(), Some(yes_b.as_str()));
+        },
+    );
+    case(
+        "B: accepted and taken up: one day",
+        operate(&b, 1800, "kim", 1, &[took_after(&kim_b, &yes_b)]),
+        &permitted(took_after(&kim_b, &yes_b)),
+    );
+    case(
+        "B: two days, the house's ceiling",
+        operate(&b, 1800, "kim", 2, &[took_after(&kim_b, &yes_b)]),
+        &permitted(took_after(&kim_b, &yes_b)),
+    );
+    case(
+        "B: three days, over the house's two",
+        operate(&b, 1800, "kim", 3, &[took_after(&kim_b, &yes_b)]),
+        &instead(Reason::OverHouse, 2),
+    );
+    carried(&mut b, ceiling(4), 1900, Some(&two));
+    case(
+        "B: raised to four, three days",
+        operate(&b, 2000, "kim", 3, &[took_after(&kim_b, &yes_b)]),
+        &|a| {
+            permitted(took_after(&kim_b, &yes_b))(a);
+            assert_eq!(a.roles[0].ceilings[0].most.value, 4);
+        },
+    );
+    case(
+        "B: four days, over Ada's three",
+        operate(&b, 2000, "kim", 4, &[took_after(&kim_b, &yes_b)]),
+        &instead(Reason::OverLender, 3),
+    );
+    let removal = b.put(retract(&kim_b), 2100, "ana");
+    b.put(agree(&removal), 2110, "bo");
+    b.put(agree(&removal), 2120, "cy");
+    case(
+        "B: withdrawn: the paused edit, resumed in the open session",
+        operate(&b, 2200, "kim", 1, &[took_after(&kim_b, &yes_b)]),
+        &|a| {
+            refused(Reason::Withdrawn)(a);
+            assert_eq!(state(a, &kim_b), State::NotInEffect(Why::Withdrawn));
+        },
+    );
+    case(
+        "B: no curator: another member",
+        operate(&b, 2200, "bo", 1, &[]),
+        &refused(Reason::NobodyHolds),
+    );
+    case(
+        "B: withdrawn, Kim still watches",
+        watch(&b, 2200, "kim"),
+        &|a| assert_eq!(a.verdict, Verdict::Permitted),
+    );
+    let again = carried(&mut b, appoint("kim", &office_b), 2300, None);
+    // Her earlier acceptance, sent again.
+    b.put(accepts(&kim_b), 2350, "kim");
+    case(
+        "B: chosen afresh, her earlier acceptance replayed",
+        operate(&b, 2400, "kim", 1, &[took(&again)]),
+        &|a| {
+            refused(Reason::AwaitingAcceptance)(a);
+            assert_eq!(seats(a), (vec![], keys(&["kim"])));
+        },
+    );
+    let yes_again = b.put(accepts(&again), 2500, "kim");
+    case(
+        "B: accepted afresh, the role taken up under the withdrawn appointment",
+        operate(&b, 2600, "kim", 1, &[took_after(&kim_b, &yes_b)]),
+        &refused(Reason::StaleActivation),
+    );
+    case(
+        "B: accepted afresh and taken up afresh: one day",
+        operate(&b, 2600, "kim", 1, &[took_after(&again, &yes_again)]),
+        &permitted(took_after(&again, &yes_again)),
+    );
+
+    // Withdrawn while B waits on her: a late acceptance revives nothing.
+    let mut late = curators();
+    let office_late = carried(&mut late, office(&["feature"], "on_acceptance"), 1300, None);
+    let chosen = carried(&mut late, appoint("kim", &office_late), 1500, None);
+    let removal = late.put(retract(&chosen), 1600, "ana");
+    late.put(agree(&removal), 1610, "bo");
+    late.put(agree(&removal), 1620, "cy");
+    late.put(accepts(&chosen), 1700, "kim");
+    case(
+        "B: withdrawn while awaiting her, then accepted late",
+        operate(&late, 1800, "kim", 1, &[took(&chosen)]),
+        &refused(Reason::Withdrawn),
+    );
+
+    // House A: appointments take effect once the house agrees them.
+    let mut a = curators();
+    let office_a = carried(&mut a, office(&["feature"], "on_decision"), 1300, None);
+    let kim_a = carried(&mut a, appoint("kim", &office_a), 1500, None);
+    case(
+        "A: appointed, not taken up in this session",
+        operate(&a, 1600, "kim", 1, &[]),
+        &|x| {
+            refused(Reason::NotActivated)(x);
+            assert_eq!(seats(x), (keys(&["kim"]), vec![]));
+            assert_eq!(x.roles[0].takes_effect, TakesEffect::OnDecision);
+        },
+    );
+    case(
+        "A: taken up: one day",
+        operate(&a, 1600, "kim", 1, &[took(&kim_a)]),
+        &permitted(took(&kim_a)),
+    );
+    case(
+        "A: a separate two-day edit, Ada's ceiling the only one",
+        operate(&a, 2200, "kim", 2, &[took(&kim_a)]),
+        &permitted(took(&kim_a)),
+    );
+    case(
+        "A: four days, over Ada's three",
+        operate(&a, 2200, "kim", 4, &[took(&kim_a)]),
+        &instead(Reason::OverLender, 3),
+    );
+    case(
+        "A: another member, naming Kim's appointment",
+        operate(&a, 1600, "bo", 1, &[took(&kim_a)]),
+        &refused(Reason::NotAppointed),
+    );
+    let mut guest = operate(&a, 1600, "kim", 1, &[took(&kim_a)]);
+    guest["question"]["who"] = json!("guest");
+    case("A: a guest", guest, &refused(Reason::NotAppointed));
+    let mut lender = operate(&a, 1600, "kim", 9, &[]);
+    lender["question"]["who"] = json!("lender");
+    case("A: Ada's own use", lender, &|x| {
+        assert_eq!(x.verdict, Verdict::Inapplicable)
+    });
+    let mut hours = operate(&a, 1600, "kim", 1, &[took(&kim_a)]);
+    hours["question"]["operation"]["amount"]["unit"] = json!("hours");
+    case(
+        "A: an amount in another unit than Ada's",
+        hours,
+        &refused(Reason::Malformed),
+    );
+    let mut none = operate(&a, 1600, "kim", 1, &[took(&kim_a)]);
+    none["question"]["operation"]
+        .as_object_mut()
+        .unwrap()
+        .remove("amount");
+    case("A: no amount", none, &refused(Reason::Malformed));
+
+    // Mixed revisions (HOUSE_ACCESS_WORK proof case 1): revision A has Kim as curator and curators can't feature;
+    // revision B has curators feature. No join of A's appointment, acceptance or role taken up with B permits.
+    let revision_a = |takes: &str| {
+        let mut h = curators();
+        let office = carried(&mut h, office(&[], takes), 1300, None);
+        let kim = carried(&mut h, appoint("kim", &office), 1400, None);
+        if takes == "on_acceptance" {
+            h.put(accepts(&kim), 1450, "kim");
+        }
+        (h, office, kim)
+    };
+    let (h, _, kim) = revision_a("on_decision");
+    case(
+        "mixed: under A, curators can't feature",
+        operate(&h, 1500, "kim", 1, &[took(&kim)]),
+        &|x| assert_eq!(x.verdict, Verdict::Unknown(Reason::Unsupported)),
+    );
+    let (mut h, old, kim) = revision_a("on_decision");
+    replace(
+        &mut h,
+        office(&["feature"], "on_decision"),
+        1600,
+        &[&old, &kim],
+    );
+    case(
+        "mixed: A replaced by B at once, the role taken up under A",
+        operate(&h, 1700, "kim", 1, &[took(&kim)]),
+        &|x| {
+            refused(Reason::Withdrawn)(x);
+            assert_eq!(seats(x), (vec![], vec![]));
+        },
+    );
+    let (mut h, old, kim) = revision_a("on_decision");
+    let office_new = replace(&mut h, office(&["feature"], "on_decision"), 1600, &[&old]);
+    case(
+        "mixed: the office replaced alone, the appointment under A left in force",
+        operate(&h, 1700, "kim", 1, &[took(&kim)]),
+        &|x| {
+            refused(Reason::MixedRevisions)(x);
+            assert_eq!(seats(x), (vec![], vec![]));
+        },
+    );
+    case(
+        "mixed: the same, another member",
+        operate(&h, 1700, "bo", 1, &[]),
+        &refused(Reason::NobodyHolds),
+    );
+    let fresh = carried(&mut h, appoint("kim", &office_new), 1800, None);
+    case(
+        "mixed: appointed under B, the role taken up under A",
+        operate(&h, 1900, "kim", 1, &[took(&kim)]),
+        &refused(Reason::StaleActivation),
+    );
+    case(
+        "mixed: appointed under B, taken up under B",
+        operate(&h, 1900, "kim", 1, &[took(&fresh)]),
+        &permitted(took(&fresh)),
+    );
+    let (mut h, old, _) = revision_a("on_acceptance");
+    let office_new = replace(&mut h, office(&["feature"], "on_acceptance"), 1600, &[&old]);
+    let fresh = carried(&mut h, appoint("kim", &office_new), 1700, None);
+    case(
+        "mixed: appointed under B, accepted only under A",
+        operate(&h, 1800, "kim", 1, &[took(&fresh)]),
+        &|x| {
+            refused(Reason::AwaitingAcceptance)(x);
+            assert_eq!(seats(x), (vec![], keys(&["kim"])));
+        },
+    );
+    out
+}
+
+/// A house of ana, bo, cy and kim deciding by most of it, three of four, opted in.
+fn curators() -> House {
+    let mut h = House::majority();
+    let opt_in = h.acts[1].id.to_string();
+    h.put(agree(&opt_in), 1210, "cy");
+    h
+}
+/// `b` put by ana at `at`, replacing `old` if any, carried by bo's and cy's yeses.
+fn carried(h: &mut House, b: Value, at: i64, old: Option<&str>) -> String {
+    let id = h.propose(b, at, at, old);
+    h.put(agree(&id), at + 10, "bo");
+    h.put(agree(&id), at + 20, "cy");
+    id
+}
+/// `b` put by ana at `at` in place of every one of `old` at once, carried as [`carried`].
+fn replace(h: &mut House, b: Value, at: i64, old: &[&str]) -> String {
+    let b = body(b);
+    let p = pin(LEND_TERMS, &b);
+    let id = h.put(
+        json!({"op":"supersede","text":"A lend rule","old":old,"rationale":p}),
+        at,
+        "ana",
+    );
+    for v in placed(&id, &b) {
+        h.put(v, at, "ana");
+    }
+    h.put(agree(&id), at + 10, "bo");
+    h.put(agree(&id), at + 20, "cy");
+    id
+}
+fn office(operations: &[&str], takes_effect: &str) -> Value {
+    json!({"lend":"films","office":{"role":"curator","operations":operations,"takes_effect":takes_effect}})
+}
+fn ceiling(days: i64) -> Value {
+    json!({"lend":"films","ceiling":{"operation":"feature","most":{"value":days,"unit":"days"}}})
+}
+fn appoint(member: &str, under: &str) -> Value {
+    json!({"appoint":{"role":"curator","member":format!("{member}-key"),"under":under}})
+}
+fn accepts(appointment: &str) -> Value {
+    json!({"op":ACCEPTS,"appointment":appointment})
+}
+/// `who` of the four asking at `at` to use films, Ada offering at most three days of `feature`.
+fn watch(h: &House, at: i64, who: &str) -> Value {
+    let mut input = h.input(at, json!({ "member": format!("{who}-key") }), None);
+    input["slice"]["members"] = json!(members(&["ana", "bo", "cy", "kim"]));
+    let most = json!([{"operation":"feature","most":{"value":3,"unit":"days"}}]);
+    input["question"]["offer"]["operations"] = most;
+    input
+}
+/// The same, asking to feature the film for `days`, with the role taken up under each of `active` this session.
+/// The curator role taken up under `appointment`.
+fn took(appointment: &str) -> Value {
+    json!({"role":"curator","appointment":appointment})
+}
+/// The same, once its appointee's acceptance `accepted` made it effective.
+fn took_after(appointment: &str, accepted: &str) -> Value {
+    json!({"role":"curator","appointment":appointment,"accepted":accepted})
+}
+fn operate(h: &House, at: i64, who: &str, days: i64, active: &[Value]) -> Value {
+    let mut input = watch(h, at, who);
+    input["question"]["operation"] =
+        json!({"name":"feature","amount":{"value":days,"unit":"days"},"adjust":"never"});
+    if !active.is_empty() {
+        input["question"]["active"] = json!(active);
+    }
+    input
+}
+
+#[test]
+fn the_curator_run_answers_as_the_vectors_say() {
+    check("curator", curator());
+}
+
 #[test]
 fn an_answer_reads_back_as_itself() {
     for (_, _, a) in pages()
@@ -1007,6 +1381,7 @@ fn an_answer_reads_back_as_itself() {
         .chain(airlock())
         .chain(unsure())
         .chain(arrangements())
+        .chain(curator())
     {
         let text = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Answer>(&text).unwrap(), a);

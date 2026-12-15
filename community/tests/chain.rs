@@ -96,6 +96,7 @@ fn a_house_value_never_widens_what_the_lender_offers() {
         guests: false,
         guest_slots: 1,
         members: Some(members(&[KIM])),
+        operations: vec![],
     };
     let read = house.read();
     let narrowed = narrow(&lender, "films", &read.terms);
@@ -935,6 +936,9 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                                 guests,
                                 guest_slots: slots,
                                 members: m.clone(),
+                                office: None,
+                                ceiling: None,
+                                appoint: None,
                             });
                         }
                     }
@@ -952,6 +956,7 @@ fn narrowing_agrees_with_a_plain_model_over_a_complete_small_grid() {
                 guests: true,
                 guest_slots: 4,
                 members: m.clone(),
+                operations: vec![],
             })
         })
         .collect();

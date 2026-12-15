@@ -6,8 +6,8 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Adoption, Answer, Doubt, Field, LEND_TERMS, Needs, Procedure, Proposal, Reason, Refusal, State,
-    Turned, Verdict, Why, decide_json,
+    Adoption, Answer, Doubt, Field, LEND_TERMS, Motion, Needs, Procedure, Proposal, Reason,
+    Refusal, State, Turned, Verdict, Why, decide_json,
 };
 use serde_json::{Map, Value, json};
 
@@ -159,6 +159,9 @@ fn refused(why: Turned, by: &[&str], at: i64) -> Option<Refusal> {
         by: keys(by),
         at,
     })
+}
+fn retract(target: &str) -> Value {
+    json!({"op":"retract","target":target})
 }
 fn against(about: &str) -> Value {
     json!({"op":"position","about":about,"pull":"against","because":""})
@@ -680,6 +683,7 @@ fn unsure() -> Cases {
                 reason: Doubt::Unsure,
             };
             assert_eq!((a.adoption, state(a, &later)), (unsure, State::Unsure));
+            assert_eq!(motion(&a.opt_in, &room).state, State::Unsure);
         },
     );
     // A yes that is either to the opt-in, adopting it at 1200, or to a rule for music, leaving cy's yes to adopt it
@@ -767,8 +771,13 @@ fn the_unsure_cases_answer_as_the_vectors_say() {
     check("unsure", unsure());
 }
 
-/// What a surface says of the house's own arrangements (HOUSE_ACCESS_WORK "What decide() doesn't give yet"): how it
-/// decides, who turned a rule down, and how many more yeses carry one, from whom.
+fn motion<'a>(motions: &'a [Motion], act: &str) -> &'a Motion {
+    motions.iter().find(|m| m.act == act).expect("its motion")
+}
+
+/// What a surface says of the house's own arrangements (HOUSE_ACCESS_WORK "What decide() doesn't give yet"): its
+/// agreement to set limits, taking a rule away, how it decides, who turned a rule down, and how many more yeses
+/// carry one, from whom.
 fn arrangements() -> Cases {
     let mut out: Cases = Vec::new();
     let mut case = |name: &str, input: Value, check: &dyn Fn(&Answer)| {
@@ -776,6 +785,135 @@ fn arrangements() -> Cases {
         check(&a);
         out.push((name.into(), input, a));
     };
+    // A house deciding by `root`, ana putting it to agree to set limits, lend rules then decided by most of it.
+    let unopted = |root: Value| {
+        let mut h = House::majority();
+        h.acts.clear();
+        h.put(decide(root), 1000, "ana");
+        let id = h.put(opt_in(json!({"rule":"majority"})), 1100, "ana");
+        (h, id)
+    };
+    let (h, id) = unopted(json!({"rule":"majority"}));
+    case(
+        "an agreement to set limits nobody has answered yet",
+        h.input(1150, ana(), None),
+        &|a| {
+            assert_eq!((a.adoption, &a.procedure), (Adoption::NotAdopted, &None));
+            let m = motion(&a.opt_in, &id);
+            assert_eq!(
+                (m.state, &m.electorate, &m.unanswered, m.deadline),
+                (
+                    State::Proposed,
+                    &keys(&["ana", "bo", "cy"]),
+                    &keys(&["bo", "cy"]),
+                    None
+                )
+            );
+            assert_eq!(
+                (&m.sets, &m.needs),
+                (&Some(Procedure::Majority), &needs(1, &["bo", "cy"]))
+            );
+        },
+    );
+    let (h, id) = unopted(json!({"rule":"consent","days":2}));
+    case(
+        "an agreement to set limits waiting out a house's quiet days",
+        h.input(1150, ana(), None),
+        &|a| {
+            let m = motion(&a.opt_in, &id);
+            assert_eq!(
+                (m.state, m.deadline, &m.needs, &m.unanswered),
+                (
+                    State::Proposed,
+                    Some(1100 + 2 * DAY),
+                    &None,
+                    &keys(&["bo", "cy"])
+                )
+            );
+        },
+    );
+    let (mut h, id) = unopted(json!({"rule":"majority"}));
+    h.put(against(&id), 1200, "bo");
+    h.put(against(&id), 1210, "cy");
+    case(
+        "an agreement to set limits most of the house said no to",
+        h.input(1300, ana(), None),
+        &|a| {
+            let m = motion(&a.opt_in, &id);
+            assert_eq!(
+                (m.state, &m.refused),
+                (
+                    State::NotInEffect(Why::Refused),
+                    &refused(Turned::CantCarry, &["bo", "cy"], 1210)
+                )
+            );
+            assert_eq!(a.adoption, Adoption::NotAdopted);
+        },
+    );
+    case(
+        "an agreement to set limits, once it holds",
+        House::majority().input(1300, ana(), None),
+        &|a| {
+            let m = &a.opt_in[..];
+            assert_eq!(m.len(), 1, "only the one that started it");
+            assert_eq!(
+                (m[0].state, m[0].since, &m[0].unanswered),
+                (State::Agreed, Some(1200), &vec![])
+            );
+        },
+    );
+    // A rule agreed, then ana putting it to the house to take it away.
+    let mut h = House::majority();
+    let rule = h.propose(json!({"at_once":2}), 1300, 1300, None);
+    h.put(agree(&rule), 1400, "bo");
+    let removal = h.put(retract(&rule), 1500, "ana");
+    case(
+        "taking a rule away, nobody answered yet",
+        h.input(1600, ana(), None),
+        &|a| {
+            let m = motion(&a.removals, &removal);
+            assert_eq!(
+                (m.state, m.rule.as_deref(), m.filed),
+                (State::Proposed, Some(rule.as_str()), Some(1500))
+            );
+            assert_eq!(
+                (&m.electorate, &m.unanswered, &m.needs),
+                (
+                    &keys(&["ana", "bo", "cy"]),
+                    &keys(&["bo", "cy"]),
+                    &needs(1, &["bo", "cy"])
+                )
+            );
+            assert_eq!((state(a, &rule), limit(a)), (State::Agreed, Some(2)));
+        },
+    );
+    h.put(agree(&removal), 1600, "cy");
+    case(
+        "taking a rule away, agreed",
+        h.input(1700, ana(), None),
+        &|a| {
+            let m = motion(&a.removals, &removal);
+            assert_eq!((m.state, m.since), (State::Agreed, Some(1600)));
+            assert_eq!(
+                (state(a, &rule), limit(a)),
+                (State::NotInEffect(Why::Withdrawn), Some(5))
+            );
+        },
+    );
+    let mut h = House::consent();
+    let rule = h.propose(json!({"at_once":2}), 1300, 1300, None);
+    let removal = h.put(retract(&rule), 1300 + DAY + 10, "ana");
+    case(
+        "taking a rule away under a consent room",
+        h.input(1300 + DAY + 20, ana(), None),
+        &|a| {
+            let m = motion(&a.removals, &removal);
+            assert_eq!(
+                (m.state, m.deadline, &m.needs),
+                (State::Proposed, Some(1300 + 2 * DAY + 10), &None)
+            );
+        },
+    );
     let mut h = House::majority();
     let rule = h.propose(json!({"at_once":2}), 1300, 1300, None);
     case(

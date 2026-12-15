@@ -284,6 +284,33 @@ pub struct Refusal {
     pub at: i64,
 }
 
+/// A decision about the house's arrangements rather than a lend's value: its agreeing to set limits, or taking a
+/// lend rule away.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Motion {
+    /// Its id, for a surface to match its own entries; never shown.
+    pub act: String,
+    /// Its writer's first key.
+    pub by: Option<String>,
+    /// How an agreement to set limits would have lend rules decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sets: Option<Procedure>,
+    /// The lend rule a removal takes away, by id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
+    pub state: State,
+    pub filed: Option<i64>,
+    pub since: Option<i64>,
+    pub deadline: Option<i64>,
+    pub electorate: Vec<String>,
+    pub unanswered: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<Needs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Refusal>,
+}
+
 /// One lend rule as the house's record holds it at the time asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -355,7 +382,13 @@ pub struct Answer {
     /// How the house decides a new lend rule now, once it agreed to set limits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub procedure: Option<Procedure>,
+    /// Each agreement to set limits put to the house: the one that started it, once it did; until then, each put.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opt_in: Vec<Motion>,
     pub proposals: Vec<Proposal>,
+    /// Each proposal to take a lend rule away.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removals: Vec<Motion>,
     /// The rules in force a [`Reason::Unreadable`] refusal stands on, by id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unreadable: Vec<String>,
@@ -495,6 +528,8 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
         .map_or(Recheck::OnSourceChange, Recheck::Before);
     out.adoption = adoption(&answers);
     out.proposals = merged(&answers, |a| &a.proposals);
+    out.opt_in = merged(&answers, |a| &a.opt_in);
+    out.removals = merged(&answers, |a| &a.removals);
     let alike = |a: &Answer| answers.first().is_some_and(|f| f.procedure == a.procedure);
     out.procedure = answers
         .first()
@@ -573,7 +608,26 @@ impl Each for Proposal {
     }
 }
 
-/// Each lend rule as every reading holds it: as it is where all hold it alike, [`State::Unsure`] where
+impl Each for Motion {
+    fn id(&self) -> &str {
+        &self.act
+    }
+    fn unsure(&self) -> Self {
+        Self {
+            state: State::Unsure,
+            filed: None,
+            since: None,
+            deadline: None,
+            electorate: Vec::new(),
+            unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+            ..self.clone()
+        }
+    }
+}
+
+/// Each lend rule, or motion, as every reading holds it: as it is where all hold it alike, [`State::Unsure`] where
 /// they differ.
 fn merged<T: Each>(answers: &[Answer], of: fn(&Answer) -> &[T]) -> Vec<T> {
     let readings: Vec<&[T]> = answers.iter().map(of).collect();
@@ -643,7 +697,9 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     let Record {
         adoption,
         procedure,
+        opt_in,
         proposals,
+        removals,
     } = record(slice, room, at);
     // A hole in a chain of a house that writes rules may hide the agreement itself, or an earlier one.
     let adoption = match adoption {
@@ -664,7 +720,9 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
         deadline: waits.filter_map(|p| p.deadline).min(),
         adoption,
         procedure,
+        opt_in,
         proposals,
+        removals,
         unreadable,
         detail,
     }
@@ -687,11 +745,13 @@ fn named(a: &Act) -> Option<&str> {
 struct Record {
     adoption: Adoption,
     procedure: Option<Procedure>,
+    opt_in: Vec<Motion>,
     proposals: Vec<Proposal>,
+    removals: Vec<Motion>,
 }
 
-/// Whether the house agreed to set limits, how it decides lend rules, and each lend rule written by `at` with what
-/// the house has done with it.
+/// Whether the house agreed to set limits, how it decides lend rules, and each lend rule and each removal of one
+/// written by `at`, with what the house has done with it.
 fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
     let reading = canon_institution::adopted(&slice.acts, &slice.members, room, at);
     let adoption = match &reading {
@@ -702,6 +762,14 @@ fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
         Err(_) => Adoption::CantTell {
             reason: Doubt::Unread,
         },
+    };
+    let opt_in = match &reading {
+        Ok(Adopted::Read(arrangements, _)) => {
+            let start: Vec<_> = arrangements.effects.iter().map(|e| &e.source).collect();
+            opt_ins(slice, room, at, Some(&start))
+        }
+        Ok(Adopted::Not { .. }) => opt_ins(slice, room, at, None),
+        Err(_) => Vec::new(),
     };
     let reader = match reading {
         Ok(Adopted::Read(arrangements, institution)) => {
@@ -782,10 +850,13 @@ fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
         }
         out.push(p);
     }
+    let removals = removals(at, reader.as_ref(), &acts);
     Record {
         adoption,
         procedure,
+        opt_in,
         proposals: out,
+        removals,
     }
 }
 
@@ -1025,6 +1096,157 @@ fn refusal(
     }
 }
 
+/// Each agreement to set limits for `room` the older reading holds (`canon_institution::adopted`'s: canon's fold of
+/// what it counts, less any undoing of such an agreement), or only those that `started` it.
+fn opt_ins(slice: &Slice, room: &Scope, at: i64, started: Option<&[&ActId]>) -> Vec<Motion> {
+    let all: Vec<&Act> = slice.members.iter().chain(&slice.acts).collect();
+    let this =
+        |a: &&&Act| matches!(&a.kind, ActKind::Ratification { scope: Some(s), .. } if s == room);
+    let rooms: BTreeSet<&ActId> = all.iter().filter(this).map(|a| &a.id).collect();
+    let undone = |a: &Act| match &a.kind {
+        ActKind::Revert { targets: t, .. } | ActKind::Supersede { old: t, .. } => {
+            t.iter().any(|t| rooms.contains(t))
+        }
+        _ => false,
+    };
+    let keep = |a: &Act| !undone(a) && !matches!(a.kind, ActKind::Key { .. });
+    let kept: Vec<Act> = counted(slice).into_iter().filter(keep).collect();
+    let fold = Log::from_acts(kept.clone()).derive_at(at);
+    let stated: Vec<Effect> = (slice.members.iter())
+        .map(|a| Effect {
+            source: a.id.clone(),
+            effective_at: a.ts_unix,
+        })
+        .collect();
+    let held: Vec<&Act> = kept.iter().filter(|a| a.ts_unix <= at).collect();
+    let mut out = Vec::new();
+    for r in fold.ratifications() {
+        if r.scope.as_ref() != Some(room) || started.is_some_and(|s| !s.contains(&&r.act)) {
+            continue;
+        }
+        let electorate = fold.holders_at(Some(room), r.at);
+        let mut m = Motion {
+            act: r.act.to_string(),
+            by: key(&r.actor),
+            sets: Some(procedure(&r.rule)),
+            rule: None,
+            state: State::Proposed,
+            filed: Some(r.at),
+            since: None,
+            deadline: None,
+            electorate: keys(&electorate),
+            unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+        };
+        match &r.verdict {
+            canon_core::Verdict::Ratified { since, .. } => {
+                (m.state, m.since) = (State::Agreed, Some(*since));
+            }
+            canon_core::Verdict::Refused { at, by, .. } => {
+                m.state = State::NotInEffect(Why::Refused);
+                m.refused = Some(refusal(&(*at, by.clone()), &electorate, &r.act, &held));
+            }
+            _ => {
+                let pool = waiting(&electorate, &r.actor, &r.act, &held);
+                m.unanswered = keys(&pool);
+                let ends = canon_institution::waits(&r.under, r.at, &stated);
+                m.deadline = ends.into_iter().filter(|t| *t > at).min();
+                m.needs = needs(&pool, |yes| {
+                    let mut acts = kept.clone();
+                    acts.extend(yes.iter().map(|w| Act::new(toward(&r.act), at, *w)));
+                    let fold = Log::from_acts(acts).derive_at(at);
+                    let carried = |q: &&canon_core::AdoptedRatify| {
+                        q.act == r.act && matches!(q.verdict, canon_core::Verdict::Ratified { .. })
+                    };
+                    fold.ratifications().iter().any(|q| carried(&q))
+                });
+            }
+        }
+        out.push(m);
+    }
+    out
+}
+
+/// Each proposal in `acts` to take a lend rule away, as canon's institution reader holds it at `at`.
+fn removals(at: i64, reader: Option<&Reader>, acts: &[&Act]) -> Vec<Motion> {
+    let rules: BTreeSet<&ActId> = (acts.iter())
+        .filter(|a| named(a).is_some())
+        .map(|a| &a.id)
+        .collect();
+    let mut out = Vec::new();
+    for r in acts.iter().copied() {
+        let ActKind::Retract { target, .. } = &r.kind else {
+            continue;
+        };
+        if !rules.contains(target) {
+            continue;
+        }
+        let mut m = Motion {
+            act: r.id.to_string(),
+            by: key(&r.actor),
+            sets: None,
+            rule: Some(target.to_string()),
+            state: State::Proposed,
+            filed: None,
+            since: None,
+            deadline: None,
+            electorate: Vec::new(),
+            unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+        };
+        let decision = reader.and_then(|x| {
+            x.institution
+                .decisions()
+                .iter()
+                .find(|d| *d.source() == r.id)
+        });
+        let (Some(reader), Some(d)) = (reader, decision) else {
+            m.state = State::NotInEffect(match reader {
+                None => Why::NotOptedIn,
+                Some(x) if r.ts_unix <= x.boundary => Why::TooEarly,
+                Some(_) => Why::OutsideRoom,
+            });
+            out.push(m);
+            continue;
+        };
+        (m.filed, m.since) = (Some(d.filed), d.effective_at());
+        m.state = match d.status() {
+            _ if d.unsupported().is_some() => State::NotInEffect(Why::OutsideRoom),
+            AdmissionState::Refused => State::NotInEffect(Why::Refused),
+            AdmissionState::Proposed => State::Proposed,
+            AdmissionState::Admitted => State::Agreed,
+        };
+        let required = reader.required.get(r.id.as_str());
+        let (Some(required), None) = (required, d.unsupported()) else {
+            out.push(m);
+            continue;
+        };
+        let projection = reader.institution.projection();
+        let holders =
+            |(s, _, _): &(Option<Scope>, Ratify, _)| projection.holders_at(s.as_ref(), d.filed);
+        let electorate: BTreeSet<&str> = required.iter().flat_map(holders).collect();
+        m.electorate = keys(&electorate);
+        if m.state == State::NotInEffect(Why::Refused) {
+            let by = required.iter().find_map(|x| x.2.as_ref());
+            m.refused = by.map(|by| refusal(by, &electorate, &r.id, acts));
+        }
+        if m.state == State::Proposed {
+            let pool = waiting(&electorate, &r.actor, &r.id, acts);
+            m.unanswered = keys(&pool);
+            let effects = reader.institution.effects();
+            let ends = required
+                .iter()
+                .flat_map(|(_, rule, _)| canon_institution::waits(rule, d.filed, effects));
+            m.deadline = ends.filter(|t| *t > at).min();
+            m.needs = needs(&pool, |yes| reader.carries((r, d.filed), required, yes, at));
+        }
+        out.push(m);
+    }
+    out
+}
+
 /// `p`, the lend rule `c`, as canon's institution reader holds it at `at`.
 fn judged(p: &mut Proposal, c: &Act, room: &Scope, at: i64, (reader, acts): (&Reader, &[&Act])) {
     let institution = &reader.institution;
@@ -1110,7 +1332,9 @@ pub fn decide_json(input: &str) -> String {
                 reason: Doubt::Unread,
             },
             procedure: None,
+            opt_in: Vec::new(),
             proposals: Vec::new(),
+            removals: Vec::new(),
             unreadable: Vec::new(),
             detail,
         },

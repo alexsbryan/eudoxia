@@ -2,6 +2,1316 @@
   {
     "answer": {
       "adoption": {
+        "adoption": "not_adopted"
+      },
+      "at": 1150,
+      "basis": [],
+      "deadline": null,
+      "evidence": "244d13a93d6d82bd878457d70a1527511ca1daaf2456e3a22e733cc665da087c",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "needs": {
+            "from": [
+              "bo-key",
+              "cy-key"
+            ],
+            "yeses": 1
+          },
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "proposed"
+          },
+          "unanswered": [
+            "bo-key",
+            "cy-key"
+          ]
+        }
+      ],
+      "proposals": [],
+      "recheck": "on_source_change",
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1150,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "an agreement to set limits nobody has answered yet"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "not_adopted"
+      },
+      "at": 1150,
+      "basis": [],
+      "deadline": null,
+      "evidence": "ef759a65c9dd81c114b3a57993b2371ab693163c49c9c1f7112e8b9b6aa8393a",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": 173900,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "proposed"
+          },
+          "unanswered": [
+            "bo-key",
+            "cy-key"
+          ]
+        }
+      ],
+      "proposals": [],
+      "recheck": {
+        "before": 173900
+      },
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1150,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-0581a16a9b84",
+            "op": "ratification",
+            "rule": {
+              "days": 2,
+              "rule": "consent"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "an agreement to set limits waiting out a house's quiet days"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "not_adopted"
+      },
+      "at": 1300,
+      "basis": [],
+      "deadline": null,
+      "evidence": "b7094609be0f90ee7d4849ed9b83ce1ba74b405fa8df2d8409a0d46253f54057",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "refused": {
+            "at": 1210,
+            "by": [
+              "bo-key",
+              "cy-key"
+            ],
+            "why": "cant_carry"
+          },
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "not_in_effect",
+            "why": "refused"
+          },
+          "unanswered": []
+        }
+      ],
+      "proposals": [],
+      "recheck": "on_source_change",
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1300,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-a725af9095cd",
+            "op": "position",
+            "pull": "against",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-2386dc295243",
+            "op": "position",
+            "pull": "against",
+            "ts_unix": 1210,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "an agreement to set limits most of the house said no to"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
+      "at": 1300,
+      "basis": [],
+      "deadline": null,
+      "evidence": "8ba86bbc98c3136f21bb0a753408666bf3f1f562781d9ccea1dbcad10baa077a",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [],
+      "recheck": "on_source_change",
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1300,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "an agreement to set limits, once it holds"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
+      "at": 1600,
+      "basis": [
+        {
+          "field": "at_once",
+          "rule": "can-e04a1ecdac51"
+        }
+      ],
+      "deadline": null,
+      "evidence": "36241d61304037ef7214ec9a72ce148aa854426a334a926e7e611abf7796f7bb",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 2,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
+          "rule": "can-e04a1ecdac51",
+          "since": 1400,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-e04a1ecdac51",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "removals": [
+        {
+          "act": "can-083c5ac0b1b4",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1500,
+          "needs": {
+            "from": [
+              "bo-key",
+              "cy-key"
+            ],
+            "yeses": 1
+          },
+          "rule": "can-e04a1ecdac51",
+          "since": null,
+          "state": {
+            "state": "proposed"
+          },
+          "unanswered": [
+            "bo-key",
+            "cy-key"
+          ]
+        }
+      ],
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1600,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-e04a1ecdac51",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:d5ab627633d22abd65f6f1e3d2f40c0d998cd726146614278e0d61465aea8399",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-e04a1ecdac51",
+            "id": "can-34705a2aa9cd",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-e04a1ecdac51",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-72bbb461e293",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-e04a1ecdac51",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-cb01ce145393",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-083c5ac0b1b4",
+            "op": "retract",
+            "target": "can-e04a1ecdac51",
+            "ts_unix": 1500,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "taking a rule away, nobody answered yet"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
+      "at": 1700,
+      "basis": [],
+      "deadline": null,
+      "evidence": "90556b9813da9b5a27876dff831ee881f5e67906bc89fa60b98363ab177c23ff",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 5,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "rule": "majority"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
+          "rule": "can-e04a1ecdac51",
+          "since": 1400,
+          "state": {
+            "state": "not_in_effect",
+            "why": "withdrawn"
+          },
+          "terms": {
+            "about": "can-e04a1ecdac51",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": "on_source_change",
+      "removals": [
+        {
+          "act": "can-083c5ac0b1b4",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1500,
+          "rule": "can-e04a1ecdac51",
+          "since": 1600,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 1700,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-613b81a62f5d",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-613b81a62f5d",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-47a6b72e2f3b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-e04a1ecdac51",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:d5ab627633d22abd65f6f1e3d2f40c0d998cd726146614278e0d61465aea8399",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-e04a1ecdac51",
+            "id": "can-34705a2aa9cd",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-e04a1ecdac51",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-72bbb461e293",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-e04a1ecdac51",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-cb01ce145393",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1400,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-083c5ac0b1b4",
+            "op": "retract",
+            "target": "can-e04a1ecdac51",
+            "ts_unix": 1500,
+            "v": 2
+          },
+          {
+            "about": "can-083c5ac0b1b4",
+            "actor": "human:cy-key",
+            "because": "",
+            "id": "can-a07acc9e9834",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1600,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "taking a rule away, agreed"
+  },
+  {
+    "answer": {
+      "adoption": {
+        "adoption": "adopted",
+        "at": 1200
+      },
+      "at": 87720,
+      "basis": [
+        {
+          "field": "at_once",
+          "rule": "can-e04a1ecdac51"
+        }
+      ],
+      "deadline": null,
+      "evidence": "9aee24bbb0c47823cba7c13999c6c0f2a6a593e112ae47e38ca542443627e24b",
+      "offer": {
+        "guest_slots": 4,
+        "guests": true,
+        "limit": 2,
+        "longest": null,
+        "members": null
+      },
+      "opt_in": [
+        {
+          "act": "can-d71267903bef",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "days": 1,
+            "rule": "consent"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
+      "procedure": {
+        "days": 1,
+        "rule": "consent"
+      },
+      "proposals": [
+        {
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1300,
+          "rule": "can-e04a1ecdac51",
+          "since": 87700,
+          "state": {
+            "state": "agreed"
+          },
+          "terms": {
+            "about": "can-e04a1ecdac51",
+            "at_once": 2,
+            "guest_slots": null,
+            "guests": null,
+            "lend": null,
+            "longest": null,
+            "members": null
+          },
+          "unanswered": []
+        }
+      ],
+      "recheck": {
+        "before": 174110
+      },
+      "removals": [
+        {
+          "act": "can-669a44c26ada",
+          "by": "ana-key",
+          "deadline": 174110,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 87710,
+          "rule": "can-e04a1ecdac51",
+          "since": null,
+          "state": {
+            "state": "proposed"
+          },
+          "unanswered": [
+            "bo-key",
+            "cy-key"
+          ]
+        }
+      ],
+      "request": "debd791fd72652ca3d6c4a88d1eaf58f7d5910f896c4d2a6a4d3eeb04fec9b6e",
+      "verdict": {
+        "verdict": "permitted"
+      }
+    },
+    "input": {
+      "at": 87720,
+      "question": {
+        "lend": "films",
+        "offer": {
+          "guest_slots": 4,
+          "guests": true,
+          "limit": 5,
+          "longest": null,
+          "members": null
+        },
+        "who": {
+          "member": "ana-key"
+        }
+      },
+      "room": "house",
+      "slice": {
+        "acts": [
+          {
+            "actor": "human:ana-key",
+            "id": "can-9c954c48bdb8",
+            "op": "ratification",
+            "rule": {
+              "rule": "majority"
+            },
+            "text": "Most of you agree.",
+            "ts_unix": 1000,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "governs": "all",
+            "id": "can-d71267903bef",
+            "op": "ratification",
+            "rule": {
+              "days": 1,
+              "rule": "consent"
+            },
+            "scope": "house",
+            "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree.",
+            "ts_unix": 1100,
+            "v": 4
+          },
+          {
+            "about": "can-d71267903bef",
+            "actor": "human:bo-key",
+            "because": "",
+            "id": "can-5120f7f8c09b",
+            "op": "position",
+            "pull": "toward",
+            "ts_unix": 1200,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-e04a1ecdac51",
+            "op": "assert",
+            "source": "svrngs.lend-terms/1:sha256:d5ab627633d22abd65f6f1e3d2f40c0d998cd726146614278e0d61465aea8399",
+            "text": "A lend rule",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "commitment": "can-e04a1ecdac51",
+            "id": "can-34705a2aa9cd",
+            "op": "scoped",
+            "scope": "house",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "about": "can-e04a1ecdac51",
+            "actor": "human:ana-key",
+            "at_once": 2,
+            "id": "can-72bbb461e293",
+            "op": "svrngs.lend-terms/1",
+            "ts_unix": 1300,
+            "v": 2
+          },
+          {
+            "actor": "human:ana-key",
+            "id": "can-669a44c26ada",
+            "op": "retract",
+            "target": "can-e04a1ecdac51",
+            "ts_unix": 87710,
+            "v": 2
+          }
+        ],
+        "complete": true,
+        "members": [
+          {
+            "actor": "house:g1",
+            "holder": "house:g1",
+            "id": "can-ccee3f212c9a",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 0,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:ana-key",
+            "id": "can-57fc9913f3f4",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:bo-key",
+            "id": "can-b733d4145bab",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          },
+          {
+            "actor": "house:g1",
+            "holder": "human:cy-key",
+            "id": "can-ba4e32a44cf9",
+            "op": "grant",
+            "scope": "house",
+            "ts_unix": 1,
+            "v": 2
+          }
+        ]
+      }
+    },
+    "name": "taking a rule away under a consent room"
+  },
+  {
+    "answer": {
+      "adoption": {
         "adoption": "adopted",
         "at": 1200
       },
@@ -16,6 +1326,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -202,6 +1533,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -396,6 +1748,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -601,6 +1974,31 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-a829d99a8fe0",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "people": [
+              "bo-key",
+              "cy-key"
+            ],
+            "rule": "joint"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "people": [
           "bo-key",
@@ -795,6 +2193,31 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-a829d99a8fe0",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "people": [
+              "bo-key",
+              "cy-key"
+            ],
+            "rule": "joint"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "people": [
           "bo-key",

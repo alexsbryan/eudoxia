@@ -16,6 +16,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -460,6 +481,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -889,6 +931,27 @@
       "deadline": null,
       "evidence": "7acc47c9bbe0fe793f2e5cc2f47ce3688f7bd9d0da1326d462b70b9f9ca8ef34",
       "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -1319,6 +1382,27 @@
       "deadline": null,
       "evidence": "7acc47c9bbe0fe793f2e5cc2f47ce3688f7bd9d0da1326d462b70b9f9ca8ef34",
       "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -1755,6 +1839,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -2195,6 +2300,27 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -2628,6 +2754,23 @@
       "deadline": null,
       "evidence": "b5e06fd2d2a97fc7e3ba3b6094e0cae0bb9c6261e3ca47158bb3995b332edf5d",
       "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [],
+          "filed": null,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "unsure"
+          },
+          "unanswered": []
+        }
+      ],
       "proposals": [
         {
           "by": "ana-key",
@@ -2873,6 +3016,23 @@
         "longest": null,
         "members": null
       },
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [],
+          "filed": null,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "unsure"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -3066,6 +3226,23 @@
       "deadline": null,
       "evidence": "c90546215ae9cf11ef8108130b454d2b356a7193cdf1c166c9a0ebdd9078fab9",
       "offer": null,
+      "opt_in": [
+        {
+          "act": "can-613b81a62f5d",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [],
+          "filed": null,
+          "sets": {
+            "rule": "majority"
+          },
+          "since": null,
+          "state": {
+            "state": "unsure"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "rule": "majority"
       },
@@ -3729,6 +3906,28 @@
       "deadline": null,
       "evidence": "5a3e810d66e9b75e06f9a3bcfc54399a8acbaff4f4baf9b46c94559de2281de4",
       "offer": null,
+      "opt_in": [
+        {
+          "act": "can-d71267903bef",
+          "by": "ana-key",
+          "deadline": null,
+          "electorate": [
+            "ana-key",
+            "bo-key",
+            "cy-key"
+          ],
+          "filed": 1100,
+          "sets": {
+            "days": 1,
+            "rule": "consent"
+          },
+          "since": 1200,
+          "state": {
+            "state": "agreed"
+          },
+          "unanswered": []
+        }
+      ],
       "procedure": {
         "days": 1,
         "rule": "consent"

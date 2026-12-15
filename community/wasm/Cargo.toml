@@ -1,5 +1,5 @@
-# `lend::house::decide_json` for wasm32, JSON in and JSON out over three exports (src/lib.rs), so a page that may
-# run no WebAssembly runs it as plain JavaScript through wasm2js (build.sh), as svrngs's House rules page runs canon.
+# `lend::house::decide_json` for wasm32, and canon's own calls on the same canon (src/canon.rs), JSON in and JSON out
+# over three exports each (src/lib.rs), so a page that may run no WebAssembly runs both as plain JavaScript (build.sh).
 [package]
 name = "eudoxia-decide"
 version = "0.1.0"
@@ -12,6 +12,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 eudoxia-community = { path = "..", features = ["canon"] }
+# canon's own reading of the same record, for a page's rules that are not lend rules: one canon in one bundle.
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # Small first: a page downloads this. Panics abort, as a trap.
 [profile.release]

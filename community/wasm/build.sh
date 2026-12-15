@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# build.sh — lend::house::decide for wasm32, then plain JavaScript through wasm2js, for a page that may run no
-# WebAssembly (svrngs scripts/trust_floor.txt, a carried app's policy); then every conformance vector through both.
+# build.sh — lend::house::decide and canon's own calls for wasm32, then plain JavaScript through wasm2js, for a page
+# that may run no WebAssembly (svrngs scripts/trust_floor.txt, a carried app's policy); then every conformance vector
+# through both.
 #
 #   community/wasm/build.sh            build into community/wasm/target/decide/: decide.wasm, decide.js, call.mjs
 #

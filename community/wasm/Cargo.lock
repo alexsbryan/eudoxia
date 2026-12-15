@@ -173,7 +173,10 @@ dependencies = [
 name = "eudoxia-decide"
 version = "0.1.0"
 dependencies = [
+ "canon-core",
  "eudoxia-community",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

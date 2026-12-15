@@ -6,7 +6,7 @@
 use canon_core::{Act, ActKind};
 use eudoxia::canon::pin;
 use eudoxia_community::lend::house::{
-    Adoption, Answer, Doubt, Field, LEND_TERMS, Motion, Needs, Procedure, Proposal, Reason,
+    Adoption, Answer, Doubt, Field, Given, LEND_TERMS, Motion, Needs, Procedure, Proposal, Reason,
     Refusal, State, Turned, Verdict, Why, decide_json,
 };
 use serde_json::{Map, Value, json};
@@ -261,7 +261,10 @@ fn door() -> Cases {
         "a member the house doesn't name",
         h.input(1500, ana(), None),
         &|a| {
-            assert_eq!(a.verdict, Verdict::Refused(Reason::Members));
+            assert_eq!(
+                (a.verdict, &a.given),
+                (Verdict::Refused(Reason::Members), &None)
+            );
             assert!(held(a, Field::Members) && held(a, Field::AtOnce) && held(a, Field::Guests));
         },
     );
@@ -270,6 +273,11 @@ fn door() -> Cases {
         h.input(1500, json!({"member":"bo-key"}), None),
         &|a| {
             assert_eq!((a.verdict, limit(a)), (Verdict::Permitted, Some(2)));
+            // Permitted only on bo's standing, which the surface verifies: decide never confirms it.
+            let bo = Given::Standing {
+                member: "bo-key".into(),
+            };
+            assert_eq!(a.given, Some(bo));
         },
     );
     case(
@@ -297,7 +305,7 @@ fn door() -> Cases {
         "the lender's own use",
         h.input(1500, json!("lender"), Some(9)),
         &|a| {
-            assert_eq!(a.verdict, Verdict::Inapplicable);
+            assert_eq!((a.verdict, &a.given), (Verdict::Inapplicable, &None));
         },
     );
     let mut holed = House::majority();
@@ -459,8 +467,8 @@ fn airlock() -> Cases {
     let after = h.input(1300 + DAY, json!("guest"), None);
     let (b, a) = (ask(&before), ask(&after));
     assert_eq!(
-        (b.verdict, b.deadline),
-        (Verdict::Permitted, Some(1300 + DAY))
+        (b.verdict, b.deadline, &b.given),
+        (Verdict::Permitted, Some(1300 + DAY), &Some(Given::Visit))
     );
     assert_eq!(a.verdict, Verdict::Refused(Reason::Guests));
     assert_eq!(

@@ -45,9 +45,10 @@ pub struct Slice {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Who {
-    /// A member, by their first key.
+    /// A member, by their first key: the caller's word, never confirmed here, so a permitted answer says it is
+    /// conditional on it ([`Given::Standing`]).
     Member(String),
-    /// A guest of a member's visit.
+    /// A guest of a member's visit, which decide never confirms either ([`Given::Visit`]).
     Guest,
     /// The lender: a house never narrows its lender's own use (HOUSE_DECISIONS_SET_LENDS §7).
     Lender,
@@ -343,6 +344,28 @@ pub struct Proposal {
     pub replaced_by: Option<String>,
 }
 
+/// What a permitted answer stands on that decide doesn't establish: the asker's standing in this house, which svrngs
+/// authenticates and derives on one path for every surface (the door's register at admission). Membership read here
+/// at the reader's clock would be a second decider: an admission dated by another computer's clock ahead of this
+/// one's stands in the register but holds no seat yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "given", rename_all = "snake_case")]
+pub enum Given {
+    /// The member whose first key this is stands in the house now, as their surface verified.
+    Standing { member: String },
+    /// A member's visit lets this guest in now, as their surface verified.
+    Visit,
+}
+
+/// What `verdict`, for `who`, takes as given: only a permission does.
+fn given(verdict: Verdict, who: &Who) -> Option<Given> {
+    match (verdict, who) {
+        (Verdict::Permitted, Who::Member(k)) => Some(Given::Standing { member: k.clone() }),
+        (Verdict::Permitted, Who::Guest) => Some(Given::Visit),
+        _ => None,
+    }
+}
+
 /// The field a rule holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -363,6 +386,9 @@ enum RecheckDef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     pub verdict: Verdict,
+    /// What a [`Verdict::Permitted`] holds only on: the asker's standing, verified by their surface, not here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given: Option<Given>,
     /// The lender's offer as the house narrows it, once its rules were read.
     pub offer: Option<Offer>,
     /// Each field the house narrowed and every rule that holds it, sorted.
@@ -547,6 +573,7 @@ pub fn decide<'a>(slice: &'a Slice, room: &Scope, at: i64, question: &Question) 
     out.deadline = waits.filter_map(|p| p.deadline).min();
     out.evidence = Some(evidence(slice));
     out.detail = None;
+    out.given = given(out.verdict, &question.who);
     out
 }
 
@@ -710,6 +737,7 @@ fn once(slice: &Slice, room: &Scope, at: i64, question: &Question) -> Answer {
     };
     let waits = proposals.iter().filter(|p| p.state == State::Proposed);
     Answer {
+        given: given(verdict, &question.who),
         verdict,
         offer,
         basis,
@@ -1318,6 +1346,7 @@ pub fn decide_json(input: &str) -> String {
         Ok((room, a)) => decide(&a.slice, &room, a.at, &a.question),
         Err(detail) => Answer {
             verdict: Verdict::Refused(Reason::Malformed),
+            given: None,
             offer: None,
             basis: Vec::new(),
             // The question as read, keys sorted, so the same question fingerprints alike whoever wrote it.

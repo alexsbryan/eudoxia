@@ -9,6 +9,9 @@
       "basis": [],
       "deadline": 87700,
       "evidence": "ac804139b90db27e78a02c7ab8ee2e9a2fce60e999e404fbd2cac428aac3ed58",
+      "given": {
+        "given": "visit"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -421,6 +424,10 @@
       ],
       "deadline": null,
       "evidence": "8affe069b38febc7bfaa743866dbf089bb769846426a568d154c082c991fe61c",
+      "given": {
+        "given": "standing",
+        "member": "bo-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,

@@ -254,6 +254,10 @@
       ],
       "deadline": null,
       "evidence": "ab273106fbddbfd8692acb878a0c080526b4fd82a080fa42fd712e4e59bb222d",
+      "given": {
+        "given": "standing",
+        "member": "bo-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": false,
@@ -948,6 +952,10 @@
       ],
       "deadline": null,
       "evidence": "ab273106fbddbfd8692acb878a0c080526b4fd82a080fa42fd712e4e59bb222d",
+      "given": {
+        "given": "standing",
+        "member": "bo-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": false,
@@ -1921,6 +1929,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "10cbec5609527e1f137db0bedccbb95c93bf9d1dd3d53cd374a18a9ca3779c2c",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2121,6 +2133,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "8f87f7b98569fe6a0e33f110042ff8f39b6b9b8f86453eb4f3754cbe7b816150",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2312,6 +2328,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "23aec29cb312581e3294d0baab630a75fa4f74a37b46e8ca95b61f89aa4bf8df",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2521,6 +2541,10 @@
       ],
       "deadline": null,
       "evidence": "bc614f77df0760436e71e09cf1ffb14dcf19a4adca7c495f86a7059dc9405f44",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2795,6 +2819,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "0a45ab0b1e1f8fcbcdf358432b964f9705fa4778555b1ed89b20677c3dc68e4f",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -3013,6 +3041,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "37df90b0c900a2eabd67244aa6661fffb6d5be3aee7d36afacca0ae2bcdef164",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,

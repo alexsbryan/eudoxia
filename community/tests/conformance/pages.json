@@ -9,6 +9,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "d74504e780d14fdf0363e3ab619536a38880a4e05ac1e5cc7bfbd5274e32e2b4",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -234,6 +238,10 @@
       ],
       "deadline": null,
       "evidence": "d74504e780d14fdf0363e3ab619536a38880a4e05ac1e5cc7bfbd5274e32e2b4",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -442,6 +450,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "7dcf186c313a79b58de8b8149f3eecbf4270ede623d053c81e51c5b168ac133a",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -647,6 +659,10 @@
       "basis": [],
       "deadline": null,
       "evidence": "7ce15fd29afc9ad08bd574a503e58593f2add72fa97a4a63b31f18529e6741d2",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -852,6 +868,10 @@
       "basis": [],
       "deadline": 87700,
       "evidence": "4a111370e68bab20b4005f53e918d1c3b5af8f776ba65d749298cc1fc76d257f",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -1058,6 +1078,10 @@
       "basis": [],
       "deadline": 87700,
       "evidence": "4a111370e68bab20b4005f53e918d1c3b5af8f776ba65d749298cc1fc76d257f",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -1269,6 +1293,10 @@
       ],
       "deadline": null,
       "evidence": "4a111370e68bab20b4005f53e918d1c3b5af8f776ba65d749298cc1fc76d257f",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -1470,6 +1498,10 @@
       "basis": [],
       "deadline": 87701,
       "evidence": "e65999bfbbb65e8f693204273b3bfa9fe519887685af77bc1eaac63b0bdeaaaf",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -1676,6 +1708,10 @@
       "basis": [],
       "deadline": 87701,
       "evidence": "e65999bfbbb65e8f693204273b3bfa9fe519887685af77bc1eaac63b0bdeaaaf",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -1887,6 +1923,10 @@
       ],
       "deadline": null,
       "evidence": "e65999bfbbb65e8f693204273b3bfa9fe519887685af77bc1eaac63b0bdeaaaf",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2088,6 +2128,10 @@
       "basis": [],
       "deadline": 174101,
       "evidence": "a32dd07eb6916c1b1cfb1305adfad75d1f776d4ae980867abae4822385f3b5f6",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2294,6 +2338,10 @@
       "basis": [],
       "deadline": 174101,
       "evidence": "a32dd07eb6916c1b1cfb1305adfad75d1f776d4ae980867abae4822385f3b5f6",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,
@@ -2505,6 +2553,10 @@
       ],
       "deadline": null,
       "evidence": "a32dd07eb6916c1b1cfb1305adfad75d1f776d4ae980867abae4822385f3b5f6",
+      "given": {
+        "given": "standing",
+        "member": "ana-key"
+      },
       "offer": {
         "guest_slots": 4,
         "guests": true,

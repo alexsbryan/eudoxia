@@ -371,6 +371,12 @@ judged = [
      "the_doors_cases_answer_as_the_vectors_say"),
     ("an unsure opt-in shown as the first reading holds it", "out.opt_in = merged(&answers, |a| &a.opt_in);",
      "out.opt_in = answers.first().map(|a| a.opt_in.clone()).unwrap_or_default();", "the_unsure_cases_answer_as_the_vectors_say"),
+    ("a member's permission said as unconditional", "(Verdict::Permitted, Who::Member(k)) => Some(Given::Standing { member: k.clone() }),",
+     "(Verdict::Permitted, Who::Member(_)) => None,", "the_doors_cases_answer_as_the_vectors_say"),
+    ("a guest's permission said as unconditional", "(Verdict::Permitted, Who::Guest) => Some(Given::Visit),", "(Verdict::Permitted, Who::Guest) => None,",
+     "airlocks_cases_answer_as_the_vectors_say"),
+    ("readings that disagree keep one reading's condition", "    out.given = given(out.verdict, &question.who);\n", "",
+     "the_unsure_cases_answer_as_the_vectors_say"),
     ("the request fingerprint takes the clock", "to_vec(&(room.as_str(), question))", "to_vec(&(room.as_str(), question, at))",
      "airlocks_cases_answer_as_the_vectors_say"),
 ]

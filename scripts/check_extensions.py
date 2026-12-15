@@ -468,6 +468,8 @@ moved = [
     (record, "a keyed entry's references read as older ids", "let fields = if e.refs == Refs::Named { refs(op) } else { &[] };", "let fields = refs(op);"),
     (caution, "the lender's own use held by a gap", "let holed = !read.slice.complete && answer.verdict != Verdict::Inapplicable;", "let holed = !read.slice.complete;"),
     (caution, "a writer's head moved back", "if head.is_none_or(|(s, i)| (e.seq, &e.id) > (*s, i)) {", "if true {"),
+    (record, "an undoing of an earlier act from a fork dropped", "undoes.extend(u.into_iter().filter(earlier));", "undoes.extend(u.into_iter().filter(earlier).filter(|_| false));"),
+    (caution, "a refused entry's writer's head lost", "RecordGap::Refused { id, .. } => Some(id),", "RecordGap::Refused { .. } => None::<&String>,"),
 ]
 cases += [(f"record: {label}", name, needle, replacement, "conformance", read_back) for name, label, needle, replacement in moved]
 

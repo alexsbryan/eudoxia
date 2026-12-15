@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 eudoxia-community = { path = "..", features = ["canon"] }
 # canon's own reading of the same record, for a page's rules that are not lend rules: one canon in one bundle.
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f" }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

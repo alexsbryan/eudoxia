@@ -16,14 +16,14 @@ canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution", "dep:serde_
 [dependencies]
 eudoxia = { path = "..", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f", optional = true }
-canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f", optional = true }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d", optional = true }
+canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d", optional = true }
 serde_json = { version = "1", default-features = false, features = ["alloc"], optional = true }
 
 [dev-dependencies]
 eudoxia = { path = "..", features = ["canon"] }
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f" }
-canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "cf18dcb095dfe5a28f2f76b02903d9edbb3f057f" }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d" }
+canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d" }
 sha2 = "0.10"
 ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }

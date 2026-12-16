@@ -15,11 +15,11 @@
 //! Compared as core_rbac.rs compares: permitted iff the reference permits; `Unknown(Unsupported)` (no job on x keeps
 //! o) counted apart; sessions naming a role their user isn't assigned must each be refused.
 use canon_core::{Act, ActKind};
+use eudoxia_community::group::Slice;
 use eudoxia_community::group::{
     self, Active, Asked, Decision, Declared, Job, Offer, Reason, Seat, Setting, Starts, Takes,
     ThingId, Use, Value, Who,
 };
-use eudoxia_community::lend::house::Slice;
 use serde_json::{Value as Json, json};
 use std::collections::BTreeMap;
 

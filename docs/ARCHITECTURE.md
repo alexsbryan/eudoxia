@@ -105,158 +105,47 @@ rejects conflicting content/signature variants and preserves canon-produced full
 canonical SHA-256 pins. Explicit operational mappings and authenticated identities
 select allowed carriers; canon is not recreated as a second ratifier here.
 
-`canon::values` reads the same record for typed values a house wrote with its
-rules: an annotation of the caller's kind about a commitment, held while canon's
-institution reader holds that commitment active. A commitment names the one value
-it carries by `canon::pin` in its own content, in the field the House rules
-page writes it to (an assert's `source`, a supersession's `rationale`), compared
-exactly: a pin quoted in a rule's words names nothing. A yes to the commitment is a yes
-to exactly that value; anything else about it is recorded, not enforced, with its
-`Unheld` reason. Acts canon's signature check does not count are left out of the
-reading, as canon's projection leaves them out. Missing evidence never reads as
-a rule that sets nothing: a commitment in force whose pin field holds a pin of
-the kind read, with no value of that pin held (not delivered, or its signature
-does not count), is `CanonError::Missing`, and the reading closes.
-`Values::evidence` fingerprints the exact record read, every counted act's id,
-canon digest and signature in no order, with the arrangements, so readings of
-two different records never share it. `Values::recheck` is the earliest moment
-the answer can change with nothing new written: an act dated ahead, a stated
-fact due, a seat's horizon, or a consent wait ending (canon's
-`Institution::next`). The community profile's `lend::house` parses a value with
-a closed shape and only narrows a lender's offer with it; `narrow` cites, for
-each field, every value that holds it at its setting, so the citation is the
-same in whatever order the values arrive. `community/tests/chain.rs` drives the chain from signed and
-unsigned records, with agents acting, and sweeps every act and pair of acts an
-outsider can append.
+`group` (community feature `canon`) is the one answer about a group's settings
+for every surface: the lending computer's door, the Group rules page and an app
+the group lets ask. Three pure functions. `fold` reads a group's raw `Record`
+(the group, the `app` a Group rules entry carries, its entries past admission as
+svrngs hands an app, who stood when as spans, and the gaps a carrier knows) once,
+at a clock, with what the reader `Learned` before (each writer's newest entry,
+who wrote rules), into a `GroupState` and what to learn next; `layers` says the
+owner's layer and the group's for a thing; `check` answers one `Use`.
 
-`canon::agreed` is the same reading for a group whose carrier, not its record,
-says who belongs (svrngs's spans). The carrier's joins and leaves are canon acts it
-states. When the group adopted canon's institution reader for the room its
-values are kept in, and what it reads from then, is canon's to say
-(`canon_institution::adopted`): until then nothing is in force; from then the
-adoption is the starting agreement, each membership statement takes effect at
-its time with nobody's assent asked, and canon decides the rest, how the
-adoption can be undone included (nobody opts a group back out alone).
-Eudoxia only checks the record's acts are well formed and unambiguous and
-reads the values from canon's reading. Before the group opts in, `agreed` answers
-`Agreed::NotYet { recheck }`: when the same record can first say otherwise
-(an act dated ahead, or the end of a consent wait on the opt-in), so a cached
-"not yet" is read again then.
-`community/tests/members.rs` drives it with people joining and leaving, and sweeps
-every act, and pair of acts, one member and their own agent can write.
+`read_entries` turns the record into canon's acts by first key: membership
+becomes the group's grants; an entry speaks for its writer's first key, or, in
+older records, the one person of that name joined by its time; an act naming
+another by the id a page before keys made from names names the one thing it
+can, and two make it unsure under each reading; a correction is its writer's
+undoing at its time; a fork told whole is two readings, any other makes each act
+from it on maybe absent (`tests/conformance/record.json`: 142 records svrngs's
+own door tests handed its door at 052c72d04, with each part the door said).
 
-`lend::house::decide` (community feature `canon`) is the one judgment of a
-house's lend rules for every surface: the lender's door, the House rules page
-and an app the house lets ask. The verified slice (the carrier's membership
-acts, the House rules acts, whether every chain arrived whole), the room, the
-reader's clock and one question (a lend, by name and, where its surface knows
-it, by identity, `Thing`: its owner's first key and the id its owner gave it;
-its lender's offer; a member by first key, a guest or the lender; a count, for
-a count question) go in. A value naming a `Thing` (`Terms::thing`) sets that
-thing alone under any name, so a rename keeps it and a new thing put in its
-place under its name doesn't; a value written by name keeps its name-wide
-scope. Asked without an identity where such a value is in force, the answer is
-`Unknown(Unidentified)`, never a match by name. Out
-come a verdict (`Permitted`, `Refused` or `Unknown` with one closed `Reason`,
-`Inapplicable` for the lender's own use), judged in `Reason`'s order: the
-record (a holed chain, a missing value, canon's refusal), a value this build
-can't read for this lend or every lend, a value naming a thing the question
-doesn't identify, then guests, members and the count.
-An entry the carrier couldn't tell (an older page's reference two acts share)
-arrives as the act it is under each reading; every combination of readings is
-judged, none dropped or picked by arrival, and a question all of them answer
-alike (verdict and offer) is answered, any other is `Unknown(Unsure)`, with
-each lend rule they hold differently in the state `Unsure`. A reading that
-could be the house's adoption can reach every lend; one about other lends
-reaches none of this one's.
-With it come the narrowed offer, each narrowed field's rules, the request and
-evidence fingerprints (hex; the request leaves out the clock, so unchanged
-fingerprints never extend an answer), canon's recheck, the earliest wait's
-end, and each lend rule's state as a closed set (`Proposed`, `Agreed`,
-`NotInEffect` with a `Why`), its filing time, electorate and who hasn't
-answered, by first key, from canon's `Decision::filed`, `waits` and the
-projection's holders. Nothing in it is meant to be shown as is: surfaces
-render names and words. A question may name an `Operation` an app declares governed on the lend
-(name, an integer `Amount` with its unit, or none where the offer declares the
-operation with no amount, `Offer::no_amount`; whether it lets a lower amount run),
-and the roles the request is made under (`Active`: by role alone, the change
-itself saying "as curator", which decide stands on the appointment the asker
-holds the role by when asked, so it can't be stale; or as taken up earlier in a
-session, naming the exact appointment and, where it takes effect on acceptance,
-the acceptance that made it effective. Either is the surface's fact, never
-confirmed here, so a permission says it stands on it, appointment named, in
-`Given::Standing`). It is judged only where a lend rule in force keeps it for a
-role (`Terms::office`: the role, its operations, the house's choice of when an
-appointment takes effect, on its decision or on the appointee's acceptance, and
-of how a holder takes it up, `takes_up`: `with_each_change`, the default when
-absent, where a request not naming the role is `NotActivated`, or `holding`,
-where holding exactly one effective appointment to it is enough); any other is
-`Unknown(Unsupported)`. An office written to grant alone (`Office::grant`,
-`alone`) is an alternative: any one such role taken up that keeps the
-operation is enough (Core RBAC's CheckAccess; `community/tests/core_rbac.rs`
-compares decide with an independent reference on every state of two users,
-roles, operations and resources). An office written without it, as every
-office was before, keeps its meaning: the offices keeping an operation are one
-joint grant, every one taken up (`written_before.json` replays 6a69daa's own
-records and answers). A house wanting several roles at once says so apart
-(`Terms::together`: the operation and the roles, every one held and taken up
-by the one asking). Every
-role a request is made under must be one the asker holds now, judged whole
-before any grant. Offices,
-appointments (`Terms::appoint`, bound to the office's commitment, the procedure
-revision it was made under) and the house's ceilings (`Terms::ceiling`) are
-ordinary lend rules, decided by the room's procedure through canon's
-institution reader; withdrawal is a removal, reappointment a fresh rule. An
-acceptance is the appointee's own entry (`ACCEPTS`) naming that exact
-appointment, made once the house agreed it; a vote, an acceptance of an earlier
-appointment or one after withdrawal counts for nothing. A role nobody holds lets
-nobody ask. Refusals are closed (`NotActivated`, `StaleActivation`,
-`MixedRevisions`, `AwaitingAcceptance`, `Withdrawn`, `NobodyHolds`,
-`NotAppointed`, `OverHouse`, `OverLender`): a role taken up under anything but
-what the person holds it by now (an earlier appointment, or this one before it
-was accepted) is `StaleActivation`, and an appointment under an office since
-replaced is `MixedRevisions`; neither joins with the newer revision. Amounts are exact: over the lower of the house's
-and the lender's ceilings (`Offer::operations`) nothing is permitted and the
-most that would be is `Answer::instead`. `Answer::roles` gives each role's
-office, how it is taken up, who holds it and whom the house waits on to accept, by first key and
-appointment, and its ceilings. Inputs deny
-unknown fields; an `Answer` reader ignores fields it doesn't know.
-`decide_json` is the same over JSON and refuses
-anything not exactly that input as `Malformed` before any rule is read (a
-`NaN` count arrives as `null`). `community/tests/conformance/*.json` are the
-vectors every surface reproduces: the reviewer's 13 House rules page inputs,
-the door's reasons in order, the Airlock cases a house decision answers, and
-the curator run's steps for both lifecycles (`curator.json`), and its five steps
-with the role named on each change, and a house where holding it is enough
-(`taking_up.json`), and the access model's hard cases: alternative and joint
-roles, an operation with no amount, the roles of a request judged whole, and a
-shared thing by identity (`access_model.json`).
+One proposal carries one typed setting (a limit, a job, a seat, or jobs that
+grant only together) in its own text, so a yes to its id is a yes to exactly
+it. It is decided by canon under the procedure adopted for its own scope before
+it was filed, as the record stood at each moment: settled once, never reopened.
+An answer dated at or before its proposal counts for nothing; a writer's same
+proposal filed again while the first is open is one submission. The state holds
+every proposal (each setting, each removal, each rule in prose, each change of
+how the group decides, `Adopts`) in one shape: its words, its state, whom it
+waits on and whose yes carries it (`needs`), and each answer canon counts with
+its writer, reason and, where an entry was written on another's computer, whose
+(`via`). Every reading of an unsure record is judged; a proposal they hold
+differently is `Unsure`, and a use they answer differently is
+`Unknown(Unsure)`. `GroupState::evidence` digests the record whole with what
+was learned, so equal digests mean equal states at the same moment.
 
-The slice is read here too, from the raw record, so the door and the page hold
-no copy of the reading. `lend::house::read_entries` takes a `Record` (the group,
-the `app` a House rules entry carries, its entries past admission as svrngs
-hands an app, who stood when as spans, and the gaps a carrier knows: a hole, an
-entry not following its writer's last, a fork, an entry held but refused) and
-the room, and gives the slice, `Whose` record it waits on, each writer with a
-gap between verified entries, and each House rules entry and correction as
-read (`Counted`, `Unsure` with what it could name, `Forked`, or `Uncounted`
-with a closed why). Membership becomes the house's grants by first key; an
-entry speaks for its writer's first key, or, in older records, the one person
-of that name joined by its time; an act naming another by the id a page before
-keys made from names names the one thing it can, and two make it unsure under
-each reading; a correction is its writer's undoing at its time; a fork told
-whole is two readings, any other makes each act from it on maybe absent.
-`decide_record` is the door's whole judgment of a use: what the carrier
-`Remembered` (each writer's newest entry, who wrote House rules, what caution
-did) makes a lost newest entry a gap, `decide` answers, and `Caution` holds a
-gap between verified entries, under `Light` only for a house with a sign of
-House rules (its adoption said, or a House rules writer's gap), as
-`Unknown(Incomplete)`; it says what to remember next and leaves keeping it to
-the carrier, and `forgotten` is the answer for a known house whose memory was
-lost. `record_json` is both over JSON, `{"ok": …}` or `{"error": …}`.
-`entries.json` holds 409 records: 404 svrngs's own door tests handed its door
-(the gaps, refs, stories and curator tests at 052c72d04), with each part the
-door said of them, and five read here alone.
+`check` judges the active set whole before any grant, names every seat a permit
+stood on (its witness), and is Core RBAC's CheckAccess on every small state
+(`community/tests/group_rbac.rs`). `group_json` is the three over JSON;
+`community/wasm` builds it for a page that may run no WebAssembly.
+`tests/conformance/group.json` holds the vectors every surface reproduces: the
+418 cases on which the lean engine and the judgment it replaced (removed after
+26c802d) answered alike on frozen inputs, and, in its `provenance`, how many
+agreed, which differ by design and why, and what could not be carried over.
 
 ## Context and identity
 

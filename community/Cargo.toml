@@ -10,7 +10,7 @@ description = "Eudoxia's community profile: one interpreter of group history, an
 [workspace]
 
 [features]
-# The one judgment of a house's lend rules (lend::house::decide), read by canon.
+# The lean group engine (group: fold, layers, check), read by canon.
 canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution", "dep:serde_json"]
 
 [dependencies]
@@ -24,7 +24,6 @@ serde_json = { version = "1", default-features = false, features = ["alloc"], op
 eudoxia = { path = "..", features = ["canon"] }
 canon-core = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d" }
 canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d" }
-sha2 = "0.10"
 ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 
@@ -33,18 +32,6 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 all = "warn"
-
-[[test]]
-name = "conformance"
-required-features = ["canon"]
-
-[[test]]
-name = "core_rbac"
-required-features = ["canon"]
-
-[[test]]
-name = "dual_run"
-required-features = ["canon"]
 
 [[test]]
 name = "group"

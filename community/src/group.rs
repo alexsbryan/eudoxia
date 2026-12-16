@@ -7,6 +7,7 @@
 //! The engine holds no policy. A setting is decided by the procedure the group adopted for the setting's own scope
 //! (canon's), a job is what its value says, and the friction a group wants it writes as data ([`settings`]).
 use alloc::{
+    boxed::Box,
     string::{String, ToString},
     vec::Vec,
 };
@@ -14,12 +15,12 @@ use serde::{Deserialize, Serialize};
 
 mod check;
 mod fold;
+mod record;
 pub mod settings;
 pub use check::{check, layers};
 pub use fold::{Caution, Learned, fold, fold_slice};
+pub use record::*;
 pub use settings::*;
-
-pub use crate::lend::house::{Gap, Needs, Procedure, Refusal, Turned, Whose};
 
 /// A group's record read at one moment: everything [`check`] and a page need, and nothing about any one request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,6 +159,77 @@ pub enum Why {
     AlreadyProposed,
 }
 
+/// How a room decides what is put to it: canon's procedure as a closed description, people by first key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum Procedure {
+    /// One person who decides the room says yes, alone.
+    Standing,
+    /// Every one of these people says yes; one objecting turns it down.
+    Joint { people: Vec<String> },
+    /// This many yeses carry it; this many against turn it down.
+    Threshold { approve: u32, block: u32 },
+    /// More than half of those who decide the room when it is put.
+    Majority,
+    /// Every one of them.
+    Unanimous,
+    /// At least, or more than, this share of them.
+    Share {
+        numerator: u32,
+        denominator: u32,
+        more_than: bool,
+    },
+    /// It holds after this many days unless one of them objects with a reason.
+    Consent { days: u32 },
+    /// Carried twice under `each`, with `between` in the middle.
+    Twice { each: Box<Procedure>, between: Gap },
+}
+
+/// What passes between the two votes of [`Procedure::Twice`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "gap", rename_all = "snake_case")]
+pub enum Gap {
+    Days {
+        days: u32,
+    },
+    /// Someone who didn't decide the room at the first vote has come to.
+    Turnover,
+}
+
+/// How many more yeses carry something waiting, and whose yes can be one of them: given only where yeses alone can
+/// carry it now (not a wait, nor a second vote's gap).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Needs {
+    pub yeses: u32,
+    pub from: Vec<String>,
+}
+
+/// Why the group turned something down: one closed set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Turned {
+    /// One person's objection decided it.
+    Objection,
+    /// Enough of those who decide said no, or stopped deciding, that it can no longer carry.
+    CantCarry,
+    /// Nobody decided the room when it was put.
+    NobodyDecides,
+}
+
+/// Who turned it down, by first key, when, and why: the objector, or those of its deciders who said no.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Refusal {
+    pub why: Turned,
+    pub by: Vec<String>,
+    pub at: i64,
+}
+
+/// The kind a member accepts a seat with, an entry of their own: `{"appointment": its id}`. Only theirs, made once the
+/// group agreed that exact seat, counts; a vote, silence, or an acceptance of another never does.
+pub const ACCEPTS: &str = "svrngs.accepts/1";
+
 /// Who asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -264,7 +336,7 @@ pub enum Decision {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Call {
     Fold {
-        record: crate::lend::house::Record,
+        record: Record,
         at: i64,
         #[serde(default)]
         learned: Learned,

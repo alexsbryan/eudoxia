@@ -3,7 +3,7 @@
 // setting) and judged by `fold` + `check` from a build. The expected answers are kept as written; the old reason
 // names are read as the lean ones (`over_lender` is the owner's most, `over_owner`).
 //
-//   node access-model.mjs <decide.wasm | decide.js>
+//   node access-model.mjs <native> <decide.wasm | decide.js>   (native: run.sh's executable, which mints each act)
 //
 // Changed with the format, never the expectation:
 // - an office written without `grant` (joint) is two jobs and one `together` of them; `grant: alone` is a job alone;
@@ -15,15 +15,15 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { bindCanon, bindGroup } from '../call.mjs';
-import { groupRecord } from './record.mjs';
+import { bindGroup } from '../call.mjs';
+import { groupRecord, minter } from './record.mjs';
 
-const build = process.argv[2];
-if (!build) throw new Error('usage: node access-model.mjs <decide.wasm | decide.js>');
+const [native, build] = process.argv.slice(2);
+if (!build) throw new Error('usage: node access-model.mjs <native> <decide.wasm | decide.js>');
 const exports = build.endsWith('.wasm')
   ? (await WebAssembly.instantiate(await readFile(build))).instance.exports
   : await import(pathToFileURL(resolve(build)).href);
-const canon = bindCanon(exports);
+const mint = minter(native);
 const group = bindGroup(exports);
 const X = 'ana-key/films-1';
 const Y = 'bo-key/catalogue-7';
@@ -32,7 +32,7 @@ const offerOf = (thing, extra = {}) => ({ thing, at_once: 5, guests: true,
 
 // The vendored base (taking_up "2 A: the edit as curator"): Kim the curator of X, who may feature.
 function base() {
-  const g = groupRecord(canon, ['Ana', 'Bo', 'Cy', 'Kim', 'Dee']);
+  const g = groupRecord(mint, ['Ana', 'Bo', 'Cy', 'Kim', 'Dee']);
   g.put(1000, 'Ana', { op: 'ratification', text: 'Most of you agree.', rule: { rule: 'majority' } });
   g.carry = (value, t) => {
     const id = g.propose(t, 'Ana', value);

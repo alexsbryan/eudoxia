@@ -2,19 +2,19 @@
 //! A group's record read once: who belongs, each setting proposal decided by canon under the procedure its scope had
 //! when it was filed, and what to remember so a record that later arrives shorter never reads whole.
 use super::{
-    Adopts, Answer, GroupState, Held, Proposal, Reason, Setting, Standing, State, Unknown, Value,
-    View, Why,
-};
-use crate::lend::house::{
-    ACCEPTS, Entry, READINGS, Reading as Read, Record, RecordGap, Slice, Whose, counted, evidence,
-    hex, key, keys, needs, procedure, read_entries, refusal, toward, waiting,
+    ACCEPTS, Adopts, Answer, Entry, Gap, GroupState, Held, Needs, Procedure, Proposal,
+    Reading as Read, Reason, Record, RecordGap, Refusal, Setting, Slice, Standing, State, Turned,
+    Unknown, Value, View, Whose, Why, read_entries,
 };
 use alloc::{
+    boxed::Box,
     collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
     vec::Vec,
 };
-use canon_core::{Act, ActKind, AdoptedRatify, Canon, Effect, Log, Ratify, Scope, Verdict};
+use canon_core::{
+    Act, ActId, ActKind, AdoptedRatify, Between, Canon, Effect, Log, Ratify, Scope, Verdict,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
@@ -233,7 +233,7 @@ fn merged(read: &[Reading]) -> Vec<Proposal> {
 }
 
 /// Each scope's procedure in force, as said to people.
-type Procedures = Vec<(Option<String>, crate::lend::house::Procedure)>;
+type Procedures = Vec<(Option<String>, Procedure)>;
 
 struct Reading {
     proposals: Vec<Proposal>,
@@ -841,5 +841,177 @@ impl<'a> Decider<'a> {
         out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
         let ends = canon_institution::waits(rule, p.ts_unix, &self.stated);
         out.deadline = ends.into_iter().filter(|t| *t > self.at).min();
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    canon_core::id::digest_hex(bytes)
+}
+
+/// A person's first key from canon's actor; none for the house itself or anyone not a person.
+fn key(actor: &str) -> Option<String> {
+    actor.strip_prefix("human:").map(ToString::to_string)
+}
+
+/// The record's evidence, as a set: every act's id, canon digest and signature, and whether the chains were whole.
+fn evidence(slice: &Slice) -> String {
+    let acts = slice.members.iter().chain(&slice.acts);
+    let set: BTreeSet<_> = acts
+        .map(|a| (a.id.to_string(), canon_core::sign::digest(a), a.sig.clone()))
+        .collect();
+    let digests = |acts: &Vec<Act>| -> BTreeSet<String> {
+        acts.iter().map(canon_core::sign::digest).collect()
+    };
+    let unsure: BTreeSet<_> = slice.unsure.iter().map(digests).collect();
+    let bytes = serde_json::to_vec(&(set, slice.complete, unsure)).expect("strings serialize");
+    hex(&bytes)
+}
+
+/// Most readings an unsure slice is judged under: past it they can't all be read, so every question waits as unsure.
+const READINGS: usize = 64;
+
+/// `r`, canon's procedure, as a surface says it.
+fn procedure(r: &Ratify) -> Procedure {
+    let n = |x: usize| u32::try_from(x).unwrap_or(u32::MAX);
+    match r {
+        Ratify::Standing => Procedure::Standing,
+        Ratify::Joint { holders } => Procedure::Joint {
+            people: holders.iter().filter_map(|h| key(h)).collect(),
+        },
+        Ratify::Threshold { approve, block } => Procedure::Threshold {
+            approve: n(*approve),
+            block: n(*block),
+        },
+        Ratify::Majority => Procedure::Majority,
+        Ratify::Unanimous => Procedure::Unanimous,
+        Ratify::Share(bar) => Procedure::Share {
+            numerator: bar.numerator(),
+            denominator: bar.denominator(),
+            more_than: bar.more_than(),
+        },
+        Ratify::Consent { days } => Procedure::Consent { days: *days },
+        Ratify::Twice { each, between } => Procedure::Twice {
+            each: Box::new(procedure(each)),
+            between: match between {
+                Between::Days { days } => Gap::Days { days: *days },
+                Between::Turnover => Gap::Turnover,
+            },
+        },
+    }
+}
+
+/// The acts of `slice` whose signatures canon counts.
+fn counted(slice: &Slice) -> Vec<Act> {
+    let all: Vec<Act> = slice.members.iter().chain(&slice.acts).cloned().collect();
+    let unverified = canon_core::sign::verify(&all).unverified;
+    let counts = |a: &Act| !unverified.iter().any(|(id, _)| *id == a.id);
+    all.into_iter().filter(counts).collect()
+}
+
+/// A yes to `id`, as one nobody has written yet would be.
+fn toward(id: &ActId) -> ActKind {
+    ActKind::Position {
+        about: id.to_string(),
+        citing: None,
+        pull: canon_core::Pull::Toward,
+        because: String::new(),
+    }
+}
+
+/// Most people whose yeses are asked after: past it, how many more yeses carry something isn't said.
+const ASKED: usize = 32;
+
+/// How many more yeses from `pool` carry something, by `carries`, and whose: none if all of theirs wouldn't.
+fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
+    if pool.is_empty() || pool.len() > ASKED || !carries(pool) {
+        return None;
+    }
+    // The fewest that carry it: each left out while the rest still would.
+    let mut fewest = pool.to_vec();
+    for p in pool {
+        let less: Vec<&str> = fewest.iter().copied().filter(|x| x != p).collect();
+        if carries(&less) {
+            fewest = less;
+        }
+    }
+    if fewest.is_empty() {
+        return None;
+    }
+    // Whose yes can be one of so few: one of them, or anyone who carries it in one's place.
+    let swap = |p: &str| {
+        let with = |q: &str| -> Vec<&str> {
+            fewest
+                .iter()
+                .map(|x| if *x == q { p } else { *x })
+                .collect()
+        };
+        fewest.iter().any(|q| carries(&with(q)))
+    };
+    let from = pool.iter().filter(|p| fewest.contains(p) || swap(p));
+    Some(Needs {
+        yeses: u32::try_from(fewest.len()).unwrap_or(u32::MAX),
+        from: from.filter_map(|p| key(p)).collect(),
+    })
+}
+
+/// Who of `electorate` hasn't answered `id`, `writer`'s: people only, by actor.
+fn waiting<'a>(
+    electorate: &BTreeSet<&'a str>,
+    writer: &str,
+    id: &ActId,
+    acts: &[&Act],
+) -> Vec<&'a str> {
+    let answered: BTreeSet<&str> = (acts.iter())
+        .filter_map(|a| match &a.kind {
+            ActKind::Position { about, .. } if about == id.as_str() => Some(a.actor.as_str()),
+            _ => None,
+        })
+        .collect();
+    let waits = |a: &&&str| **a != writer && !answered.contains(**a) && key(a).is_some();
+    electorate.iter().filter(waits).copied().collect()
+}
+
+fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
+    actors.into_iter().filter_map(|a| key(a)).collect()
+}
+
+/// Who turned `id` down and why, from canon's refusal `(at, by)`: the objector it names, or else those of
+/// `electorate` who said no.
+fn refusal(
+    (at, by): &(i64, String),
+    electorate: &BTreeSet<&str>,
+    id: &ActId,
+    acts: &[&Act],
+) -> Refusal {
+    if let Some(by) = key(by) {
+        return Refusal {
+            why: Turned::Objection,
+            by: alloc::vec![by],
+            at: *at,
+        };
+    }
+    let against = |a: &&&Act| match &a.kind {
+        ActKind::Position { about, pull, .. } => {
+            about == id.as_str()
+                && *pull == canon_core::Pull::Against
+                && electorate.contains(a.actor.as_str())
+        }
+        _ => false,
+    };
+    let mut by: Vec<String> = acts
+        .iter()
+        .filter(against)
+        .filter_map(|a| key(&a.actor))
+        .collect();
+    by.sort();
+    by.dedup();
+    Refusal {
+        why: if electorate.is_empty() {
+            Turned::NobodyDecides
+        } else {
+            Turned::CantCarry
+        },
+        by,
+        at: *at,
     }
 }

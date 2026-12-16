@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! A house's record as [`decide`](super::decide) reads it: the group's admitted entries, who stood when and what the
+//! A group's record as [`fold`](super::fold) reads it: the group's admitted entries, who stood when and what the
 //! carrier knows is missing, turned into canon's acts by first key. Every surface hands its raw record here, so the
-//! door, the House rules page and an app read one house alike; a carrier keeps only its own live state and I/O.
+//! door, the Group rules page and an app read one group alike; a carrier keeps only its own live state and I/O.
 //!
 //! Ported from svrngs crates/svrngs-node/src/door/house.rs@052c72d04 (working tree, sha256 7511b033…5167), behaviour
 //! kept: `membership`, `speaker`, `counted`, `refs` (and apps/canon/refs.txt), `Lined`, `acts`, `absent`, `writer` and
 //! `slice`. What this adds is only said, never judged: why each entry isn't counted, its first key, and what an unsure
 //! one could name, which the page shows (svrngs apps/canon/house.js `recorded`, `lined`, `entries`).
-use super::{LEND_TERMS, Slice};
 use alloc::{
     boxed::Box,
     collections::{BTreeMap, BTreeSet},
@@ -26,8 +25,10 @@ pub const FOUNDED_AT: i64 = 1;
 const ENVELOPE: [&str; 6] = ["id", "v", "ts_unix", "actor", "refs", "sig"];
 /// The `refs` a page writes beside an act whose references are canon's ids by first key.
 pub const KEYED: u64 = 2;
-/// Most readings of one entry kept: past `decide`'s own most, which then holds every question unsure.
+/// Most readings of one entry kept: past `fold`'s own most, which then holds every question unsure.
 const READINGS: usize = 65;
+/// The annotation kind an older page wrote a lend's value as, naming its rule by `about` ([`refs`]).
+const LEND_TERMS: &str = "svrngs.lend-terms/1";
 /// Each canon act's fields that name other acts by id (canon-core act.rs `ActKind`), one act a row: its op, then each
 /// such field; a lend value names its rule by `about` ([`refs`]). Ported from svrngs apps/canon/refs.txt.
 const REFS: [(&str, &[&str]); 14] = [
@@ -187,7 +188,7 @@ pub struct EntryRead {
     pub reading: Reading,
 }
 
-/// A record read: what `decide` reads, whose record it waits on, each writer with a part missing between verified
+/// A record read: what `fold` reads, whose record it waits on, each writer with a part missing between verified
 /// entries, and each House rules entry and correction as read, in the record's order.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -745,7 +746,7 @@ fn writer(actor: &str, (ops, spans): (&[Entry], &[Span])) -> String {
     op.or_else(first).map_or("a member".into(), Clone::clone)
 }
 
-/// What `decide` reads of a group's house kept in `room`, whose record it waits on, whose chain has a gap between
+/// What `fold` reads of a group's house kept in `room`, whose record it waits on, whose chain has a gap between
 /// verified entries, unlike a tail not seen yet, and each entry as read.
 pub fn read_entries(record: &Record, room: &Scope) -> Read {
     let (members, acts, unsure, forked, entries) = acts(record, room);
@@ -774,4 +775,19 @@ pub fn read_entries(record: &Record, room: &Scope) -> Read {
         between,
         entries,
     }
+}
+
+/// What a carrier verified of one house: who belongs, as it states it, what people wrote in House rules, and
+/// whether every author's chain arrived whole (a hole may hide an entry).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slice {
+    pub members: Vec<Act>,
+    pub acts: Vec<Act>,
+    pub complete: bool,
+    /// Each entry the carrier couldn't tell what it names (an older page's reference two acts share), as the act it
+    /// is under each reading: one per act it could name. Every reading is judged; a question all of them answer alike
+    /// is answered, any other waits as [`super::Reason::Unsure`]. None is dropped or picked by when it arrived.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsure: Vec<Vec<Act>>,
 }

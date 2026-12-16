@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build.sh — lend::house::decide, the lean group engine and canon's own calls for wasm32, then plain JavaScript through
+# build.sh — the lean group engine for wasm32, then plain JavaScript through
 # wasm2js, for a page that may run no WebAssembly (svrngs scripts/trust_floor.txt, a carried app's policy); then every conformance vector
 # through both.
 #

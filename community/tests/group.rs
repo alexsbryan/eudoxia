@@ -1,10 +1,10 @@
 //! The lean engine's own stories (lean plan §1.1, the prospective cases): each the law it names, on the engine alone.
 use canon_core::{Act, ActKind};
 use eudoxia_community::group::{
-    self, Active, Amount, Asked, Caution, Decision, Declared, GroupState, Job, Learned, Limit,
-    Offer, Reason, Seat, Setting, Starts, State, Takes, ThingId, Use, Value, Who, Why,
+    self, ACCEPTS, Active, Amount, Asked, Caution, Decision, Declared, Entry, GroupState, Job,
+    Learned, Limit, Offer, Reason, Record, Seat, Setting, Slice, Span, Starts, State, Takes,
+    ThingId, Use, Value, Who, Why,
 };
-use eudoxia_community::lend::house::{ACCEPTS, Entry, Record, Slice, Span};
 use serde_json::{Value as Json, json};
 use std::collections::BTreeMap;
 
@@ -511,13 +511,11 @@ fn complete_hole_complete_and_a_rollback_remembered_across_a_restart() {
     let (first, learned) = group::fold(&whole, 2000, &Learned::default(), Caution::Light);
     // A hole in Bo's chain is reported; the newest entries (the tips) are exactly as they were.
     let mut holed = whole.clone();
-    holed
-        .gaps
-        .push(eudoxia_community::lend::house::RecordGap::SequenceHole {
-            actor: "bo-key".into(),
-            from: 1,
-            to: 1,
-        });
+    holed.gaps.push(group::RecordGap::SequenceHole {
+        actor: "bo-key".into(),
+        from: 1,
+        to: 1,
+    });
     let tips = |r: &Record| {
         r.entries
             .iter()
@@ -612,12 +610,11 @@ fn a_hole_holds_once_the_group_has_written_rules_or_always_under_strict() {
     let g = Group::new(&["ana", "bo"]);
     let mut r = g.record();
     r.entries.clear();
-    r.gaps
-        .push(eudoxia_community::lend::house::RecordGap::SequenceHole {
-            actor: "bo-key".into(),
-            from: 1,
-            to: 2,
-        });
+    r.gaps.push(group::RecordGap::SequenceHole {
+        actor: "bo-key".into(),
+        from: 1,
+        to: 2,
+    });
     let incomplete = |s: &GroupState| s.unknown.iter().any(|u| u.reason == Reason::Incomplete);
     let (s, _) = group::fold(&r, 2000, &Learned::default(), Caution::Light);
     assert!(!incomplete(&s), "never wrote rules: open");
@@ -1083,4 +1080,59 @@ fn an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it() 
     let state = group::fold_slice(&slice, 1400);
     let p = state.proposals.iter().find(|p| p.act == id).unwrap();
     assert_eq!(p.answers.len(), 1);
+}
+
+fn vectors(file: &str) -> Json {
+    let path = format!("{}/tests/conformance/{file}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// group.json: every case the old judgment and the lean engine answered alike on frozen inputs (its `provenance` says
+/// how many, and why the rest differ or could not be carried over), each record folded and its use checked, through
+/// the JSON every surface calls, as written.
+#[test]
+fn every_group_vector_answers_as_frozen() {
+    let file = vectors("group.json");
+    let parity = &file["provenance"]["parity"];
+    assert_eq!(
+        parity,
+        &json!({"alike": 427, "by_design": 8, "not_mappable": 163, "proposal_fields_alike": 861, "proposal_fields_by_design": 21})
+    );
+    let cases = file["vectors"].as_array().unwrap();
+    assert_eq!(cases.len(), 418);
+    let call = |v: Json| -> Json {
+        let out: Json = serde_json::from_str(&group::group_json(&v.to_string())).unwrap();
+        out["ok"].clone()
+    };
+    for v in cases {
+        let state = call(json!({"fold": v["input"]["fold"]}))["state"].clone();
+        let checked = call(
+            json!({"check": {"state": state, "offer": v["input"]["offer"], "use": v["input"]["use"]}}),
+        );
+        assert_eq!(checked, v["answer"], "{}", v["name"]);
+    }
+}
+
+/// record.json: a group's raw record read as svrngs's door read it (each case a record svrngs's own tests handed its
+/// door, crates/svrngs-node/src/door/house*_tests.rs @052c72d04): what fold reads, whose record it waits on, and each
+/// entry as read. Each part named in `door` is what the door itself made of it.
+#[test]
+fn a_groups_record_reads_as_svrngs_read_it() {
+    let cases = vectors("record.json");
+    let cases = cases.as_array().unwrap();
+    assert_eq!(cases.len(), 142);
+    for case in cases {
+        let record: Record = serde_json::from_value(case["input"]["record"].clone()).unwrap();
+        let room = canon_core::Scope::new(case["input"]["room"].as_str().unwrap()).unwrap();
+        let read = serde_json::to_value(group::read_entries(&record, &room)).unwrap();
+        for part in case["door"].as_array().unwrap() {
+            let part = part.as_str().unwrap();
+            assert_eq!(
+                read[part], case["answer"][part],
+                "{}: {part} is the door's",
+                case["name"]
+            );
+        }
+        assert_eq!(read, case["answer"], "{}", case["name"]);
+    }
 }

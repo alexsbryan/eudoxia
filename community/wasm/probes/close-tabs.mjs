@@ -15,8 +15,8 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { bindCanon, bindGroup } from '../call.mjs';
-import { groupRecord } from './record.mjs';
+import { bindGroup } from '../call.mjs';
+import { groupRecord, minter } from './record.mjs';
 
 const [native, ...builds] = process.argv.slice(2);
 if (!native || builds.length === 0) throw new Error('usage: node close-tabs.mjs <native> <decide.wasm | decide.js>...');
@@ -24,7 +24,6 @@ const load = async (b) => b.endsWith('.wasm')
   ? (await WebAssembly.instantiate(await readFile(b))).instance.exports
   : await import(pathToFileURL(resolve(b)).href);
 const engines = await Promise.all(builds.map(load));
-const canon = bindCanon(engines[0]);
 const groups = engines.map(bindGroup);
 const requests = [];
 // Every build answers alike; the native one is asked the same requests afterwards, line by line.
@@ -37,7 +36,7 @@ const group = (asked) => {
   return answers[0];
 };
 
-const { record, put, propose, yes, key } = groupRecord(canon, ['Ada', 'Dee', 'Kim']);
+const { record, put, propose, yes, key } = groupRecord(minter(native), ['Ada', 'Dee', 'Kim']);
 const films = 'ada-key/films-1';
 const offer = { thing: films, at_once: 5, guests: true, ops: { feature: { amount: { unit: 'days', most: 3 } } } };
 const at = 5000;

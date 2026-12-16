@@ -23,12 +23,17 @@ use sha2::{Digest, Sha256};
 const MEMBERS: &str = "house";
 
 /// What a reader remembers of a group between readings, never cleared by missing evidence: each writer's newest entry
-/// (its place and id), and who has written to the group's rules. [`fold`] returns the next one; its owner keeps it.
+/// (its place and id), who has written to the group's rules, and each fork seen. [`fold`] returns the next one; its
+/// owner keeps it.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Learned {
     pub heads: BTreeMap<String, (u64, String)>,
     #[serde(default)]
     pub writers: BTreeSet<String>,
+    /// Each fork a carrier told, by its writer and place: every line seen there by its id, whole where it was held. A
+    /// newest entry proves a chain went on only where it never branched, so a copy holding one branch is still the fork.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub forks: BTreeMap<String, BTreeMap<u64, BTreeMap<String, Option<Entry>>>>,
 }
 
 /// How much a part of the record known missing holds back. Light: once the group has rules, or its writer has
@@ -50,6 +55,7 @@ impl Learned {
             _ => None,
         });
         let ids: BTreeSet<&String> = entries.iter().map(|e| &e.id).chain(refused).collect();
+        let ids_held = |id: &String| ids.contains(id);
         let lost: BTreeMap<String, (u64, String)> = (self.heads.iter())
             .filter(|(_, (_, id))| !ids.contains(id))
             .map(|(a, head)| (a.clone(), head.clone()))
@@ -59,8 +65,59 @@ impl Learned {
             let (actor, from, to) = (actor.clone(), seq, seq);
             gaps.push(RecordGap::SequenceHole { actor, from, to });
         }
+        // Each fork seen, told again wherever the record doesn't tell it whole; a line of it gone unread is a hole.
+        let told = |actor: &str, seq: u64, seen: &BTreeMap<String, Option<Entry>>| {
+            held.iter().any(|g| {
+                matches!(g, RecordGap::SequenceFork { actor: a, seq: s, ids }
+                if a == actor && *s == seq && seen.keys().all(|i| ids.contains(i)))
+            })
+        };
+        for (actor, at) in &self.forks {
+            for (&seq, seen) in at.iter().filter(|(s, seen)| !told(actor, **s, seen)) {
+                let ids = seen.keys().cloned().collect();
+                gaps.push(RecordGap::SequenceFork {
+                    actor: actor.clone(),
+                    seq,
+                    ids,
+                });
+                if seen.iter().any(|(id, e)| e.is_none() && !ids_held(id)) {
+                    let (actor, from, to) = (actor.clone(), seq, seq);
+                    gaps.push(RecordGap::SequenceHole { actor, from, to });
+                }
+            }
+        }
         self.went_on(entries.iter().filter(|e| !lost.contains_key(&e.actor)));
         gaps
+    }
+
+    /// Each line of a fork seen that `entries` no longer hold, whole as it was held: the fork read as seen.
+    fn restored(&self, entries: &[Entry]) -> Vec<Entry> {
+        let held: BTreeSet<&String> = entries.iter().map(|e| &e.id).collect();
+        let lines = self.forks.values().flat_map(|at| at.values()).flatten();
+        let gone = lines.filter(|(id, _)| !held.contains(id));
+        gone.filter_map(|(_, e)| e.clone()).collect()
+    }
+
+    /// Each fork `gaps` tell, learned with every line of it: whole where `entries` hold it.
+    fn forked(&mut self, entries: &[Entry], gaps: &[RecordGap]) {
+        for g in gaps {
+            let RecordGap::SequenceFork { actor, seq, ids } = g else {
+                continue;
+            };
+            let seen = self
+                .forks
+                .entry(actor.clone())
+                .or_default()
+                .entry(*seq)
+                .or_default();
+            for id in ids {
+                let held = entries.iter().find(|e| &e.id == id).cloned();
+                let line = seen.entry(id.clone()).or_default();
+                if line.is_none() {
+                    *line = held;
+                }
+            }
+        }
     }
 
     /// Each of `entries` its writer's newest where it comes after what was learned: the one step [`fold`] and
@@ -168,6 +225,8 @@ pub struct Folded {
     /// Every actor a gap read names, a writer whose newest entry is gone among them: an entry of theirs changes what
     /// is read.
     named: BTreeSet<String>,
+    /// Whether the record was read as held, no line of a fork seen put back: only then does a later one go on from it.
+    whole: bool,
     seen: Seen,
 }
 
@@ -190,7 +249,7 @@ pub fn advance(
     let fresh = state.at <= at && state.recheck.is_none_or(|r| at < r);
     let same =
         folded.next == *learned && folded.spans == record.spans && folded.held == record.gaps;
-    let after = from <= folded.seen.entries;
+    let after = folded.whole && from <= folded.seen.entries;
     let new = record.entries.get(from..)?;
     if !(fresh && same && after && new.iter().all(|e| plain(e, &record.app, &folded.named))) {
         return None;
@@ -227,9 +286,20 @@ pub fn fold_kept(
 ) -> (GroupState, Learned, Folded) {
     let (spans, held) = (record.spans.clone(), record.gaps.clone());
     let mut next = learned.clone();
-    let gaps = next.regressed(&record.entries, &record.gaps);
+    // A line of a fork seen and gone, read as seen, in admission's order: a copy dropping one branch is the fork.
+    let mut entries = record.entries.clone();
+    let back = next.restored(&entries);
+    let whole = back.is_empty();
+    for e in back {
+        let key = |x: &Entry| (x.ts_unix, x.actor.clone(), x.seq, x.id.clone());
+        let at = entries.partition_point(|x| key(x) <= key(&e));
+        entries.insert(at, e);
+    }
+    let gaps = next.regressed(&entries, &record.gaps);
+    next.forked(&entries, &gaps);
     let record = Record {
         gaps,
+        entries,
         ..record.clone()
     };
     let room = Scope::new(MEMBERS).expect("a scope");
@@ -303,6 +373,7 @@ pub fn fold_kept(
         held,
         gaps: record.gaps,
         named,
+        whole,
         seen,
     };
     (state, next, folded)

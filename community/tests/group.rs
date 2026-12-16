@@ -1310,3 +1310,86 @@ fn the_evidence_is_the_record_and_what_was_learned_as_one_json() {
     }
     assert!(n > 300, "{n}");
 }
+
+/// Kim's yes and no at one place (group.json's fork that decides a rule): a later copy holding either branch alone and
+/// no fork stays as undecided as the fork, a thing the rule doesn't name stays open, and an answer that decides the rule
+/// either way still decides it. Planted: forks not remembered.
+#[test]
+fn a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch() {
+    let file = vectors("group.json");
+    let name = "entries.json: gaps::a_fork_that_decides_a_rule_holds_only_that_rule_in_either_order: decided 1";
+    let v = (file["vectors"].as_array().unwrap().iter())
+        .find(|v| v["name"] == name)
+        .unwrap();
+    let (record, at, _, _) = fold_input(v);
+    let offer: Offer = serde_json::from_value(v["input"]["offer"].clone()).unwrap();
+    let asked: Use = serde_json::from_value(v["input"]["use"].clone()).unwrap();
+    let other = Offer {
+        thing: ThingId("books".into()),
+        ..offer.clone()
+    };
+    let other_use = Use {
+        thing: ThingId("books".into()),
+        ..asked.clone()
+    };
+    let light = Caution::Light;
+    let said = |r: &Record, learned: &Learned, (o, u): (&Offer, &Use)| {
+        let (state, next) = group::fold(r, at, learned, light);
+        (
+            serde_json::to_value(group::check(&state, o, u)).unwrap(),
+            next,
+        )
+    };
+    let films = (&offer, &asked);
+    let (whole, seen) = said(&record, &Learned::default(), films);
+    assert_eq!(
+        (&whole["decision"], &whole["reason"]),
+        (&json!("unknown"), &json!("unsure"))
+    );
+    assert!(!seen.forks.is_empty(), "the fork learned");
+    let yes = |r: &Record| {
+        let mut r = r.clone();
+        let rule =
+            json!({"about": "can-e69300331dc4", "because": "", "op": "position", "pull": "toward"});
+        let payload = json!({"act": rule, "app": "canon", "kind": "House-rules/act", "refs": 2});
+        let mut e = appended(&r, "Sam-key", (Some(payload), None));
+        (e.person, e.person_key, e.ts_unix) = ("Sam-key".into(), Some("Sam-key".into()), at);
+        r.entries.push(e);
+        r
+    };
+    let (decided, _) = said(&yes(&record), &seen, films);
+    for lost in ["06", "07"] {
+        let mut half = record.clone();
+        half.gaps.clear();
+        half.entries.retain(|e| !e.id.ends_with(lost));
+        let (partial, _) = said(&half, &seen, films);
+        assert_eq!(partial["decision"], "unknown", "without {lost}: {partial}");
+        let (books, _) = said(&half, &seen, (&other, &other_use));
+        let (books_whole, _) = said(&record, &seen, (&other, &other_use));
+        assert_eq!(
+            books, books_whole,
+            "without {lost}: a thing the rule doesn't name"
+        );
+        let (resolved, _) = said(&yes(&half), &seen, films);
+        assert_eq!(
+            resolved, decided,
+            "without {lost}: Sam's yes decides it either way"
+        );
+        // A chat line after, read on from the copy's fold: as the whole folded anew, or not read on.
+        let chat = || Some(json!({"kind": "chat/said", "app": "chat", "text": "hi"}));
+        let mut base = half.clone();
+        base.entries
+            .push(appended(&base, "newcomer-key", (chat(), None)));
+        let (_, now, mut folded) = group::fold_kept(&base, at, &seen, light);
+        let mut more = base.clone();
+        let mut line = appended(&more, "newcomer-key", (chat(), None));
+        line.id = format!("{:064x}", 0xfeed_u64);
+        more.entries.push(line);
+        let anew = group::fold(&more, at, &now, light);
+        let from = (base.entries.len(), at);
+        if let Some(got) = group::advance(&mut folded, &more, from, &now) {
+            assert_eq!(got, anew, "without {lost}: read on");
+        }
+    }
+    assert_eq!(decided["decision"], "permit", "{decided}");
+}

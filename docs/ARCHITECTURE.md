@@ -111,7 +111,9 @@ the group lets ask. Three pure functions. `fold` reads a group's raw `Record`
 (the group, the `app` a Group rules entry carries, its entries past admission as
 svrngs hands an app, who stood when as spans, and the gaps a carrier knows) once,
 at a clock, with what the reader `Learned` before (each writer's newest entry,
-who wrote rules), into a `GroupState` and what to learn next; `layers` says the
+who wrote rules, each fork seen with its lines whole, so a copy dropping one
+branch is read with it put back and the fork told again), into a `GroupState`
+and what to learn next; `layers` says the
 owner's layer and the group's for a thing; `check` answers one `Use`.
 `fold_kept` folds and keeps what it read (`Folded`); `advance` reads a record
 on from it where only entries of other apps were appended since (none

@@ -253,6 +253,94 @@ stories += [
 ]
 cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for label, name, needle, replacement, test in stories]
 
+# A group's raw record read as svrngs's door read it (group/record.rs; ported from svrngs door/house.rs), held to the
+# record reader's own vectors (tests/conformance/record.json).
+record = "community/src/group/record.rs"
+read_back = "a_groups_record_reads_as_svrngs_read_it"
+moved = [
+    ("a founder's say begins with the house, not when they began", 'let at = s.joined.unwrap_or(FOUNDED_AT);', 'let at = s.joined.unwrap_or(0);'),
+    ('a leaver keeps their say', '        acts.extend(left);\n', '        drop(left);\n'),
+    ("an entry for a name two people had counted as the first's", '(Some(one), None) => Ok(one),', '(Some(one), _) => Ok(one),'),
+    ('an entry dated before the house counted', 'if e.ts_unix <= FOUNDED_AT {', 'if false && e.ts_unix <= FOUNDED_AT {'),
+    ("refs this build can't read read as keyed", 'Some(_) => return Err(Some(Uncounted::Unreadable)),', 'Some(_) => Refs::Keyed,'),
+    ('an act speaking as someone else counted', 'if (act.get("actor"))', 'if false && (act.get("actor"))'),
+    ("a grant of the house's say counted", 'if scope == room => {', 'if false && scope == room => {'),
+    ('an undoing of membership counted', 'if targets.iter().any(|t| ours.contains(t)) => {', 'if false && targets.iter().any(|t| ours.contains(t)) => {'),
+    ("a position's older `about` not read", '("position", &["about", "citing"]),', '("position", &["citing"]),'),
+    ('an unsure entry read as its first reading', 'Some(acts) => Made::Unsure(acts, read, could),', 'Some(acts) => Made::Line(Box::new(acts[0].clone()), read),'),
+    ("a correction not its writer's undoing", 'let Some(by) = by.map(human).filter(|_| !targets.is_empty()) else {', 'let Some(by) = by.map(human).filter(|_| false) else {'),
+    ('the simplest fork not told as its two readings', 'let simple = forks == 1', 'let simple = false && forks == 1'),
+    ('a forked act never absent', 'unsure.push([r, vec![gone]].concat());', 'unsure.push([r.clone(), vec![gone, r[0].clone()]].concat()[..1].to_vec());'),
+    ("an entry not following its writer's last not a gap", 'RecordGap::SequenceHole { actor, .. } | RecordGap::WrongPrevious { actor, .. } => {', 'RecordGap::SequenceHole { actor, .. } => {'),
+    ('a fork not said as whose', '(None, Some(name)) => Whose::Forked(name),', '(None, Some(_)) => Whose::Nobody,'),
+    ("a carrier's `<part>/act` not read", 'k == "act" || k.ends_with("/act")', 'k == "act"'),
+    ("a page's own `act` not read", 'k == "act" || k.ends_with("/act")', 'k.ends_with("/act")'),
+    ("another app's entry read as House rules'", 'p.get("app").and_then(Value::as_str) == Some(app)', 'p.get("app").is_some() || app.is_empty()'),
+    ('an entry for a name counted for one who joined after it', '        .filter(joined)\n', '        .filter(|s| joined(s) || true)\n'),
+    ("a keyed entry's references read as older ids", 'let fields = if e.refs == Refs::Named { refs(op) } else { &[] };', 'let fields = refs(op);'),
+    ('an undoing of an earlier act from a fork dropped', 'undoes.extend(u.into_iter().filter(earlier));', 'undoes.extend(u.into_iter().filter(earlier).filter(|_| false));'),
+    ('a reference read again once all is read widened to its id as written', 'if each.is_empty() {', 'if each.is_empty() || self.made[i].is_some() {'),
+]
+cases += [(f"record: {label}", record, needle, replacement, "group", read_back) for label, needle, replacement in moved]
+
+# The lean group engine (community/src/group/): each law and the fault that breaks it, caught by the vectors frozen from
+# the comparison with the old judgment (group.json), the engine's own stories (group) or Core RBAC (group_rbac).
+fold = "community/src/group/fold.rs"
+check = "community/src/group/check.rs"
+settings = "community/src/group/settings.rs"
+dual = "every_group_vector_answers_as_frozen"
+cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
+    ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "group", dual),
+    ("a proposal filed before its scope had a procedure counts", fold, "Verdict::Ratified { since, .. } if since < t => Some(since),", "Verdict::Ratified { since, .. } => Some(since),", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
+    ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
+    ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
+    ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group", dual),
+    ("an agreed removal ends nothing", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),", "group", "two_holders_one_seated_again_while_a_use_is_in_flight"),
+    ("a replacement leaves what it replaces in force", fold, ".map(|o| (o, Why::Superseded))", ".map(|o| (o, Why::Superseded)).filter(|_| false)", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("an acceptance from before the seat was agreed counts", fold, "a.actor == actor && since <= a.ts_unix && a.ts_unix <= at", "a.actor == actor && a.ts_unix <= at", "group", "acceptance_starts_a_seat_only_where_the_job_says_so"),
+    ("a writer's lost newest entry never a gap", fold, ".filter(|(_, (_, id))| !ids.contains(id))", ".filter(|(_, (_, id))| false && !ids.contains(id))", "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("a hole once rules are written holds nothing", fold, "let holds = !read.slice.complete && (caution == Caution::Strict || wrote);", "let holds = false && wrote;", "group", "a_hole_holds_once_the_group_has_written_rules_or_always_under_strict"),
+    ("the evidence leaves out the gaps", fold, 'hash.update(serde_json::to_vec(gaps).expect("gaps serialize"));', 'hash.update(b"[]");', "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("the evidence reads each entry's id, not what it says", fold, 'let bytes = serde_json::to_vec(e).expect("an entry serializes");', 'let bytes = serde_json::to_vec(&e.id).expect("an entry serializes");', "group", "evidence_covers_each_entry_s_content_not_only_its_id"),
+    ("an entry hashed by its id alone, against the record's own JSON", fold, 'let bytes = serde_json::to_vec(e).expect("an entry serializes");', 'let bytes = serde_json::to_vec(&e.id).expect("an entry serializes");', "group", "the_evidence_is_the_record_and_what_was_learned_as_one_json"),
+    ("a line by an actor a gap names read on", fold, " && !named.contains(&e.actor)", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("a correction read on", fold, " && e.corrects.is_none()", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("a rule's line read on", fold, "!super::rules(e, app) && ", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the evidence not read on", fold, "    folded.state.evidence = folded.seen.close(&record.spans, &folded.gaps, &folded.next);\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the newest entries not read on", fold, "    folded.next.went_on(again.iter());\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on from the end, not where the record differs", fold, "    if !folded.seen.back_to(from) {\n        return None;\n    }\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on past an entry never read", fold, "let after = folded.whole && from <= folded.seen.entries;", "let after = folded.whole;", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on from a record a fork's line was put back in", fold, "let after = folded.whole && from", "let after = from", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("forks not remembered", fold, "    next.forked(&entries, &gaps);\n", "", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("a fork's line gone not read as seen", fold, "let back = next.restored(&entries);", "let back: Vec<Entry> = Vec::new();", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("a fork seen not told again", fold, "                gaps.push(RecordGap::SequenceFork {", "                drop(RecordGap::SequenceFork {", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("read on past a recheck", fold, "let fresh = state.at <= at && state.recheck.is_none_or(|r| at < r);", "let fresh = state.at <= at;", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the active set judged by its first job only", check, "for a in &use_.jobs {", "for a in use_.jobs.iter().take(1) {", "group", "the_active_set_is_judged_whole_before_any_grant"),
+    ("another member's seat holds the job", check, ".filter(|(_, m)| *m == k)", ".filter(|_| true)", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a together never required", check, ".filter(|x| x.jobs.contains(&j.name))", ".filter(|x| false && x.jobs.contains(&j.name))", "group", dual),
+    ("holding enough where the job says each change names it", check, "let implied = j.takes == super::Takes::Held && held.len() == 1;", "let implied = held.len() == 1;", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a most in another unit read as this one", check, "|| most.is_some_and(|m| unit != Some(&m.unit))", "", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("the group's most read above the owner's", check, "owner.into_iter().chain(group_most).min()", "group_most.or(owner)", "group", dual),
+    ("a guest let in where the group shuts guests out", check, "Who::Guest if !offer.guests || group.no_guests", "Who::Guest if !offer.guests", "group", dual),
+    ("what can't be known answered anyway", check, "if let Some(reason) = shut {", "if let Some(reason) = shut.filter(|_| false) {", "group", dual),
+    ("readings that differ answered as the first", check, "        Some(_) => Decision::Unknown {\n            reason: Reason::Unsure,\n        },", "        Some(d) => d.clone(),", "group", dual),
+    ("a pin to a seat no longer held stands", check, ".ok_or(Reason::StaleActivation),", ".or_else(|| held.first().map(|s| alloc::vec![seated(s)])).ok_or(Reason::StaleActivation),", "group", dual),
+    ("a seat from a replaced revision joins the new one", check, "    if mixed {", "    if false && mixed {", "group", dual),
+    ("an unreadable setting in force ignored", check, "if v.settings.iter().any(unreadable) {", "if false && v.settings.iter().any(unreadable) {", "group", dual),
+    ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "group", dual),
+    ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
+    ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("a yes taken back still counted", fold, "        .filter(|a| !early(a))\n        .cloned()", "        .filter(|a| !early(a))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n        .cloned()", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
+    ("a proposal's own record left without the undoings of its answers", fold, "            .chain(undoings)\n", "            .chain(Vec::<&Act>::new())\n", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("whose computer wrote an answer not said", fold, "a.via = via.get(&a.act).cloned();", "a.via = None;", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a rule in prose said without whom it waits on", fold, "decider.pending(&mut out, (a, scope), rule, &electorate, &answers);", "let _ = (rule, &electorate);", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a change of how the group decides left out", fold, "ActKind::Ratification { .. } => {", "ActKind::Ratification { .. } if false => {", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("an answer said without its reason", fold, "because: s.position.because.clone(),", "because: String::new(),", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
+]]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -285,7 +373,8 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        features = ["--features", "canon"] if suite == "canon_sources" or name == "src/canon.rs" or test == canon_only else ["--no-default-features"]
+        canon = suite in ("canon_sources", "group", "group_rbac") or name == "src/canon.rs" or test == canon_only
+        features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],

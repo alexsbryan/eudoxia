@@ -105,6 +105,56 @@ rejects conflicting content/signature variants and preserves canon-produced full
 canonical SHA-256 pins. Explicit operational mappings and authenticated identities
 select allowed carriers; canon is not recreated as a second ratifier here.
 
+`group` (community feature `canon`) is the one answer about a group's settings
+for every surface: the lending computer's door, the Group rules page and an app
+the group lets ask. Three pure functions. `fold` reads a group's raw `Record`
+(the group, the `app` a Group rules entry carries, its entries past admission as
+svrngs hands an app, who stood when as spans, and the gaps a carrier knows) once,
+at a clock, with what the reader `Learned` before (each writer's newest entry,
+who wrote rules, each fork seen with its lines whole, so a copy dropping one
+branch is read with it put back and the fork told again), into a `GroupState`
+and what to learn next; `layers` says the
+owner's layer and the group's for a thing; `check` answers one `Use`.
+`fold_kept` folds and keeps what it read (`Folded`); `advance` reads a record
+on from it where only entries of other apps were appended since (none
+correcting, none by an actor a gap names, none a lost newest entry back) and
+the clock is before its recheck, hashing only the new entries into the same
+evidence digest, and answers exactly as `fold` of the whole record would
+(`tests/group.rs`, every vector with entries appended); it declines the rest.
+
+`read_entries` turns the record into canon's acts by first key: membership
+becomes the group's grants; an entry speaks for its writer's first key, or, in
+older records, the one person of that name joined by its time; an act naming
+another by the id a page before keys made from names names the one thing it
+can, and two make it unsure under each reading; a correction is its writer's
+undoing at its time; a fork told whole is two readings, any other makes each act
+from it on maybe absent (`tests/conformance/record.json`: 142 records svrngs's
+own door tests handed its door at 052c72d04, with each part the door said).
+
+One proposal carries one typed setting (a limit, a job, a seat, or jobs that
+grant only together) in its own text, so a yes to its id is a yes to exactly
+it. It is decided by canon under the procedure adopted for its own scope before
+it was filed, as the record stood at each moment: settled once, never reopened.
+An answer dated at or before its proposal counts for nothing; a writer's same
+proposal filed again while the first is open is one submission. The state holds
+every proposal (each setting, each removal, each rule in prose, each change of
+how the group decides, `Adopts`) in one shape: its words, its state, whom it
+waits on and whose yes carries it (`needs`), and each answer canon counts with
+its writer, reason and, where an entry was written on another's computer, whose
+(`via`). Every reading of an unsure record is judged; a proposal they hold
+differently is `Unsure`, and a use they answer differently is
+`Unknown(Unsure)`. `GroupState::evidence` digests the record whole with what
+was learned, so equal digests mean equal states at the same moment.
+
+`check` judges the active set whole before any grant, names every seat a permit
+stood on (its witness), and is Core RBAC's CheckAccess on every small state
+(`community/tests/group_rbac.rs`). `group_json` is the three over JSON;
+`community/wasm` builds it for a page that may run no WebAssembly.
+`tests/conformance/group.json` holds the vectors every surface reproduces: the
+418 cases on which the lean engine and the judgment it replaced (removed after
+26c802d) answered alike on frozen inputs, and, in its `provenance`, how many
+agreed, which differ by design and why, and what could not be carried over.
+
 ## Context and identity
 
 `Exercise` is a key-authenticated descriptor for profile-owned operation/resource

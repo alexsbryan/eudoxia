@@ -142,6 +142,7 @@ fn question(u: usize, active: &[usize], o: usize, x: usize) -> (Offer, Use) {
         at_once: None,
         guests: false,
         ops,
+        lets: BTreeMap::new(),
     };
     let jobs = active
         .iter()

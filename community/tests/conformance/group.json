@@ -27,7 +27,8 @@
       "a value by name, asked of a thing by id: name-wide settings retired": 3,
       "a value naming a thing, asked of a lend with no id: every offer now carries one": 2,
       "an amount that is not whole: the use is malformed JSON now": 1
-    }
+    },
+    "owner": "11 vectors after the frozen 418: the owner's own word on who may ask an operation (Offer.lets), each on a frozen vector's record with its offer given that word; each answer's verdict and reason asserted by hand when written (scratch generator), the whole answer kept as the engine gave it."
   },
   "vectors": [
     {
@@ -132105,6 +132106,3791 @@
         }
       },
       "name": "entries.json: crafted::a writer's remembered newest entry, held now but refused, is no rollback"
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets anyone: Bo",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": "anyone"
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "bo-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "permit",
+        "layers": {
+          "basis": [],
+          "group": {
+            "at_once": null,
+            "members": null,
+            "most": {},
+            "no_guests": false
+          },
+          "owner": {
+            "at_once": 5,
+            "guests": true,
+            "lets": {
+              "feature": "anyone"
+            },
+            "ops": {
+              "feature": {
+                "amount": {
+                  "most": 3,
+                  "unit": "days"
+                }
+              }
+            },
+            "thing": "films"
+          }
+        },
+        "witness": []
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets anyone: a guest",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": "anyone"
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": "guest"
+        }
+      },
+      "answer": {
+        "decision": "permit",
+        "layers": {
+          "basis": [],
+          "group": {
+            "at_once": null,
+            "members": null,
+            "most": {},
+            "no_guests": false
+          },
+          "owner": {
+            "at_once": 5,
+            "guests": true,
+            "lets": {
+              "feature": "anyone"
+            },
+            "ops": {
+              "feature": {
+                "amount": {
+                  "most": 3,
+                  "unit": "days"
+                }
+              }
+            },
+            "thing": "films"
+          }
+        },
+        "witness": []
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets only Kim: Kim",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "kim-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "kim-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "permit",
+        "layers": {
+          "basis": [],
+          "group": {
+            "at_once": null,
+            "members": null,
+            "most": {},
+            "no_guests": false
+          },
+          "owner": {
+            "at_once": 5,
+            "guests": true,
+            "lets": {
+              "feature": {
+                "only": [
+                  "kim-key"
+                ]
+              }
+            },
+            "ops": {
+              "feature": {
+                "amount": {
+                  "most": 3,
+                  "unit": "days"
+                }
+              }
+            },
+            "thing": "films"
+          }
+        },
+        "witness": []
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets only Kim: Bo",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "kim-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "bo-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "reason": "owner_only"
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets only Kim: a guest",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "kim-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": "guest"
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "reason": "owner_only"
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets only Kim: Kim over the owner's most",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "kim-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 9
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "kim-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "instead": {
+          "unit": "days",
+          "value": 3
+        },
+        "reason": "over_owner"
+      }
+    },
+    {
+      "name": "owner: no job keeps it; the owner lets anyone: Bo naming a job he doesn't hold",
+      "input": {
+        "fold": {
+          "at": 1500,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[],\"starts\":\"on_decision\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-1d171dfd32fe",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-1d171dfd32fe\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-13bb6d4e6156",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": "anyone"
+          }
+        },
+        "use": {
+          "jobs": [
+            {
+              "job": "curator"
+            }
+          ],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "bo-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "reason": "not_appointed"
+      }
+    },
+    {
+      "name": "owner: nobody holds the job keeping it; the owner lets anyone: Bo",
+      "input": {
+        "fold": {
+          "at": 1450,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[\"feature\"],\"starts\":\"on_acceptance\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"limit\":{\"thing\":\"films\",\"most\":{\"feature\":{\"value\":2,\"unit\":\"days\"}}}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": "anyone"
+          }
+        },
+        "use": {
+          "jobs": [],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 1
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "bo-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "reason": "nobody_holds"
+      }
+    },
+    {
+      "name": "owner: Kim curates; the owner lets anyone: Kim, as the job alone",
+      "input": {
+        "fold": {
+          "at": 1800,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[\"feature\"],\"starts\":\"on_acceptance\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"limit\":{\"thing\":\"films\",\"most\":{\"feature\":{\"value\":2,\"unit\":\"days\"}}}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000a",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-f6dd5827578e\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 5,
+                "ts_unix": 1500,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000b",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 4,
+                "ts_unix": 1510,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000d",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 1,
+                "ts_unix": 1515,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000c",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 4,
+                "ts_unix": 1520,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000e",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "appointment": "can-fcedcf8356ba",
+                    "op": "svrngs.accepts/1"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 2,
+                "ts_unix": 1700,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": "anyone"
+          }
+        },
+        "use": {
+          "jobs": [
+            {
+              "accepted": "can-18dbc8f9e2a4",
+              "job": "curator",
+              "seat": "can-fcedcf8356ba"
+            }
+          ],
+          "op": {
+            "amount": {
+              "unit": "days",
+              "value": 2
+            },
+            "op": "feature"
+          },
+          "thing": "films",
+          "who": {
+            "member": "kim-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "permit",
+        "layers": {
+          "basis": [
+            "can-89de9806a8b8"
+          ],
+          "group": {
+            "at_once": null,
+            "members": null,
+            "most": {
+              "feature": {
+                "unit": "days",
+                "value": 2
+              }
+            },
+            "no_guests": false
+          },
+          "owner": {
+            "at_once": 5,
+            "guests": true,
+            "lets": {
+              "feature": "anyone"
+            },
+            "ops": {
+              "feature": {
+                "amount": {
+                  "most": 3,
+                  "unit": "days"
+                }
+              }
+            },
+            "thing": "films"
+          }
+        },
+        "witness": [
+          {
+            "accepted": "can-18dbc8f9e2a4",
+            "job": "can-f6dd5827578e",
+            "seat": "can-fcedcf8356ba"
+          }
+        ]
+      }
+    },
+    {
+      "name": "owner: Kim curates; the owner lets only Bo: Kim",
+      "input": {
+        "fold": {
+          "at": 1800,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[\"feature\"],\"starts\":\"on_acceptance\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"limit\":{\"thing\":\"films\",\"most\":{\"feature\":{\"value\":2,\"unit\":\"days\"}}}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000a",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-f6dd5827578e\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 5,
+                "ts_unix": 1500,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000b",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 4,
+                "ts_unix": 1510,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000d",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 1,
+                "ts_unix": 1515,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000c",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 4,
+                "ts_unix": 1520,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000e",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "appointment": "can-fcedcf8356ba",
+                    "op": "svrngs.accepts/1"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 2,
+                "ts_unix": 1700,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "bo-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [
+            {
+              "accepted": "can-18dbc8f9e2a4",
+              "job": "curator",
+              "seat": "can-fcedcf8356ba"
+            }
+          ],
+          "op": {
+            "amount": {
+              "unit": "days",
+              "value": 2
+            },
+            "op": "feature"
+          },
+          "thing": "films",
+          "who": {
+            "member": "kim-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "reason": "owner_only"
+      }
+    },
+    {
+      "name": "owner: Kim curates; the owner lets only Kim: three days, over the group's two",
+      "input": {
+        "fold": {
+          "at": 1800,
+          "caution": "light",
+          "learned": {
+            "heads": {},
+            "writers": []
+          },
+          "record": {
+            "app": "group-rules",
+            "entries": [
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "text": "Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 1,
+                "ts_unix": 1000,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "governs": "all",
+                    "op": "ratification",
+                    "rule": {
+                      "rule": "majority"
+                    },
+                    "scope": "house",
+                    "text": "Our house sets limits on what’s shared with it, and the computers sharing it keep to them. Most of you agree."
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 2,
+                "ts_unix": 1100,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 1,
+                "ts_unix": 1200,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000003",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-613b81a62f5d",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 1,
+                "ts_unix": 1210,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000004",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"job\":{\"thing\":\"films\",\"name\":\"curator\",\"may\":[\"feature\"],\"starts\":\"on_acceptance\",\"takes\":\"named\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 3,
+                "ts_unix": 1300,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000005",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 2,
+                "ts_unix": 1310,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000006",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-f6dd5827578e",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 2,
+                "ts_unix": 1320,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000007",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"limit\":{\"thing\":\"films\",\"most\":{\"feature\":{\"value\":2,\"unit\":\"days\"}}}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 4,
+                "ts_unix": 1400,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000008",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 3,
+                "ts_unix": 1410,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "0000000000000000000000000000000000000000000000000000000000000009",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-89de9806a8b8",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 3,
+                "ts_unix": 1420,
+                "voided": false
+              },
+              {
+                "actor": "ana-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000a",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "op": "assert",
+                    "text": "eudoxia.group-setting/1 {\"scope\":\"house\",\"value\":{\"seat\":{\"job\":\"can-f6dd5827578e\",\"member\":\"kim-key\"}}}"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "ana-key",
+                "person_key": "ana-key",
+                "seq": 5,
+                "ts_unix": 1500,
+                "voided": false
+              },
+              {
+                "actor": "bo-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000b",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "bo-key",
+                "person_key": "bo-key",
+                "seq": 4,
+                "ts_unix": 1510,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000d",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 1,
+                "ts_unix": 1515,
+                "voided": false
+              },
+              {
+                "actor": "cy-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000c",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "about": "can-fcedcf8356ba",
+                    "because": "",
+                    "op": "position",
+                    "pull": "toward"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "cy-key",
+                "person_key": "cy-key",
+                "seq": 4,
+                "ts_unix": 1520,
+                "voided": false
+              },
+              {
+                "actor": "kim-key",
+                "corrects": null,
+                "id": "000000000000000000000000000000000000000000000000000000000000000e",
+                "on_behalf_of": null,
+                "payload": {
+                  "act": {
+                    "appointment": "can-fcedcf8356ba",
+                    "op": "svrngs.accepts/1"
+                  },
+                  "app": "group-rules",
+                  "kind": "act",
+                  "refs": 2
+                },
+                "person": "kim-key",
+                "person_key": "kim-key",
+                "seq": 2,
+                "ts_unix": 1700,
+                "voided": false
+              }
+            ],
+            "gaps": [],
+            "group": "g1",
+            "spans": [
+              {
+                "joined": null,
+                "left": null,
+                "person": "ana-key",
+                "person_key": "ana-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "bo-key",
+                "person_key": "bo-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "cy-key",
+                "person_key": "cy-key"
+              },
+              {
+                "joined": null,
+                "left": null,
+                "person": "kim-key",
+                "person_key": "kim-key"
+              }
+            ]
+          }
+        },
+        "offer": {
+          "at_once": 5,
+          "guests": true,
+          "ops": {
+            "feature": {
+              "amount": {
+                "most": 3,
+                "unit": "days"
+              }
+            }
+          },
+          "thing": "films",
+          "lets": {
+            "feature": {
+              "only": [
+                "kim-key"
+              ]
+            }
+          }
+        },
+        "use": {
+          "jobs": [
+            {
+              "accepted": "can-18dbc8f9e2a4",
+              "job": "curator",
+              "seat": "can-fcedcf8356ba"
+            }
+          ],
+          "op": {
+            "op": "feature",
+            "amount": {
+              "unit": "days",
+              "value": 3
+            }
+          },
+          "thing": "films",
+          "who": {
+            "member": "kim-key"
+          }
+        }
+      },
+      "answer": {
+        "decision": "refused",
+        "instead": {
+          "unit": "days",
+          "value": 2
+        },
+        "reason": "over_group"
+      }
     }
   ]
 }

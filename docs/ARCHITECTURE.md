@@ -146,14 +146,22 @@ differently is `Unsure`, and a use they answer differently is
 `Unknown(Unsure)`. `GroupState::evidence` digests the record whole with what
 was learned, so equal digests mean equal states at the same moment.
 
-`check` judges the active set whole before any grant, names every seat a permit
+`check` judges the owner's layer innermost: `Offer::lets` says, per operation,
+whom the owner lets ask it, anyone it is lent to or only the members named
+(`Reason::OwnerOnly` for anyone else, a guest included). An operation the owner
+lets and no job of the group keeps is granted by that alone, the owner's and
+the group's most still bound; one a job keeps is granted only as the job grants
+it too, so the group narrows the owner's word and never widens it; one the
+owner says nothing of is the group's to give by a job, as before. It judges the
+active set whole before any grant, names every seat a permit
 stood on (its witness), and is Core RBAC's CheckAccess on every small state
 (`community/tests/group_rbac.rs`). `group_json` is the three over JSON;
 `community/wasm` builds it for a page that may run no WebAssembly.
 `tests/conformance/group.json` holds the vectors every surface reproduces: the
 418 cases on which the lean engine and the judgment it replaced (removed after
 26c802d) answered alike on frozen inputs, and, in its `provenance`, how many
-agreed, which differ by design and why, and what could not be carried over.
+agreed, which differ by design and why, and what could not be carried over;
+then 11 cases of the owner's word (`provenance.owner`), each on a frozen record.
 
 ## Context and identity
 

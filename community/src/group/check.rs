@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The one answer to a use: [`check`], judged in [`Reason`]'s order, and the layers it counts under ([`layers`]).
 use super::{
-    Active, Amount, Decision, Declared, GroupLayer, GroupState, Held, Job, Layers, Limit, Offer,
-    Reason, Seated, Standing, ThingId, Use, Value, View, Who,
+    Active, Amount, Decision, Declared, GroupLayer, GroupState, Held, Job, Layers, Lets, Limit,
+    Offer, Reason, Seated, Standing, ThingId, Use, Value, View, Who,
 };
 use alloc::{string::String, vec::Vec};
 
@@ -128,11 +128,18 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
         };
     };
     let op = asked.op.as_str();
+    // The owner's layer, innermost: a guest, or a member not named, where the owner lets only those named.
+    let lets = offer.lets.get(op);
+    if let Some(Lets::Only(only)) = lets
+        && !matches!(&use_.who, Who::Member(k) if only.contains(k))
+    {
+        return refused(Reason::OwnerOnly);
+    }
     let keeping: Vec<(&Held, &Job)> = v
         .jobs(thing)
         .filter(|(h, j)| h.standing == Standing::In && j.may.contains(op))
         .collect();
-    if keeping.is_empty() {
+    if keeping.is_empty() && lets.is_none() {
         return Decision::Unknown {
             reason: Reason::Unsupported,
         };
@@ -154,8 +161,49 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
     {
         return refused(Reason::Malformed);
     }
+    // The owner lets them and no job keeps it, nor is any named: the owner's grant alone, its amounts still bound.
+    let witness = if keeping.is_empty() && use_.jobs.is_empty() {
+        Vec::new()
+    } else {
+        match held(v, use_, op, &keeping) {
+            Ok(w) => w,
+            Err(reason) => return refused(reason),
+        }
+    };
+    let owner = match offer.ops.get(op) {
+        Some(Declared::Amount { most, .. }) => *most,
+        _ => None,
+    };
+    let group_most = most.map(|m| m.value);
+    if let (Some(a), Some(m)) = (&asked.amount, owner.into_iter().chain(group_most).min())
+        && a.value > m
+    {
+        let why = match (group_most, owner) {
+            (Some(g), Some(o)) if g < o => Reason::OverGroup,
+            (Some(_), None) => Reason::OverGroup,
+            _ => Reason::OverOwner,
+        };
+        let instead = Some(Amount {
+            value: m,
+            unit: a.unit.clone(),
+        });
+        return Decision::Refused {
+            reason: why,
+            instead,
+        };
+    }
+    Decision::Permit {
+        layers: layers_of(offer, group),
+        witness,
+    }
+}
+
+/// The seats `use_` stands on to ask `op`, kept by the jobs `keeping`: its active set judged whole, then any one job
+/// keeping it (with every job a `together` names beside it); or the nearest reason it can't.
+fn held(v: &View, use_: &Use, op: &str, keeping: &[(&Held, &Job)]) -> Result<Vec<Seated>, Reason> {
+    let thing = &use_.thing;
     let Who::Member(k) = &use_.who else {
-        return refused(Reason::NotAppointed);
+        return Err(Reason::NotAppointed);
     };
     let jobs: Vec<(&Held, &Job)> = v
         .jobs(thing)
@@ -172,7 +220,7 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
             Some(s) => witness.extend(s.iter().cloned()),
             None => {
                 let why: Vec<Reason> = each.iter().filter_map(|r| r.clone().err()).collect();
-                return refused(if why.is_empty() {
+                return Err(if why.is_empty() {
                     Reason::NotAppointed
                 } else {
                     nearest(&why)
@@ -185,7 +233,7 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
     let took = |j: (&Held, &Job)| standing(v, j, k, named(j.1));
     let mut why = Vec::new();
     let mut granted = false;
-    for &(h, j) in &keeping {
+    for &(h, j) in keeping {
         let alone = took((h, j));
         let together = v.held().filter_map(|(t, x)| match x {
             Value::Together(x)
@@ -224,39 +272,12 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
             }
         }
     }
-    if !granted {
-        return refused(nearest(&why));
+    if !granted && !keeping.is_empty() {
+        return Err(nearest(&why));
     }
     witness.sort();
     witness.dedup();
-    let owner = match offer.ops.get(op) {
-        Some(Declared::Amount { most, .. }) => *most,
-        _ => None,
-    };
-    let group_most = most.map(|m| m.value);
-    if let (Some(a), Some(m)) = (&asked.amount, owner.into_iter().chain(group_most).min())
-        && a.value > m
-    {
-        {
-            let why = match (group_most, owner) {
-                (Some(g), Some(o)) if g < o => Reason::OverGroup,
-                (Some(_), None) => Reason::OverGroup,
-                _ => Reason::OverOwner,
-            };
-            let instead = Some(Amount {
-                value: m,
-                unit: a.unit.clone(),
-            });
-            return Decision::Refused {
-                reason: why,
-                instead,
-            };
-        }
-    }
-    Decision::Permit {
-        layers: layers_of(offer, group),
-        witness,
-    }
+    Ok(witness)
 }
 
 fn layers_of(offer: &Offer, group: GroupLayer) -> Layers {

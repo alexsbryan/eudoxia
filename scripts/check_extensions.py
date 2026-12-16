@@ -289,6 +289,7 @@ fold = "community/src/group/fold.rs"
 check = "community/src/group/check.rs"
 settings = "community/src/group/settings.rs"
 dual = "every_group_vector_answers_as_frozen"
+owner = "the_owner_lets_an_operation_to_anyone_or_only_those_named_and_the_group_narrows_it"
 cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
     ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "group", dual),
     ("a proposal filed before its scope had a procedure counts", fold, "Verdict::Ratified { since, .. } if since < t => Some(since),", "Verdict::Ratified { since, .. } => Some(since),", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
@@ -338,6 +339,11 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an answer said without its reason", fold, "because: s.position.because.clone(),", "because: String::new(),", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
     ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("the owner's only-these never asked", check, "if let Some(Lets::Only(only)) = lets\n", "if let Some(Lets::Only(only)) = lets.filter(|_| false)\n", "group", dual),
+    ("a guest let in where the owner names only members", check, "&& !matches!(&use_.who, Who::Member(k) if only.contains(k))", "&& matches!(&use_.who, Who::Member(k) if !only.contains(k))", "group", owner),
+    ("the owner's word alone grants nothing", check, "if keeping.is_empty() && lets.is_none() {", "if keeping.is_empty() {", "group", owner),
+    ("a job named beside the owner's word not judged", check, "if keeping.is_empty() && use_.jobs.is_empty() {", "if keeping.is_empty() {", "group", dual),
+    ("the owner's word not said to the page", settings, "#[serde(default, skip_serializing_if = \"BTreeMap::is_empty\")]\n    pub lets:", "#[serde(default, skip_serializing)]\n    pub lets:", "group", owner),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 

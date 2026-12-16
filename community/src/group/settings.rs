@@ -183,6 +183,20 @@ pub struct Offer {
     pub guests: bool,
     #[serde(default)]
     pub ops: BTreeMap<String, Declared>,
+    /// Who the owner lets ask each operation named. One not named is the group's to give by a job, as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lets: BTreeMap<String, Lets>,
+}
+
+/// Who an owner lets ask one operation of their thing. Its default is the least friction: anyone it is lent to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Lets {
+    /// Anyone it is lent to: guests too, where the owner lets guests in. A group's job keeping it narrows it further.
+    #[default]
+    Anyone,
+    /// Only these members, by first key; never a guest.
+    Only(BTreeSet<String>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

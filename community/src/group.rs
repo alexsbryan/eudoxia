@@ -290,6 +290,8 @@ pub enum Reason {
     Unreadable,
     Guests,
     Members,
+    /// The owner lets only others ask this operation.
+    OwnerOnly,
     /// The door's count: as many as a layer lets in already are.
     Full,
     NotActivated,

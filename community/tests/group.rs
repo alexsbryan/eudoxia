@@ -2,7 +2,7 @@
 use canon_core::{Act, ActKind};
 use eudoxia_community::group::{
     self, ACCEPTS, Active, Amount, Asked, Caution, Decision, Declared, Entry, GroupState, Job,
-    Learned, Limit, Offer, Reason, Record, Seat, Setting, Slice, Span, Starts, State, Takes,
+    Learned, Lets, Limit, Offer, Reason, Record, Seat, Setting, Slice, Span, Starts, State, Takes,
     ThingId, Use, Value, Who, Why,
 };
 use serde_json::{Value as Json, json};
@@ -148,6 +148,7 @@ fn offer(thing: ThingId, unit: &str) -> Offer {
         at_once: None,
         guests: true,
         ops,
+        lets: BTreeMap::new(),
     }
 }
 
@@ -458,6 +459,7 @@ fn close_tabs_an_ordinary_ballot_holds_from_the_last_yes_with_every_browser_clos
         at_once: None,
         guests: true,
         ops: BTreeMap::new(),
+        lets: BTreeMap::new(),
     };
     let at_once = |at| match group::check(&g.state(at), &o, &watch) {
         Decision::Permit { layers, .. } => layers.group.at_once.map(|n| n.get()),
@@ -741,6 +743,7 @@ impl Vote {
             at_once: None,
             guests: true,
             ops: BTreeMap::new(),
+            lets: BTreeMap::new(),
         };
         group::layers(&self.g.state(at), &o)
             .group
@@ -1082,6 +1085,149 @@ fn an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it() 
     assert_eq!(p.answers.len(), 1);
 }
 
+/// The owner's own word on who may ask an operation, innermost: only those named, or anyone it is lent to, alone where
+/// no job of the group keeps it, the owner's most and the group's still bound; a job keeping it narrows it further.
+#[test]
+fn the_owner_lets_an_operation_to_anyone_or_only_those_named_and_the_group_narrows_it() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let s = g.state(2000);
+    let lets = |l: Lets| Offer {
+        lets: BTreeMap::from([("feature".to_string(), l)]),
+        ..offer(films(), "days")
+    };
+    let only = |names: &[&str]| {
+        lets(Lets::Only(
+            names.iter().map(|n| format!("{n}-key")).collect(),
+        ))
+    };
+    let guest = || feature(Who::Guest, &[], 1);
+    // Nothing said by the owner, no job: as before, no answer.
+    let none = group::check(&s, &offer(films(), "days"), &feature(member("bo"), &[], 1));
+    assert_eq!(
+        none,
+        Decision::Unknown {
+            reason: Reason::Unsupported
+        }
+    );
+    // Only Kim: Kim may, by the owner's word alone, and the page is told it; Bo and a guest may not.
+    match group::check(&s, &only(&["kim"]), &feature(member("kim"), &[], 1)) {
+        Decision::Permit { layers, witness } => {
+            assert!(witness.is_empty());
+            assert_eq!(
+                layers.owner.lets["feature"],
+                Lets::Only(["kim-key".to_string()].into())
+            );
+        }
+        d => panic!("{d:?}"),
+    }
+    for u in [feature(member("bo"), &[], 1), guest()] {
+        let d = group::check(&s, &only(&["kim"]), &u);
+        assert_eq!(
+            d,
+            Decision::Refused {
+                reason: Reason::OwnerOnly,
+                instead: None
+            },
+            "{u:?}"
+        );
+    }
+    // The owner's most still binds what the owner lets.
+    let over = group::check(&s, &only(&["kim"]), &feature(member("kim"), &[], 5));
+    let three = Some(Amount {
+        value: 3,
+        unit: "days".into(),
+    });
+    assert_eq!(
+        over,
+        Decision::Refused {
+            reason: Reason::OverOwner,
+            instead: three
+        }
+    );
+    // Anyone: Bo, and a guest where the owner lets guests in; never where the owner doesn't.
+    assert_eq!(
+        reason(&group::check(
+            &s,
+            &lets(Lets::Anyone),
+            &feature(member("bo"), &[], 1)
+        )),
+        None
+    );
+    assert_eq!(
+        reason(&group::check(&s, &lets(Lets::Anyone), &guest())),
+        None
+    );
+    let shut = Offer {
+        guests: false,
+        ..lets(Lets::Anyone)
+    };
+    assert_eq!(
+        reason(&group::check(&s, &shut, &guest())),
+        Some(Reason::Guests)
+    );
+    // A job named that Bo doesn't hold: the active set is still judged whole.
+    let named = group::check(
+        &s,
+        &lets(Lets::Anyone),
+        &feature(member("bo"), &["curator"], 1),
+    );
+    assert_eq!(reason(&named), Some(Reason::NotAppointed));
+    // The group's most and its members bind the owner's grant.
+    let most = BTreeMap::from([(
+        "feature".to_string(),
+        Amount {
+            value: 2,
+            unit: "days".into(),
+        },
+    )]);
+    let members = Some(["bo-key".to_string()].into());
+    g.carried(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            most,
+            members,
+            ..Limit::default()
+        }),
+        1100,
+    );
+    let s = g.state(2000);
+    let d = group::check(&s, &lets(Lets::Anyone), &feature(member("bo"), &[], 3));
+    assert_eq!(reason(&d), Some(Reason::OverGroup));
+    let d = group::check(&s, &lets(Lets::Anyone), &feature(member("kim"), &[], 1));
+    assert_eq!(reason(&d), Some(Reason::Members));
+    // A job keeping it narrows it further: Kim holds curator; Bo, whom the owner lets, holds none.
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let curator = g.carried(job("curator", Takes::Held), 1100);
+    g.carried(seat(&curator, "kim"), 1200);
+    let s = g.state(2000);
+    assert_eq!(
+        reason(&group::check(
+            &s,
+            &lets(Lets::Anyone),
+            &feature(member("kim"), &[], 1)
+        )),
+        None
+    );
+    let bo = group::check(&s, &lets(Lets::Anyone), &feature(member("bo"), &[], 1));
+    assert_eq!(reason(&bo), Some(Reason::NotAppointed));
+    // Both layers hold: the group's curator is Kim, the owner lets only Bo, so neither may.
+    let d = group::check(&s, &only(&["bo"]), &feature(member("kim"), &[], 1));
+    assert_eq!(reason(&d), Some(Reason::OwnerOnly));
+    let d = group::check(&s, &only(&["bo"]), &feature(member("bo"), &[], 1));
+    assert_eq!(reason(&d), Some(Reason::NotAppointed));
+    // Through the JSON a page calls, as written.
+    let out: Json = serde_json::from_str(&group::group_json(
+        &json!({"check": {"state": s, "offer": only(&["kim"]), "use": feature(member("kim"), &[], 1)}}).to_string(),
+    ))
+    .unwrap();
+    assert_eq!(
+        out["ok"]["layers"]["owner"]["lets"],
+        json!({"feature": {"only": ["kim-key"]}})
+    );
+    let anyone = serde_json::to_value(lets(Lets::Anyone)).unwrap();
+    assert_eq!(anyone["lets"], json!({"feature": "anyone"}));
+}
+
 fn vectors(file: &str) -> Json {
     let path = format!("{}/tests/conformance/{file}", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
@@ -1099,7 +1245,9 @@ fn every_group_vector_answers_as_frozen() {
         &json!({"alike": 427, "by_design": 8, "not_mappable": 163, "proposal_fields_alike": 861, "proposal_fields_by_design": 21})
     );
     let cases = file["vectors"].as_array().unwrap();
-    assert_eq!(cases.len(), 418);
+    // The frozen 418, then the owner's own word (`provenance.owner`), written after.
+    let owner = |v: &&Json| v["name"].as_str().unwrap().starts_with("owner: ");
+    assert_eq!((cases.iter().filter(owner).count(), cases.len()), (11, 429));
     let call = |v: Json| -> Json {
         let out: Json = serde_json::from_str(&group::group_json(&v.to_string())).unwrap();
         out["ok"].clone()

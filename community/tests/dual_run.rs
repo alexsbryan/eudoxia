@@ -627,7 +627,7 @@ const BY_DESIGN: &[(&str, &str)] = &[
     ),
     (
         "a_yes_taken_back_before_adoption_is_judged_as_canon_judges_it",
-        "a yes its writer took back is not counted: canon-core's fold tombstones it; the old institution reader still counted it (plan ?9, 'canon's count today, marked open')",
+        "a yes its writer corrected before the decisive instant is removed (house-review's ruling): Mira and Sam are two of four and it waits; the outcomes are asserted in group.rs a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing",
     ),
     (
         "a_yes_from_a_computer_whose_clock_is_behind_counts_for_nothing",

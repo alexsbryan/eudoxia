@@ -805,3 +805,87 @@ fn a_correction_to_no_counts_the_no_and_never_the_yes() {
     v.yes(1500, "leo");
     assert_eq!(v.read(1600).1, Some(1500));
 }
+
+/// House-review's ruling on the four pre-adoption corrections (entries `a_yes_taken_back_before_adoption`): a yes
+/// corrected before the decisive instant is removed, Mira and Sam are two of four and it waits, and a later third
+/// yes agrees it then; once agreed, taking a yes back reverses nothing.
+#[test]
+fn a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing() {
+    let mut before = Vote::new();
+    let kims = before.yes(1200, "kim");
+    before.undo(&kims, 1250, "kim");
+    before.yes(1300, "sam");
+    assert_eq!(before.read(1400).0, State::Proposed);
+    before.yes(1500, "leo");
+    assert_eq!(
+        (before.read(1600).0, before.read(1600).1),
+        (State::Agreed, Some(1500))
+    );
+
+    let mut after = Vote::new();
+    let kims = after.yes(1200, "kim");
+    after.yes(1300, "sam");
+    after.undo(&kims, 1350, "kim");
+    let (state, since, ..) = after.read(1400);
+    assert_eq!((state, since), (State::Agreed, Some(1300)));
+    assert_eq!(after.limit(9_999), Some(2));
+}
+
+/// A carrier's correction of an entry (`corrects`, with or without a new answer) reads exactly as the writer's own
+/// revert of that act, and a replacement no as that revert and the no.
+#[test]
+fn a_corrected_entry_reads_as_the_revert_it_is() {
+    for replacement in [false, true] {
+        let mut explicit = Vote::new();
+        let kims = explicit.yes(1200, "kim");
+        explicit.undo(&kims, 1250, "kim");
+        if replacement {
+            explicit.no(1250, "kim");
+        }
+        explicit.yes(1300, "sam");
+        // The same record as a carrier keeps it: Kim's yes corrected by an entry naming it.
+        let mut plain = Vote::new();
+        plain.yes(1200, "kim");
+        let mut record = plain.g.record();
+        let yes = record.entries.last().unwrap().clone();
+        let mut fix = Entry {
+            id: format!("{:064x}", 900),
+            seq: yes.seq + 1,
+            ts_unix: 1250,
+            corrects: Some(yes.id.clone()),
+            payload: None,
+            ..yes.clone()
+        };
+        if replacement {
+            let no = json!({"op":"position","about":plain.id,"pull":"against","because":""});
+            fix.payload = Some(json!({"app":"group-rules","kind":"act","act":no,"refs":2}));
+        }
+        record.entries.push(fix);
+        plain.yes(1300, "sam");
+        let sams = plain.g.record().entries.last().unwrap().clone();
+        record.entries.push(Entry {
+            id: format!("{:064x}", 901),
+            ..sams
+        });
+        let read = |s: &GroupState| {
+            let p = s
+                .proposals
+                .iter()
+                .find(|p| p.removes.is_none() && p.setting.is_some())
+                .unwrap();
+            (p.state, p.since, p.unanswered.clone(), p.needs.clone())
+        };
+        let (corrected, _) = group::fold(&record, 1400, &Learned::default(), Caution::Light);
+        let (reverted, _) = group::fold(
+            &explicit.g.record(),
+            1400,
+            &Learned::default(),
+            Caution::Light,
+        );
+        assert_eq!(
+            read(&corrected),
+            read(&reverted),
+            "replacement {replacement}"
+        );
+    }
+}

@@ -688,3 +688,120 @@ fn a_job_written_without_takes_is_named_with_each_request() {
         None
     );
 }
+
+/// The vote review (house-review, revote.mjs): who is still waited on, and whose yes could carry a proposal, are read
+/// from the answers canon counts. Four members, most of them deciding: Mira proposes at 1100.
+struct Vote {
+    g: Group,
+    id: String,
+}
+
+impl Vote {
+    fn new() -> Self {
+        let mut g = Group::new(&["mira", "kim", "sam", "leo"]);
+        let two = Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(2),
+            ..Limit::default()
+        });
+        let id = g.propose(two, 1100, "mira");
+        Vote { g, id }
+    }
+    fn yes(&mut self, at: i64, by: &str) -> String {
+        let id = self.id.clone();
+        self.g.put(
+            json!({"op":"position","about":id,"pull":"toward","because":""}),
+            at,
+            by,
+        )
+    }
+    fn no(&mut self, at: i64, by: &str) -> String {
+        let id = self.id.clone();
+        self.g.put(
+            json!({"op":"position","about":id,"pull":"against","because":""}),
+            at,
+            by,
+        )
+    }
+    fn undo(&mut self, act: &str, at: i64, by: &str) {
+        self.g.put(json!({"op":"revert","targets":[act]}), at, by);
+    }
+    /// Its state, when agreed, who is waited on, and whose yes could carry it, at `at`.
+    fn read(&self, at: i64) -> (State, Option<i64>, Vec<String>, Vec<String>) {
+        let s = self.g.state(at);
+        let p = s
+            .proposals
+            .iter()
+            .find(|p| p.act == self.id)
+            .unwrap()
+            .clone();
+        let from = p.needs.map(|n| n.from).unwrap_or_default();
+        (p.state, p.since, p.unanswered, from)
+    }
+    fn limit(&self, at: i64) -> Option<u16> {
+        let o = Offer {
+            thing: films(),
+            at_once: None,
+            guests: true,
+            ops: BTreeMap::new(),
+        };
+        group::layers(&self.g.state(at), &o)
+            .group
+            .at_once
+            .map(|n| n.get())
+    }
+}
+
+fn keys(people: &[&str]) -> Vec<String> {
+    people.iter().map(|p| format!("{p}-key")).collect()
+}
+
+#[test]
+fn a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it() {
+    for third in ["kim", "leo"] {
+        let mut v = Vote::new();
+        let kims = v.yes(1200, "kim");
+        v.undo(&kims, 1250, "kim");
+        v.yes(1300, "sam");
+        // Mira and Sam: two of four, still waiting; Kim's yes was taken back, so Kim is asked again, as is Leo.
+        let (state, since, unanswered, from) = v.read(1400);
+        assert_eq!((state, since), (State::Proposed, None));
+        assert_eq!(unanswered, keys(&["kim", "leo"]));
+        assert_eq!(from, keys(&["kim", "leo"]));
+        assert_eq!(v.limit(1400), None);
+        // Either one's fresh yes alone carries it, from that later instant.
+        v.yes(1500, third);
+        assert_eq!(v.read(1600).0, State::Agreed, "{third}");
+        assert_eq!(v.read(1600).1, Some(1500), "{third}");
+        assert_eq!((v.limit(1499), v.limit(1500)), (None, Some(2)), "{third}");
+    }
+}
+
+#[test]
+fn a_yes_dated_the_second_of_its_proposal_is_no_answer_and_a_later_one_is() {
+    let mut v = Vote::new();
+    v.yes(1100, "kim");
+    v.yes(1300, "sam");
+    let (state, _, unanswered, from) = v.read(1400);
+    assert_eq!(state, State::Proposed);
+    assert_eq!(unanswered, keys(&["kim", "leo"]));
+    assert_eq!(from, keys(&["kim", "leo"]));
+    v.yes(1500, "kim");
+    assert_eq!(v.read(1600).1, Some(1500));
+}
+
+#[test]
+fn a_correction_to_no_counts_the_no_and_never_the_yes() {
+    let mut v = Vote::new();
+    let kims = v.yes(1200, "kim");
+    v.undo(&kims, 1250, "kim");
+    v.no(1250, "kim");
+    v.yes(1300, "sam");
+    // Kim has answered, no: only Leo is waited on, and Leo's yes makes three of four.
+    let (state, _, unanswered, from) = v.read(1400);
+    assert_eq!(state, State::Proposed);
+    assert_eq!(unanswered, keys(&["leo"]));
+    assert_eq!(from, keys(&["leo"]));
+    v.yes(1500, "leo");
+    assert_eq!(v.read(1600).1, Some(1500));
+}

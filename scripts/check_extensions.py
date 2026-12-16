@@ -561,6 +561,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an unreadable setting in force ignored", check, "if v.settings.iter().any(unreadable) {", "if false && v.settings.iter().any(unreadable) {", "dual_run", dual),
     ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "dual_run", dual),
     ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
+    ("those still waited on read from every answer ever written", fold, "let pool = waiting(&electorate, &p.act.actor, &p.act.id, &answers);", "let pool = waiting(&electorate, &p.act.actor, &p.act.id, &held);", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 

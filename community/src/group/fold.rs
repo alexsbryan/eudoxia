@@ -326,6 +326,12 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             effective_at: a.ts_unix,
         })
         .collect();
+    // The answers canon counts: a yes taken back, or dated at or before what it answers, is no answer at all, so who
+    // is still waited on and whose yes could carry it are read from these alone.
+    let counts: BTreeSet<&canon_core::ActId> = canon.positions().iter().map(|s| &s.act).collect();
+    let answers: Vec<&Act> = (held.iter().copied())
+        .filter(|a| !matches!(a.kind, ActKind::Position { .. }) || counts.contains(&a.id))
+        .collect();
     let decider = Decider {
         canon: &canon,
         kept: &kept,
@@ -436,13 +442,13 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             let electorate = canon.holders_at(p.scope.as_ref(), filed);
             out.electorate = keys(&electorate);
             if let Some(r) = &f.refused {
-                out.refused = Some(refusal(r, &electorate, &p.act.id, &held));
+                out.refused = Some(refusal(r, &electorate, &p.act.id, &answers));
             }
             if state == State::Proposed {
                 let rule = decider
                     .rule(p.scope.as_ref(), filed)
                     .expect("decided under it");
-                let pool = waiting(&electorate, &p.act.actor, &p.act.id, &held);
+                let pool = waiting(&electorate, &p.act.actor, &p.act.id, &answers);
                 out.unanswered = keys(&pool);
                 out.needs = needs(&pool, |yes| decider.carries(p, rule, yes));
                 let ends = canon_institution::waits(&rule.rule, filed, &stated);

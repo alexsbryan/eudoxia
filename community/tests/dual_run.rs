@@ -612,7 +612,7 @@ fn rewritten(
 }
 
 /// The vectors the lean engine answers otherwise, each by a rule the plan states (lean plan §3.2, ?9).
-const BY_DESIGN: [(&str, &str); 7] = [
+const BY_DESIGN: &[(&str, &str)] = &[
     (
         "a yes that could be the house agreeing to set limits can-",
         "its two readings were 'too early' and 'not opted in' to the old reader, so unsure; both are 'no procedure' to the lean one, so one state",
@@ -628,6 +628,10 @@ const BY_DESIGN: [(&str, &str); 7] = [
     (
         "a_yes_taken_back_before_adoption_is_judged_as_canon_judges_it",
         "a yes its writer took back is not counted: canon-core's fold tombstones it; the old institution reader still counted it (plan ?9, 'canon's count today, marked open')",
+    ),
+    (
+        "a_yes_from_a_computer_whose_clock_is_behind_counts_for_nothing",
+        "the predated yes is no answer, so its writer is still waited on and their fresh yes could carry it (the vote review; group.rs a_yes_dated_the_second_of_its_proposal_is_no_answer_and_a_later_one_is)",
     ),
     (
         "a_fork_in_a_members_answer_holds_only_what_it_decides_in_either_order",
@@ -719,7 +723,7 @@ fn every_frozen_vector_answers_alike_through_fold_and_check() {
         n.fields,
         n.fields_differ.len(),
     );
-    assert_eq!(counts, (427, 8, 163, 863, 19));
+    assert_eq!(counts, (427, 8, 163, 861, 21));
     // The agreeing cases, in the lean format, for every surface (group.json): blessed with CONFORMANCE_BLESS=1.
     let path = format!(
         "{}/tests/conformance/group.json",

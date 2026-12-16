@@ -329,15 +329,12 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     // The answers canon counts: a yes taken back, or dated at or before what it answers, is no answer at all, so who
     // is still waited on and whose yes could carry it are read from these alone.
     let counts: BTreeSet<&canon_core::ActId> = canon.positions().iter().map(|s| &s.act).collect();
-    let answers: Vec<&Act> = (held.iter().copied())
-        .filter(|a| !matches!(a.kind, ActKind::Position { .. }) || counts.contains(&a.id))
-        .collect();
-    let decider = Decider {
-        canon: &canon,
-        kept: &kept,
-        members,
-        at,
-        seen: Default::default(),
+    let decider = Decider::new(&canon, &kept, members, at);
+    // Its answers canon counts, by what they answer.
+    let answers = |id: &str| -> Vec<&Act> {
+        (decider.answers.get(id).into_iter().flatten().copied())
+            .filter(|a| counts.contains(&a.id))
+            .collect()
     };
 
     let mut fates: Vec<Fate> = alloc::vec![Fate::default(); puts.len()];
@@ -442,13 +439,23 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             let electorate = canon.holders_at(p.scope.as_ref(), filed);
             out.electorate = keys(&electorate);
             if let Some(r) = &f.refused {
-                out.refused = Some(refusal(r, &electorate, &p.act.id, &answers));
+                out.refused = Some(refusal(
+                    r,
+                    &electorate,
+                    &p.act.id,
+                    &answers(p.act.id.as_str()),
+                ));
             }
             if state == State::Proposed {
                 let rule = decider
                     .rule(p.scope.as_ref(), filed)
                     .expect("decided under it");
-                let pool = waiting(&electorate, &p.act.actor, &p.act.id, &answers);
+                let pool = waiting(
+                    &electorate,
+                    &p.act.actor,
+                    &p.act.id,
+                    &answers(p.act.id.as_str()),
+                );
                 out.unanswered = keys(&pool);
                 out.needs = needs(&pool, |yes| decider.carries(p, rule, yes));
                 let ends = canon_institution::waits(&rule.rule, filed, &stated);
@@ -587,10 +594,11 @@ fn adopted<'a>(canon: &'a Canon, scope: Option<&Scope>, t: i64) -> Option<&'a Ad
 /// the record as it stood then says so, and nothing written later reopens it.
 struct Decider<'a> {
     canon: &'a Canon,
-    kept: &'a [Act],
     members: &'a [Act],
     at: i64,
-    seen: core::cell::RefCell<BTreeMap<i64, Canon>>,
+    /// Each answer, by what it answers; each undoing, by what it undoes.
+    answers: BTreeMap<&'a str, Vec<&'a Act>>,
+    undoings: BTreeMap<&'a str, Vec<&'a Act>>,
 }
 
 /// Where a proposal stands by some moment.
@@ -600,7 +608,32 @@ enum Settled {
     Waiting,
 }
 
-impl Decider<'_> {
+impl<'a> Decider<'a> {
+    fn new(canon: &'a Canon, kept: &'a [Act], members: &'a [Act], at: i64) -> Self {
+        let (mut answers, mut undoings) =
+            (BTreeMap::<_, Vec<_>>::new(), BTreeMap::<_, Vec<_>>::new());
+        for a in kept {
+            match &a.kind {
+                ActKind::Position { about, .. } => {
+                    answers.entry(about.as_str()).or_default().push(a)
+                }
+                ActKind::Revert { targets, .. } => {
+                    for t in targets {
+                        undoings.entry(t.as_str()).or_default().push(a);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Decider {
+            canon,
+            members,
+            at,
+            answers,
+            undoings,
+        }
+    }
+
     fn rule(&self, scope: Option<&Scope>, filed: i64) -> Option<&AdoptedRatify> {
         adopted(self.canon, scope, filed)
     }
@@ -614,7 +647,32 @@ impl Decider<'_> {
         }
     }
 
-    /// `p` under `rule`, by `until`: judged at each moment something was written, or a wait ends, from its filing.
+    /// The record as it bears on `p` alone: who belongs, `p`, each answer to it and each undoing of an answer. Canon's
+    /// verdict on `p` reads nothing else, so it is read from this, not the whole record.
+    fn own(&self, p: &Put) -> Vec<&'a Act> {
+        let answers = self
+            .answers
+            .get(p.act.id.as_str())
+            .into_iter()
+            .flatten()
+            .copied();
+        let undone = |a: &&'a Act| {
+            self.undoings
+                .get(a.id.as_str())
+                .into_iter()
+                .flatten()
+                .copied()
+        };
+        let answers: Vec<&'a Act> = answers.collect();
+        let undoings: Vec<&'a Act> = answers.iter().flat_map(undone).collect();
+        (self.members.iter())
+            .chain(answers)
+            .chain(undoings)
+            .collect()
+    }
+
+    /// `p` under `rule`, by `until`: judged at each moment something bearing on it was written, or a wait ends, from
+    /// its filing.
     fn settled(&self, p: &Put, rule: &AdoptedRatify, until: i64) -> Settled {
         let filed = p.act.ts_unix;
         let stated: Vec<Effect> = (self.members.iter())
@@ -623,26 +681,17 @@ impl Decider<'_> {
                 effective_at: a.ts_unix,
             })
             .collect();
-        // Only an answer to it, an undoing, who belongs or a wait's end can change how it stands.
-        let id = p.act.id.as_str();
-        let bears = |a: &&Act| match &a.kind {
-            ActKind::Position { about, .. } => about == id,
-            ActKind::Revert { .. } => true,
-            _ => false,
-        };
-        let mut times: BTreeSet<i64> = self.kept.iter().filter(bears).map(|a| a.ts_unix).collect();
-        times.extend(self.members.iter().map(|a| a.ts_unix));
+        let own = self.own(p);
+        let mut times: BTreeSet<i64> = own.iter().map(|a| a.ts_unix).collect();
         times.extend(canon_institution::waits(&rule.rule, filed, &stated));
         times.insert(until);
         for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {
-            let mut seen = self.seen.borrow_mut();
-            let canon = seen.entry(t).or_insert_with(|| {
-                let then = self
-                    .kept
-                    .iter()
-                    .filter(|a| a.ts_unix <= t || self.members.contains(a));
-                Log::from_acts(then.cloned().collect()).derive_at(t)
-            });
+            let then = own
+                .iter()
+                .filter(|a| a.ts_unix <= t || self.members.contains(a));
+            let mut acts: Vec<Act> = then.map(|a| (*a).clone()).collect();
+            acts.push(p.act.clone());
+            let canon = Log::from_acts(acts).derive_at(t);
             match canon.ratify_under(&rule.rule, &Self::asked(p), t) {
                 Verdict::Ratified { since, .. } if since <= t => return Settled::Agreed(since),
                 Verdict::Refused { at, by, .. } if at <= t => return Settled::Refused(at, by),
@@ -652,21 +701,26 @@ impl Decider<'_> {
         Settled::Waiting
     }
 
-    /// Whether puts[i] still waits at `t`: neither agreed nor turned down nor taken away by then.
+    /// Whether puts[i] still waits at `t`: neither agreed nor turned down nor taken away by then. Read from what is
+    /// already decided of it (`fates[i]`, settled once and never reopened), so it derives nothing.
     fn open(&self, puts: &[Put], fates: &[Fate], i: usize, t: i64) -> bool {
         let p = &puts[i];
-        let Some(rule) = self.rule(p.scope.as_ref(), p.act.ts_unix) else {
+        if self.rule(p.scope.as_ref(), p.act.ts_unix).is_none() {
             return false;
-        };
+        }
         let id = p.act.id.as_str();
         let taken = (puts.iter().zip(fates))
             .any(|(r, f)| r.removes.as_deref() == Some(id) && f.agreed.is_some_and(|s| s <= t));
-        matches!(self.settled(p, rule, t), Settled::Waiting) && !taken
+        let f = &fates[i];
+        let decided =
+            f.agreed.is_some_and(|s| s <= t) || f.refused.as_ref().is_some_and(|(r, _)| *r <= t);
+        !decided && !taken
     }
 
     /// Whether yeses now from `yes` would carry `p`.
     fn carries(&self, p: &Put, rule: &AdoptedRatify, yes: &[&str]) -> bool {
-        let mut acts = self.kept.to_vec();
+        let mut acts: Vec<Act> = self.own(p).into_iter().cloned().collect();
+        acts.push(p.act.clone());
         acts.extend(yes.iter().map(|w| Act::new(toward(&p.act.id), self.at, *w)));
         let canon = Log::from_acts(acts).derive_at(self.at);
         matches!(

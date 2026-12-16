@@ -889,3 +889,41 @@ fn a_corrected_entry_reads_as_the_revert_it_is() {
         );
     }
 }
+
+/// Folding stays near-linear in the record: a busy record of 4,000 entries (every setting agreed by two yeses, four
+/// members) folds in well under the 300 ms a door can spend per request. Release only:
+/// `cargo test --release --features canon --test group -- --ignored`.
+#[test]
+#[ignore]
+fn a_busy_record_of_four_thousand_entries_folds_in_under_300_ms() {
+    let mut g = Group::new(&["ana", "bo", "cy", "dee"]);
+    let people = ["ana", "bo", "cy", "dee"];
+    let (mut i, mut t) = (0, 1_000);
+    while g.acts.len() < 4_000 {
+        let value = Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(1 + (i % 5) as u16),
+            ..Limit::default()
+        });
+        t += 3;
+        let id = g.propose(value, t, people[i % 4]);
+        g.yes(&id, t + 1, people[(i + 1) % 4]);
+        g.yes(&id, t + 2, people[(i + 2) % 4]);
+        i += 1;
+    }
+    let record = g.record();
+    let start = std::time::Instant::now();
+    let (s, _) = group::fold(&record, t + 10, &Learned::default(), Caution::Light);
+    let took = start.elapsed();
+    let agreed = s
+        .proposals
+        .iter()
+        .filter(|p| p.state == State::Agreed)
+        .count();
+    println!(
+        "fold: {} entries in {took:?}, {agreed} agreed",
+        record.entries.len()
+    );
+    assert!(agreed > 1_000);
+    assert!(took < std::time::Duration::from_millis(300), "{took:?}");
+}

@@ -561,17 +561,17 @@ pub struct Answer {
     pub detail: Option<String>,
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     canon_core::id::digest_hex(bytes)
 }
 
 /// A person's first key from canon's actor; none for the house itself or anyone not a person.
-fn key(actor: &str) -> Option<String> {
+pub(crate) fn key(actor: &str) -> Option<String> {
     actor.strip_prefix("human:").map(ToString::to_string)
 }
 
 /// The record's evidence, as a set: every act's id, canon digest and signature, and whether the chains were whole.
-fn evidence(slice: &Slice) -> String {
+pub(crate) fn evidence(slice: &Slice) -> String {
     let acts = slice.members.iter().chain(&slice.acts);
     let set: BTreeSet<_> = acts
         .map(|a| (a.id.to_string(), canon_core::sign::digest(a), a.sig.clone()))
@@ -765,7 +765,7 @@ fn adoption(answers: &[Answer]) -> Adoption {
 }
 
 /// Most readings an unsure slice is judged under: past it they can't all be read, so every question waits as unsure.
-const READINGS: usize = 64;
+pub(crate) const READINGS: usize = 64;
 
 /// What the record holds once per reading, by its id.
 trait Each: Clone + PartialEq {
@@ -1387,7 +1387,7 @@ fn record(slice: &Slice, room: &Scope, at: i64) -> Record {
 }
 
 /// `r`, canon's procedure, as a surface says it.
-fn procedure(r: &Ratify) -> Procedure {
+pub(crate) fn procedure(r: &Ratify) -> Procedure {
     let n = |x: usize| u32::try_from(x).unwrap_or(u32::MAX);
     match r {
         Ratify::Standing => Procedure::Standing,
@@ -1507,7 +1507,7 @@ impl Reader {
 }
 
 /// The acts of `slice` whose signatures canon counts.
-fn counted(slice: &Slice) -> Vec<Act> {
+pub(crate) fn counted(slice: &Slice) -> Vec<Act> {
     let all: Vec<Act> = slice.members.iter().chain(&slice.acts).cloned().collect();
     let unverified = canon_core::sign::verify(&all).unverified;
     let counts = |a: &Act| !unverified.iter().any(|(id, _)| *id == a.id);
@@ -1515,7 +1515,7 @@ fn counted(slice: &Slice) -> Vec<Act> {
 }
 
 /// A yes to `id`, as one nobody has written yet would be.
-fn toward(id: &ActId) -> ActKind {
+pub(crate) fn toward(id: &ActId) -> ActKind {
     ActKind::Position {
         about: id.to_string(),
         citing: None,
@@ -1528,7 +1528,7 @@ fn toward(id: &ActId) -> ActKind {
 const ASKED: usize = 32;
 
 /// How many more yeses from `pool` carry something, by `carries`, and whose: none if all of theirs wouldn't.
-fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
+pub(crate) fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
     if pool.is_empty() || pool.len() > ASKED || !carries(pool) {
         return None;
     }
@@ -1561,7 +1561,7 @@ fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
 }
 
 /// Who of `electorate` hasn't answered `id`, `writer`'s: people only, by actor.
-fn waiting<'a>(
+pub(crate) fn waiting<'a>(
     electorate: &BTreeSet<&'a str>,
     writer: &str,
     id: &ActId,
@@ -1577,13 +1577,13 @@ fn waiting<'a>(
     electorate.iter().filter(waits).copied().collect()
 }
 
-fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
+pub(crate) fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
     actors.into_iter().filter_map(|a| key(a)).collect()
 }
 
 /// Who turned `id` down and why, from canon's refusal `(at, by)`: the objector it names, or else those of
 /// `electorate` who said no.
-fn refusal(
+pub(crate) fn refusal(
     (at, by): &(i64, String),
     electorate: &BTreeSet<&str>,
     id: &ActId,

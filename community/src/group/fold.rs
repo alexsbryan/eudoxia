@@ -1,0 +1,671 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! A group's record read once: who belongs, each setting proposal decided by canon under the procedure its scope had
+//! when it was filed, and what to remember so a record that later arrives shorter never reads whole.
+use super::{
+    GroupState, Held, Proposal, Reason, Setting, Standing, State, Unknown, Value, View, Why,
+};
+use crate::lend::house::{
+    ACCEPTS, Entry, READINGS, Record, RecordGap, Slice, Whose, counted, evidence, hex, key, keys,
+    needs, procedure, read_entries, refusal, toward, waiting,
+};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    string::{String, ToString},
+    vec::Vec,
+};
+use canon_core::{Act, ActKind, AdoptedRatify, Canon, Effect, Log, Scope, Verdict};
+use serde::{Deserialize, Serialize};
+use serde_json::Value as Json;
+
+/// The scope every member holds a say in, as a carrier states membership.
+const MEMBERS: &str = "house";
+
+/// What a reader remembers of a group between readings, never cleared by missing evidence: each writer's newest entry
+/// (its place and id), and who has written to the group's rules. [`fold`] returns the next one; its owner keeps it.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Learned {
+    pub heads: BTreeMap<String, (u64, String)>,
+    #[serde(default)]
+    pub writers: BTreeSet<String>,
+}
+
+/// How much a part of the record known missing holds back. Light: once the group has rules, or its writer has
+/// written them. Strict: always.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Caution {
+    #[default]
+    Light,
+    Strict,
+}
+
+impl Learned {
+    /// `held`, with one gap more for each writer whose newest entry learned before is gone; each newest held now
+    /// learned.
+    fn regressed(&mut self, entries: &[Entry], held: &[RecordGap]) -> Vec<RecordGap> {
+        let refused = held.iter().filter_map(|g| match g {
+            RecordGap::Refused { id, .. } => Some(id),
+            _ => None,
+        });
+        let ids: BTreeSet<&String> = entries.iter().map(|e| &e.id).chain(refused).collect();
+        let lost: BTreeMap<String, u64> = (self.heads.iter())
+            .filter(|(_, (_, id))| !ids.contains(id))
+            .map(|(a, (seq, _))| (a.clone(), *seq))
+            .collect();
+        let mut gaps = held.to_vec();
+        for (actor, &seq) in &lost {
+            let (actor, from, to) = (actor.clone(), seq, seq);
+            gaps.push(RecordGap::SequenceHole { actor, from, to });
+        }
+        for e in entries.iter().filter(|e| !lost.contains_key(&e.actor)) {
+            let head = self.heads.get(&e.actor);
+            if head.is_none_or(|(s, i)| (e.seq, &e.id) > (*s, i)) {
+                self.heads.insert(e.actor.clone(), (e.seq, e.id.clone()));
+            }
+        }
+        gaps
+    }
+}
+
+/// `record` read at `at` on what was `learned`: the state, and what to learn next. Pure: nothing is written here.
+pub fn fold(
+    record: &Record,
+    at: i64,
+    learned: &Learned,
+    caution: Caution,
+) -> (GroupState, Learned) {
+    let mut next = learned.clone();
+    let gaps = next.regressed(&record.entries, &record.gaps);
+    let record = Record {
+        gaps,
+        ..record.clone()
+    };
+    let room = Scope::new(MEMBERS).expect("a scope");
+    let read = read_entries(&record, &room);
+    let rules = |e: &&Entry| {
+        (e.payload.as_ref()).and_then(|p| p.get("app")?.as_str()) == Some(record.app.as_str())
+    };
+    next.writers
+        .extend(record.entries.iter().filter(rules).map(|e| e.actor.clone()));
+    let mut state = fold_slice(&read.slice, at);
+    let wrote =
+        !read.slice.acts.is_empty() || read.between.iter().any(|a| next.writers.contains(a));
+    let holds = !read.slice.complete && (caution == Caution::Strict || wrote);
+    if holds && !state.unknown.iter().any(|u| u.reason == Reason::Incomplete) {
+        state.unknown.push(Unknown {
+            thing: None,
+            reason: Reason::Incomplete,
+        });
+    }
+    let ops: Vec<(&str, bool)> = (record.entries.iter())
+        .map(|e| (e.id.as_str(), e.voided))
+        .collect();
+    let seen = serde_json::to_vec(&(ops, &record.spans, &record.gaps, &next, &record.app))
+        .expect("evidence serializes");
+    state.evidence = hex(&seen);
+    state.whose = read.whose;
+    (state, next)
+}
+
+/// The state of a record already read as canon's acts: one reading per way its unsure entries read.
+pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
+    let mut readings: Option<Vec<Vec<&Act>>> = Some(alloc::vec![Vec::new()]);
+    for each in &slice.unsure {
+        readings = readings
+            .filter(|r| r.len().saturating_mul(each.len()) <= READINGS && !each.is_empty())
+            .map(|r| {
+                (r.iter())
+                    .flat_map(|r| each.iter().map(move |a| [r.as_slice(), &[a]].concat()))
+                    .collect()
+            });
+    }
+    let read: Vec<Reading> = (readings.unwrap_or_default().iter())
+        .map(|extra| {
+            let acts: Vec<Act> = slice
+                .acts
+                .iter()
+                .chain(extra.iter().copied())
+                .cloned()
+                .collect();
+            reading(&slice.members, &acts, at)
+        })
+        .collect();
+    let mut unknown = Vec::new();
+    if !slice.complete && !slice.acts.is_empty() {
+        unknown.push(Unknown {
+            thing: None,
+            reason: Reason::Incomplete,
+        });
+    }
+    if read.iter().any(|r| r.unread) {
+        unknown.push(Unknown {
+            thing: None,
+            reason: Reason::Unread,
+        });
+    }
+    let first = read.first();
+    let alike =
+        |f: fn(&Reading) -> &Procedures| first.filter(|x| read.iter().all(|r| f(r) == f(x))).map(f);
+    GroupState {
+        evidence: evidence(slice),
+        at,
+        recheck: read.iter().filter_map(|r| r.recheck).min(),
+        procedures: alike(|r| &r.procedures).cloned().unwrap_or_default(),
+        proposals: merged(&read),
+        views: read.iter().map(|r| r.view.clone()).collect(),
+        unknown,
+        whose: Whose::Nobody,
+    }
+}
+
+/// Each proposal as every reading holds it: as it is where all agree, unsure where they don't.
+fn merged(read: &[Reading]) -> Vec<Proposal> {
+    let ids: BTreeSet<&str> = read
+        .iter()
+        .flat_map(|r| r.proposals.iter().map(|p| p.act.as_str()))
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        let each: Vec<Option<&Proposal>> = (read.iter())
+            .map(|r| r.proposals.iter().find(|p| p.act == id))
+            .collect();
+        let first = each
+            .iter()
+            .flatten()
+            .next()
+            .copied()
+            .expect("one reading holds it");
+        out.push(if each.iter().all(|p| *p == Some(first)) {
+            first.clone()
+        } else {
+            Proposal {
+                state: State::Unsure,
+                since: None,
+                deadline: None,
+                electorate: Vec::new(),
+                unanswered: Vec::new(),
+                needs: None,
+                refused: None,
+                replaced_by: None,
+                ..first.clone()
+            }
+        });
+    }
+    out.sort_by_key(|p| (p.filed, p.act.clone()));
+    out
+}
+
+/// Each scope's procedure in force, as said to people.
+type Procedures = Vec<(Option<String>, crate::lend::house::Procedure)>;
+
+struct Reading {
+    proposals: Vec<Proposal>,
+    view: View,
+    procedures: Procedures,
+    recheck: Option<i64>,
+    unread: bool,
+}
+
+/// One setting proposal or removal, as written.
+struct Put<'a> {
+    act: &'a Act,
+    /// Its setting (a removal's: none), or what can be read of one this build can't read.
+    setting: Option<Result<Setting, super::Unread>>,
+    scope: Option<Scope>,
+    replaces: Vec<String>,
+    removes: Option<String>,
+}
+
+/// Where one proposal stands, kept as it is decided.
+#[derive(Default, Clone)]
+struct Fate {
+    inert: Option<Why>,
+    agreed: Option<i64>,
+    refused: Option<(i64, String)>,
+    ended: Option<(i64, Why, Option<String>)>,
+}
+
+/// Whether `acts` are each well formed and one content per id: canon's own source check, or the record is unread.
+fn sound(acts: &[Act]) -> bool {
+    let mut seen = BTreeMap::new();
+    acts.iter().all(|a| {
+        let v = a.v <= canon_core::FORMAT_VERSION
+            && a.v >= a.kind.min_version()
+            && !((a.sig.is_some() || !a.refs.is_empty()) && a.v < canon_core::SIGNED_VERSION)
+            && Act::new(a.kind.clone(), a.ts_unix, a.actor.clone()).id == a.id;
+        let d = (canon_core::sign::digest(a), a.sig.clone());
+        v && seen
+            .insert(a.id.clone(), d.clone())
+            .is_none_or(|old| old == d)
+    })
+}
+
+fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
+    let slice = Slice {
+        members: members.to_vec(),
+        acts: acts.to_vec(),
+        complete: true,
+        unsure: Vec::new(),
+    };
+    let all = counted(&slice);
+    let unread = !sound(&all);
+    let held: Vec<&Act> = all
+        .iter()
+        .filter(|a| a.ts_unix <= at && !members.contains(a))
+        .collect();
+    // Each setting proposal, then each removal of one.
+    let mut puts: Vec<Put> = Vec::new();
+    for a in &held {
+        let (text, replaces) = match &a.kind {
+            ActKind::Assert { text, .. } => (text, Vec::new()),
+            ActKind::Supersede { text, old, .. } => {
+                (text, old.iter().map(ToString::to_string).collect())
+            }
+            _ => continue,
+        };
+        let Some(setting) = Setting::read(text) else {
+            continue;
+        };
+        let scope = match &setting {
+            Ok(s) => s.scope.clone(),
+            Err(u) => u.scope.clone(),
+        };
+        let scope = scope.and_then(|s| Scope::new(&s));
+        puts.push(Put {
+            act: a,
+            setting: Some(setting),
+            scope,
+            replaces,
+            removes: None,
+        });
+    }
+    let ids: BTreeSet<String> = puts.iter().map(|p| p.act.id.to_string()).collect();
+    for a in &held {
+        let targets: Vec<String> = match &a.kind {
+            ActKind::Retract { target, .. } => alloc::vec![target.to_string()],
+            ActKind::Revert { targets, .. } => targets.iter().map(ToString::to_string).collect(),
+            _ => continue,
+        };
+        for t in targets.into_iter().filter(|t| ids.contains(t)) {
+            let scope = puts
+                .iter()
+                .find(|p| p.act.id.as_str() == t)
+                .and_then(|p| p.scope.clone());
+            puts.push(Put {
+                act: a,
+                setting: None,
+                scope,
+                replaces: Vec::new(),
+                removes: Some(t),
+            });
+        }
+    }
+    puts.sort_by(|x, y| (x.act.ts_unix, &x.act.id).cmp(&(y.act.ts_unix, &y.act.id)));
+    // An answer dated at or before what it answers counts for nothing.
+    let when: BTreeMap<String, i64> = puts
+        .iter()
+        .map(|p| (p.act.id.to_string(), p.act.ts_unix))
+        .collect();
+    let early = |a: &Act| match &a.kind {
+        ActKind::Position { about, .. } => {
+            when.get(about.as_str()).is_some_and(|t| a.ts_unix <= *t)
+        }
+        _ => false,
+    };
+    let now = |a: &&Act| a.ts_unix <= at || members.contains(a);
+    let kept: Vec<Act> = all
+        .iter()
+        .filter(now)
+        .filter(|a| !early(a))
+        .cloned()
+        .collect();
+    let canon = Log::from_acts(kept.clone()).derive_at(at);
+    let stated: Vec<Effect> = (members.iter())
+        .map(|a| Effect {
+            source: a.id.clone(),
+            effective_at: a.ts_unix,
+        })
+        .collect();
+    let decider = Decider {
+        canon: &canon,
+        kept: &kept,
+        members,
+        at,
+        seen: Default::default(),
+    };
+
+    let mut fates: Vec<Fate> = alloc::vec![Fate::default(); puts.len()];
+    let find = |id: &str| {
+        puts.iter()
+            .position(|p| p.removes.is_none() && p.act.id.as_str() == id)
+    };
+    for i in 0..puts.len() {
+        let p = &puts[i];
+        let filed = p.act.ts_unix;
+        let Some(rule) = decider.rule(p.scope.as_ref(), filed) else {
+            fates[i].inert = Some(Why::NoProcedure);
+            continue;
+        };
+        // One submission counted once: the same writer's same proposal, with the same predecessor, still open.
+        let text = |p: &Put| match &p.act.kind {
+            ActKind::Assert { text, .. } | ActKind::Supersede { text, .. } => Some(text.clone()),
+            _ => None,
+        };
+        let again = (0..i).any(|j| {
+            let q = &puts[j];
+            fates[j].inert.is_none()
+                && p.removes.is_none()
+                && q.removes.is_none()
+                && q.act.actor == p.act.actor
+                && text(q) == text(p)
+                && q.replaces == p.replaces
+                && q.act.ts_unix < filed
+                && decider.open(&puts, &fates, j, filed)
+        });
+        if again {
+            fates[i].inert = Some(Why::AlreadyProposed);
+            continue;
+        }
+        // Withdrawing one's own proposal while it waits is one's own to do.
+        if let Some(t) = p.removes.as_deref().and_then(find)
+            && puts[t].act.actor == p.act.actor
+            && decider.open(&puts, &fates, t, filed)
+        {
+            fates[i].agreed = Some(filed);
+            continue;
+        }
+        match decider.settled(p, rule, at) {
+            Settled::Agreed(since) => fates[i].agreed = Some(since),
+            Settled::Refused(at, by) => fates[i].refused = Some((at, by)),
+            Settled::Waiting => {}
+        }
+    }
+    // What an agreed removal or replacement ends, from when it was agreed.
+    for i in 0..puts.len() {
+        let Some(since) = fates[i].agreed else {
+            continue;
+        };
+        let p = &puts[i];
+        let ends: Vec<(usize, Why)> = match &p.removes {
+            Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),
+            None => p
+                .replaces
+                .iter()
+                .filter_map(|o| find(o))
+                .map(|o| (o, Why::Superseded))
+                .collect(),
+        };
+        for (t, why) in ends {
+            let by = (why == Why::Superseded).then(|| p.act.id.to_string());
+            if fates[t].ended.as_ref().is_none_or(|(s, ..)| since < *s) {
+                fates[t].ended = Some((since, why, by));
+            }
+        }
+    }
+    let mut proposals = Vec::new();
+    let mut settings = Vec::new();
+    let mut deadlines = Vec::new();
+    for (p, f) in puts.iter().zip(&fates) {
+        let agreed = f.agreed.is_some();
+        let state = match (f.inert, &f.ended, &f.refused) {
+            (Some(why), ..) => State::NotInEffect(why),
+            (_, Some((_, why, _)), _) => State::NotInEffect(*why),
+            (_, _, Some(_)) => State::NotInEffect(Why::Refused),
+            _ if agreed && matches!(p.setting, Some(Err(_))) => State::Unfollowable,
+            _ if agreed => State::Agreed,
+            _ => State::Proposed,
+        };
+        let filed = p.act.ts_unix;
+        let mut out = Proposal {
+            act: p.act.id.to_string(),
+            by: key(&p.act.actor),
+            setting: p.setting.clone().and_then(Result::ok),
+            removes: p.removes.clone(),
+            replaces: p.replaces.clone(),
+            state,
+            filed,
+            since: f.agreed,
+            deadline: None,
+            electorate: Vec::new(),
+            unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+            replaced_by: f.ended.as_ref().and_then(|e| e.2.clone()),
+        };
+        if f.inert.is_none() {
+            let electorate = canon.holders_at(p.scope.as_ref(), filed);
+            out.electorate = keys(&electorate);
+            if let Some(r) = &f.refused {
+                out.refused = Some(refusal(r, &electorate, &p.act.id, &held));
+            }
+            if state == State::Proposed {
+                let rule = decider
+                    .rule(p.scope.as_ref(), filed)
+                    .expect("decided under it");
+                let pool = waiting(&electorate, &p.act.actor, &p.act.id, &held);
+                out.unanswered = keys(&pool);
+                out.needs = needs(&pool, |yes| decider.carries(p, rule, yes));
+                let ends = canon_institution::waits(&rule.rule, filed, &stated);
+                out.deadline = ends.into_iter().filter(|t| *t > at).min();
+                deadlines.extend(out.deadline);
+            }
+        }
+        if p.removes.is_none() {
+            let standing = match (&f.ended, agreed && f.inert.is_none()) {
+                (Some(_), true) => Standing::Ended,
+                (None, true) if f.refused.is_none() => Standing::In,
+                _ => Standing::Out,
+            };
+            let (value, thing) = match &p.setting {
+                Some(Ok(s)) => (Some(s.value.clone()), s.value.thing().cloned()),
+                Some(Err(u)) => (None, u.thing.clone()),
+                None => (None, None),
+            };
+            let accepted = match (&value, f.agreed) {
+                (Some(Value::Seat(s)), Some(since)) => {
+                    accepted(&all, &p.act.id.to_string(), &s.member, (since, at))
+                }
+                _ => None,
+            };
+            settings.push(Held {
+                act: out.act.clone(),
+                value,
+                thing,
+                standing,
+                accepted,
+            });
+        }
+        proposals.push(out);
+    }
+    proposals.extend(prose(&canon, &held, &ids));
+    let procedures = in_force(&canon, at);
+    let recheck = (all.iter().map(|a| a.ts_unix))
+        .chain(deadlines)
+        .filter(|t| *t > at)
+        .min();
+    Reading {
+        proposals,
+        view: View { settings },
+        procedures,
+        recheck,
+        unread,
+    }
+}
+
+/// The member's own acceptance of `seat`, made once the group agreed it and by `at`: the earliest, by id.
+fn accepted(acts: &[Act], seat: &str, member: &str, (since, at): (i64, i64)) -> Option<String> {
+    let actor = alloc::format!("human:{member}");
+    let names = |a: &&Act| match &a.kind {
+        ActKind::Annotation { kind, body } => {
+            kind == ACCEPTS
+                && body.len() == 1
+                && body.get("appointment").and_then(Json::as_str) == Some(seat)
+        }
+        _ => false,
+    };
+    (acts.iter().filter(names))
+        .filter(|a| a.actor == actor && since <= a.ts_unix && a.ts_unix <= at)
+        .map(|a| (a.ts_unix, a.id.to_string()))
+        .min()
+        .map(|(_, id)| id)
+}
+
+/// Each proposal written in prose, as canon's own reading holds it.
+fn prose<'a>(
+    canon: &'a Canon,
+    held: &[&Act],
+    settings: &BTreeSet<String>,
+) -> impl Iterator<Item = Proposal> + 'a {
+    let written: Vec<(String, Option<String>, i64)> = (held.iter())
+        .filter(|a| matches!(a.kind, ActKind::Assert { .. } | ActKind::Supersede { .. }))
+        .filter(|a| !settings.contains(a.id.as_str()))
+        .map(|a| (a.id.to_string(), key(&a.actor), a.ts_unix))
+        .collect();
+    written.into_iter().filter_map(move |(id, by, filed)| {
+        let c = canon.get(&canon_core::ActId::from_raw(id.clone()))?;
+        let state = match c.status() {
+            canon_core::Status::Active => State::Agreed,
+            canon_core::Status::Proposed { .. } => State::Proposed,
+            canon_core::Status::Refused { .. } => State::NotInEffect(Why::Refused),
+            canon_core::Status::Superseded { .. } => State::NotInEffect(Why::Superseded),
+            canon_core::Status::Retracted { .. } => State::NotInEffect(Why::Withdrawn),
+        };
+        Some(Proposal {
+            act: id,
+            by,
+            setting: None,
+            removes: None,
+            replaces: Vec::new(),
+            state,
+            filed,
+            since: None,
+            deadline: None,
+            electorate: Vec::new(),
+            unanswered: Vec::new(),
+            needs: None,
+            refused: None,
+            replaced_by: None,
+        })
+    })
+}
+
+/// Each scope's procedure in force at `at`, the group's main one (none) first.
+fn in_force(canon: &Canon, at: i64) -> Procedures {
+    let scopes: BTreeSet<Option<&Scope>> = canon
+        .ratifications()
+        .iter()
+        .map(|r| r.scope.as_ref())
+        .collect();
+    (scopes.into_iter())
+        .filter_map(|s| {
+            let r = adopted(canon, s, at.saturating_add(1))?;
+            Some((s.map(|s| s.as_str().to_string()), procedure(&r.rule)))
+        })
+        .collect()
+}
+
+/// The procedure adopted for exactly `scope` (none: the group's main one) and in force before `t`.
+fn adopted<'a>(canon: &'a Canon, scope: Option<&Scope>, t: i64) -> Option<&'a AdoptedRatify> {
+    let since = |r: &AdoptedRatify| match r.verdict {
+        Verdict::Ratified { since, .. } if since < t => Some(since),
+        _ => None,
+    };
+    (canon.ratifications().iter())
+        .filter(|r| r.scope.as_ref() == scope)
+        .filter_map(|r| Some(((since(r)?, r.at, r.act.clone()), r)))
+        .max_by(|x, y| x.0.cmp(&y.0))
+        .map(|(_, r)| r)
+}
+
+/// Canon's verdicts on the settings, read as time passes: a proposal is agreed (or turned down) at the first moment
+/// the record as it stood then says so, and nothing written later reopens it.
+struct Decider<'a> {
+    canon: &'a Canon,
+    kept: &'a [Act],
+    members: &'a [Act],
+    at: i64,
+    seen: core::cell::RefCell<BTreeMap<i64, Canon>>,
+}
+
+/// Where a proposal stands by some moment.
+enum Settled {
+    Agreed(i64),
+    Refused(i64, String),
+    Waiting,
+}
+
+impl Decider<'_> {
+    fn rule(&self, scope: Option<&Scope>, filed: i64) -> Option<&AdoptedRatify> {
+        adopted(self.canon, scope, filed)
+    }
+
+    fn asked<'p>(p: &'p Put) -> canon_core::Proposal<'p> {
+        canon_core::Proposal {
+            id: &p.act.id,
+            scope: p.scope.as_ref(),
+            at: p.act.ts_unix,
+            actor: &p.act.actor,
+        }
+    }
+
+    /// `p` under `rule`, by `until`: judged at each moment something was written, or a wait ends, from its filing.
+    fn settled(&self, p: &Put, rule: &AdoptedRatify, until: i64) -> Settled {
+        let filed = p.act.ts_unix;
+        let stated: Vec<Effect> = (self.members.iter())
+            .map(|a| Effect {
+                source: a.id.clone(),
+                effective_at: a.ts_unix,
+            })
+            .collect();
+        // Only an answer to it, an undoing, who belongs or a wait's end can change how it stands.
+        let id = p.act.id.as_str();
+        let bears = |a: &&Act| match &a.kind {
+            ActKind::Position { about, .. } => about == id,
+            ActKind::Revert { .. } => true,
+            _ => false,
+        };
+        let mut times: BTreeSet<i64> = self.kept.iter().filter(bears).map(|a| a.ts_unix).collect();
+        times.extend(self.members.iter().map(|a| a.ts_unix));
+        times.extend(canon_institution::waits(&rule.rule, filed, &stated));
+        times.insert(until);
+        for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {
+            let mut seen = self.seen.borrow_mut();
+            let canon = seen.entry(t).or_insert_with(|| {
+                let then = self
+                    .kept
+                    .iter()
+                    .filter(|a| a.ts_unix <= t || self.members.contains(a));
+                Log::from_acts(then.cloned().collect()).derive_at(t)
+            });
+            match canon.ratify_under(&rule.rule, &Self::asked(p), t) {
+                Verdict::Ratified { since, .. } if since <= t => return Settled::Agreed(since),
+                Verdict::Refused { at, by, .. } if at <= t => return Settled::Refused(at, by),
+                _ => {}
+            }
+        }
+        Settled::Waiting
+    }
+
+    /// Whether puts[i] still waits at `t`: neither agreed nor turned down nor taken away by then.
+    fn open(&self, puts: &[Put], fates: &[Fate], i: usize, t: i64) -> bool {
+        let p = &puts[i];
+        let Some(rule) = self.rule(p.scope.as_ref(), p.act.ts_unix) else {
+            return false;
+        };
+        let id = p.act.id.as_str();
+        let taken = (puts.iter().zip(fates))
+            .any(|(r, f)| r.removes.as_deref() == Some(id) && f.agreed.is_some_and(|s| s <= t));
+        matches!(self.settled(p, rule, t), Settled::Waiting) && !taken
+    }
+
+    /// Whether yeses now from `yes` would carry `p`.
+    fn carries(&self, p: &Put, rule: &AdoptedRatify, yes: &[&str]) -> bool {
+        let mut acts = self.kept.to_vec();
+        acts.extend(yes.iter().map(|w| Act::new(toward(&p.act.id), self.at, *w)));
+        let canon = Log::from_acts(acts).derive_at(self.at);
+        matches!(
+            canon.ratify_under(&rule.rule, &Self::asked(p), self.at),
+            Verdict::Ratified { .. }
+        )
+    }
+}

@@ -41,3 +41,15 @@ required-features = ["canon"]
 [[test]]
 name = "core_rbac"
 required-features = ["canon"]
+
+[[test]]
+name = "dual_run"
+required-features = ["canon"]
+
+[[test]]
+name = "group"
+required-features = ["canon"]
+
+[[test]]
+name = "group_rbac"
+required-features = ["canon"]

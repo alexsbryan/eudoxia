@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! What a group agreed about the things lent to it, and the one answer every surface gives from it. Three pure
+//! functions: [`fold`] reads a group's record once into a [`GroupState`] (and what to remember next, [`Learned`]);
+//! [`layers`] says the owner's and the group's layer for a thing; [`check`] answers one [`Use`]. The door, the Group
+//! rules page and an app call the same three, natively or through the wasm build, over the JSON wrappers here.
+//!
+//! The engine holds no policy. A setting is decided by the procedure the group adopted for the setting's own scope
+//! (canon's), a job is what its value says, and the friction a group wants it writes as data ([`settings`]).
+use alloc::{
+    string::{String, ToString},
+    vec::Vec,
+};
+use serde::{Deserialize, Serialize};
+
+mod check;
+mod fold;
+pub mod settings;
+pub use check::{check, layers};
+pub use fold::{Caution, Learned, fold, fold_slice};
+pub use settings::*;
+
+pub use crate::lend::house::{Gap, Needs, Procedure, Refusal, Turned, Whose};
+
+/// A group's record read at one moment: everything [`check`] and a page need, and nothing about any one request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupState {
+    /// The evidence it was read from, as one digest: equal digests, equal states (at the same moment).
+    pub evidence: String,
+    pub at: i64,
+    /// The next moment the same evidence can read otherwise: a wait ending, an act dated ahead.
+    pub recheck: Option<i64>,
+    /// Each scope's procedure in force now (none: the group's main one).
+    pub procedures: Vec<(Option<String>, Procedure)>,
+    pub proposals: Vec<Proposal>,
+    /// The settings as each reading of the record holds them: one, unless an older entry could name either of two
+    /// acts; none when there are more readings than are judged.
+    pub views: Vec<View>,
+    /// What can't be known, and what it shuts: a thing, or (none) every thing.
+    pub unknown: Vec<Unknown>,
+    pub whose: Whose,
+}
+
+/// Every setting a reading holds, in or out of force.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct View {
+    pub settings: Vec<Held>,
+}
+
+/// One setting proposal in a reading: its act, its value (none: unreadable, `thing` what can be read of it), and
+/// where it stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held {
+    pub act: String,
+    pub value: Option<Value>,
+    pub thing: Option<ThingId>,
+    pub standing: Standing,
+    /// For a seat, its member's acceptance of it, by act id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Standing {
+    /// Agreed and in force.
+    In,
+    /// Agreed once, then withdrawn or replaced.
+    Ended,
+    /// Never agreed (yet).
+    Out,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unknown {
+    pub thing: Option<ThingId>,
+    pub reason: Reason,
+}
+
+/// One proposal, a setting's or prose, or a removal of a setting, as the record holds it now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proposal {
+    pub act: String,
+    pub by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<Setting>,
+    /// The setting a removal takes away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removes: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<String>,
+    pub state: State,
+    pub filed: i64,
+    pub since: Option<i64>,
+    pub deadline: Option<i64>,
+    pub electorate: Vec<String>,
+    pub unanswered: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<Needs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Refusal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", content = "why", rename_all = "snake_case")]
+pub enum State {
+    Proposed,
+    Agreed,
+    /// Agreed, but this build can't read its value: it shuts what it names.
+    Unfollowable,
+    NotInEffect(Why),
+    /// The readings of the record give it different states.
+    Unsure,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    Refused,
+    Superseded,
+    Withdrawn,
+    /// Filed when its scope had no procedure in force: it never counts.
+    NoProcedure,
+    /// Its writer's same proposal, with the same predecessor, was still open: one submission, counted once.
+    AlreadyProposed,
+}
+
+/// Who asks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Who {
+    /// A member, by first key, as their surface verified.
+    Member(String),
+    Guest,
+    /// The thing's owner: the group never narrows the owner's own use.
+    Owner,
+}
+
+/// One request to use a thing: who, the jobs it is made under, and the operation asked, if any.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Use {
+    pub who: Who,
+    pub thing: ThingId,
+    /// The whole active set, judged whole before any grant.
+    #[serde(default)]
+    pub jobs: Vec<Active>,
+    #[serde(default)]
+    pub op: Option<Asked>,
+}
+
+/// A job a request is made under: by name, or pinned to the exact seat (and acceptance) it was taken up by.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Active {
+    pub job: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asked {
+    pub op: String,
+    #[serde(default)]
+    pub amount: Option<Amount>,
+}
+
+/// Why a use is refused, or can't be answered: one closed set, in the order judged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    Malformed,
+    /// The record could not be read as canon's.
+    Unread,
+    /// A part of the record known missing may hide an answer.
+    Incomplete,
+    /// The record's readings answer differently.
+    Unsure,
+    /// More readings than are judged.
+    Limit,
+    /// A setting in force for this thing can't be read.
+    Unreadable,
+    Guests,
+    Members,
+    /// The door's count: as many as a layer lets in already are.
+    Full,
+    NotActivated,
+    StaleActivation,
+    MixedRevisions,
+    AwaitingAcceptance,
+    Withdrawn,
+    NobodyHolds,
+    NotAppointed,
+    OverGroup,
+    OverOwner,
+    Unsupported,
+}
+
+/// A seat a permission stood on: its job revision, the seat, and the acceptance that started it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Seated {
+    pub job: String,
+    pub seat: String,
+    pub accepted: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "decision", rename_all = "snake_case")]
+pub enum Decision {
+    /// Let in under these layers (the door counts each), on every seat the request was made under.
+    Permit {
+        layers: Layers,
+        witness: Vec<Seated>,
+    },
+    Refused {
+        reason: Reason,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instead: Option<Amount>,
+    },
+    Unknown {
+        reason: Reason,
+    },
+}
+
+/// The JSON a surface sends: `{"fold": {record, at, learned, caution}}`, `{"layers": {state, offer}}` or
+/// `{"check": {state, offer, use}}`; `{"ok": …}` back, or `{"error": …}` for anything not exactly one of them.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum Call {
+    Fold {
+        record: crate::lend::house::Record,
+        at: i64,
+        #[serde(default)]
+        learned: Learned,
+        #[serde(default)]
+        caution: Caution,
+    },
+    Layers {
+        state: GroupState,
+        offer: Offer,
+    },
+    Check {
+        state: GroupState,
+        offer: Offer,
+        #[serde(rename = "use")]
+        use_: Use,
+    },
+}
+
+/// [`fold`], [`layers`] or [`check`] over JSON.
+pub fn group_json(input: &str) -> String {
+    let said = |e: serde_json::Error| {
+        let e = e.to_string();
+        String::from(e.split(" at line ").next().unwrap_or_default())
+    };
+    let out = serde_json::from_str::<Call>(input)
+        .map_err(said)
+        .map(|c| match c {
+            Call::Fold {
+                record,
+                at,
+                learned,
+                caution,
+            } => {
+                let (state, learned) = fold(&record, at, &learned, caution);
+                serde_json::json!({ "state": state, "learned": learned })
+            }
+            Call::Layers { state, offer } => serde_json::json!(layers(&state, &offer)),
+            Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),
+        });
+    match out {
+        Ok(v) => serde_json::json!({ "ok": v }),
+        Err(e) => serde_json::json!({ "error": e }),
+    }
+    .to_string()
+}

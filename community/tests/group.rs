@@ -1,0 +1,663 @@
+//! The lean engine's own stories (lean plan §1.1, the prospective cases): each the law it names, on the engine alone.
+use canon_core::{Act, ActKind};
+use eudoxia_community::group::{
+    self, Active, Amount, Asked, Caution, Decision, Declared, GroupState, Job, Learned, Limit,
+    Offer, Reason, Seat, Setting, Starts, State, Takes, ThingId, Use, Value, Who, Why,
+};
+use eudoxia_community::lend::house::{ACCEPTS, Entry, Record, Slice, Span};
+use serde_json::{Value as Json, json};
+use std::collections::BTreeMap;
+
+fn act(v: Json, at: i64, by: &str) -> Act {
+    Act::new(
+        serde_json::from_value::<ActKind>(v).unwrap(),
+        at,
+        format!("human:{by}-key"),
+    )
+}
+
+/// A group of `people`, deciding by most of them from t=1000, as a carrier states its members.
+struct Group {
+    people: Vec<&'static str>,
+    acts: Vec<Act>,
+}
+
+impl Group {
+    fn new(people: &[&'static str]) -> Self {
+        let mut g = Group {
+            people: people.to_vec(),
+            acts: vec![],
+        };
+        g.put(
+            json!({"op":"ratification","text":"Most of you agree.","rule":{"rule":"majority"}}),
+            1000,
+            people[0],
+        );
+        g
+    }
+    fn put(&mut self, v: Json, at: i64, by: &str) -> String {
+        let a = act(v, at, by);
+        let id = a.id.to_string();
+        self.acts.push(a);
+        id
+    }
+    fn propose(&mut self, value: Value, at: i64, by: &str) -> String {
+        let text = Setting { scope: None, value }.text();
+        self.put(json!({"op":"assert","text":text}), at, by)
+    }
+    fn yes(&mut self, id: &str, at: i64, by: &str) {
+        self.put(
+            json!({"op":"position","about":id,"pull":"toward","because":""}),
+            at,
+            by,
+        );
+    }
+    /// `value` proposed by the first person and carried by everyone else's yes a second later.
+    fn carried(&mut self, value: Value, at: i64) -> String {
+        let id = self.propose(value, at, self.people[0]);
+        for p in self.people.clone().into_iter().skip(1) {
+            self.yes(&id, at + 1, p);
+        }
+        id
+    }
+    fn members(&self) -> Vec<Act> {
+        let g = "house:g1";
+        let grant = |who: String| {
+            Act::new(
+                serde_json::from_value(json!({"op":"grant","holder":who,"scope":"house"})).unwrap(),
+                1,
+                g,
+            )
+        };
+        let mut m = vec![Act::new(
+            serde_json::from_value(json!({"op":"grant","holder":g,"scope":"house"})).unwrap(),
+            0,
+            g,
+        )];
+        m.extend(self.people.iter().map(|p| grant(format!("human:{p}-key"))));
+        m
+    }
+    fn state(&self, at: i64) -> GroupState {
+        group::fold_slice(
+            &Slice {
+                members: self.members(),
+                acts: self.acts.clone(),
+                complete: true,
+                unsure: vec![],
+            },
+            at,
+        )
+    }
+    /// The same record as a carrier hands it over, each act an entry of its writer's, in order.
+    fn record(&self) -> Record {
+        let mut seq: BTreeMap<String, u64> = BTreeMap::new();
+        let entries = (self.acts.iter().enumerate())
+            .map(|(i, a)| {
+                let k = a.actor.strip_prefix("human:").unwrap().to_string();
+                let n = seq.entry(k.clone()).or_default();
+                *n += 1;
+                let mut kind = serde_json::to_value(&a.kind).unwrap();
+                kind.as_object_mut().unwrap().remove("actor");
+                Entry {
+                    id: format!("{i:064x}"),
+                    actor: k.clone(),
+                    person: k.clone(),
+                    person_key: Some(k),
+                    seq: *n,
+                    ts_unix: a.ts_unix,
+                    corrects: None,
+                    voided: false,
+                    payload: Some(json!({"app":"group-rules","kind":"act","act":kind,"refs":2})),
+                    on_behalf_of: None,
+                }
+            })
+            .collect();
+        let spans = (self.people.iter())
+            .map(|p| Span {
+                person: p.to_string(),
+                joined: None,
+                left: None,
+                person_key: format!("{p}-key"),
+            })
+            .collect();
+        Record {
+            group: "g1".into(),
+            app: "group-rules".into(),
+            entries,
+            spans,
+            gaps: vec![],
+        }
+    }
+}
+
+fn films() -> ThingId {
+    ThingId("ada-key/films-1".into())
+}
+
+fn offer(thing: ThingId, unit: &str) -> Offer {
+    let most = if unit == "days" { 3 } else { 72 };
+    let ops = BTreeMap::from([(
+        "feature".to_string(),
+        Declared::Amount {
+            unit: unit.into(),
+            most: Some(most),
+        },
+    )]);
+    Offer {
+        thing,
+        at_once: None,
+        guests: true,
+        ops,
+    }
+}
+
+fn member(k: &str) -> Who {
+    Who::Member(format!("{k}-key"))
+}
+
+fn feature(who: Who, jobs: &[&str], days: i64) -> Use {
+    Use {
+        who,
+        thing: films(),
+        jobs: jobs
+            .iter()
+            .map(|j| Active {
+                job: j.to_string(),
+                seat: None,
+                accepted: None,
+            })
+            .collect(),
+        op: Some(Asked {
+            op: "feature".into(),
+            amount: Some(Amount {
+                value: days,
+                unit: "days".into(),
+            }),
+        }),
+    }
+}
+
+fn job(name: &str, takes: Takes) -> Value {
+    Value::Job(Job {
+        thing: Some(films()),
+        name: name.into(),
+        may: ["feature".to_string()].into(),
+        starts: Starts::OnDecision,
+        takes,
+    })
+}
+
+fn seat(job: &str, who: &str) -> Value {
+    Value::Seat(Seat {
+        job: job.into(),
+        member: format!("{who}-key"),
+    })
+}
+
+fn reason(d: &Decision) -> Option<Reason> {
+    match d {
+        Decision::Permit { .. } => None,
+        Decision::Refused { reason, .. } | Decision::Unknown { reason } => Some(*reason),
+    }
+}
+
+#[test]
+fn the_active_set_is_judged_whole_before_any_grant() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let curator = g.carried(job("curator", Takes::Named), 1100);
+    let editor = g.carried(job("editor", Takes::Named), 1200);
+    g.carried(seat(&curator, "kim"), 1300);
+    g.carried(seat(&editor, "ana"), 1400);
+    let s = g.state(2000);
+    let o = offer(films(), "days");
+    assert_eq!(
+        reason(&group::check(
+            &s,
+            &o,
+            &feature(member("kim"), &["curator"], 1)
+        )),
+        None
+    );
+    // Curator grants, but editor is Ana's: the set names a job Kim isn't assigned.
+    let d = group::check(&s, &o, &feature(member("kim"), &["curator", "editor"], 1));
+    assert_eq!(reason(&d), Some(Reason::NotAppointed));
+}
+
+#[test]
+fn a_unit_other_than_the_one_agreed_is_unreadable_never_converted() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let curator = g.carried(job("curator", Takes::Held), 1100);
+    g.carried(seat(&curator, "kim"), 1200);
+    let most = BTreeMap::from([(
+        "feature".to_string(),
+        Amount {
+            value: 2,
+            unit: "days".into(),
+        },
+    )]);
+    g.carried(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            most,
+            ..Limit::default()
+        }),
+        1300,
+    );
+    let s = g.state(2000);
+    let asked = |unit: &str, n| Use {
+        op: Some(Asked {
+            op: "feature".into(),
+            amount: Some(Amount {
+                value: n,
+                unit: unit.into(),
+            }),
+        }),
+        ..feature(member("kim"), &[], n)
+    };
+    // In days, the group's two holds.
+    assert!(matches!(
+        group::check(&s, &offer(films(), "days"), &asked("days", 3)),
+        Decision::Refused {
+            reason: Reason::OverGroup,
+            ..
+        }
+    ));
+    // The app now declares hours: 48 hours is never read as two days, nor 2 as two hours.
+    for n in [2, 48] {
+        let d = group::check(&s, &offer(films(), "hours"), &asked("hours", n));
+        assert_eq!(
+            d,
+            Decision::Refused {
+                reason: Reason::Unreadable,
+                instead: None
+            },
+            "{n} hours"
+        );
+    }
+    // Until the group decides again, in hours.
+    let most = BTreeMap::from([(
+        "feature".to_string(),
+        Amount {
+            value: 30,
+            unit: "hours".into(),
+        },
+    )]);
+    let old = g
+        .acts
+        .iter()
+        .rev()
+        .find(|a| matches!(a.kind, ActKind::Assert { .. }))
+        .unwrap()
+        .id
+        .to_string();
+    let text = Setting {
+        scope: None,
+        value: Value::Limit(Limit {
+            thing: Some(films()),
+            most,
+            ..Limit::default()
+        }),
+    }
+    .text();
+    let id = g.put(
+        json!({"op":"supersede","text":text,"old":[old],"rationale":""}),
+        2100,
+        "ana",
+    );
+    g.yes(&id, 2101, "bo");
+    let s = g.state(3000);
+    assert_eq!(
+        reason(&group::check(
+            &s,
+            &offer(films(), "hours"),
+            &asked("hours", 30)
+        )),
+        None
+    );
+    assert!(matches!(
+        group::check(&s, &offer(films(), "hours"), &asked("hours", 31)),
+        Decision::Refused {
+            reason: Reason::OverGroup,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh() {
+    let mut g = Group::new(&["ana", "bo", "cy", "dee"]);
+    let two = Value::Limit(Limit {
+        thing: Some(films()),
+        at_once: core::num::NonZeroU16::new(2),
+        ..Limit::default()
+    });
+    let first = g.propose(two.clone(), 1100, "ana");
+    // The reply was lost; the page wrote it again a second later: a new id, the same submission.
+    let again = g.propose(two.clone(), 1101, "ana");
+    assert_ne!(first, again);
+    g.yes(&again, 1102, "bo");
+    g.yes(&first, 1103, "bo");
+    g.yes(&first, 1104, "cy");
+    let s = g.state(1200);
+    let state = |id: &str| s.proposals.iter().find(|p| p.act == id).unwrap().state;
+    assert_eq!(state(&again), State::NotInEffect(Why::AlreadyProposed));
+    assert_eq!(state(&first), State::Agreed);
+    // Exactly one setting in force, and the yes to the copy counted for nothing.
+    let held = |s: &GroupState| {
+        s.views[0]
+            .settings
+            .iter()
+            .filter(|h| h.standing == group::Standing::In)
+            .count()
+    };
+    assert_eq!(held(&s), 1);
+    // Once an earlier one is resolved (here, turned down), the same terms filed again are a new submission.
+    let three = Value::Limit(Limit {
+        thing: Some(films()),
+        at_once: core::num::NonZeroU16::new(3),
+        ..Limit::default()
+    });
+    let turned = g.propose(three.clone(), 1300, "ana");
+    for p in ["bo", "cy", "dee"] {
+        g.put(
+            json!({"op":"position","about":turned,"pull":"against","because":""}),
+            1301,
+            p,
+        );
+    }
+    let later = g.propose(three, 1400, "ana");
+    for p in ["bo", "cy"] {
+        g.yes(&later, 1401, p);
+    }
+    let s = g.state(1500);
+    let state = |id: &str| s.proposals.iter().find(|p| p.act == id).unwrap().state;
+    assert_eq!(state(&turned), State::NotInEffect(Why::Refused));
+    assert_eq!(state(&later), State::Agreed);
+    assert_eq!(held(&s), 2);
+}
+
+#[test]
+fn a_thing_lent_in_anothers_place_under_its_name_never_takes_its_grants() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let curator = g.carried(job("curator", Takes::Held), 1100);
+    g.carried(seat(&curator, "kim"), 1200);
+    let s = g.state(2000);
+    let mut u = feature(member("kim"), &[], 1);
+    assert_eq!(reason(&group::check(&s, &offer(films(), "days"), &u)), None);
+    // Deleted and shared again as "films": a fresh id. Its name is the same; nothing the group agreed is.
+    let fresh = ThingId("ada-key/films-2".into());
+    u.thing = fresh.clone();
+    assert_eq!(
+        reason(&group::check(&s, &offer(fresh, "days"), &u)),
+        Some(Reason::Unsupported)
+    );
+}
+
+#[test]
+fn two_holders_one_seated_again_while_a_use_is_in_flight() {
+    let mut g = Group::new(&["ana", "bo", "kim", "dee"]);
+    let curator = g.carried(job("curator", Takes::Held), 1100);
+    let kims = g.carried(seat(&curator, "kim"), 1200);
+    g.carried(seat(&curator, "dee"), 1300);
+    let o = offer(films(), "days");
+    let witness = |s: &GroupState, who| match group::check(s, &o, &feature(member(who), &[], 1)) {
+        Decision::Permit { witness, .. } => witness,
+        d => panic!("{who}: {d:?}"),
+    };
+    let before = g.state(2000);
+    let (kim, dee) = (witness(&before, "kim"), witness(&before, "dee"));
+    // While Kim's change waits at the door, her seat is taken away and she is seated again.
+    let removal = g.put(json!({"op":"retract","target":kims}), 2100, "ana");
+    for p in ["bo", "dee"] {
+        g.yes(&removal, 2101, p);
+    }
+    g.carried(seat(&curator, "kim"), 2200);
+    let after = g.state(3000);
+    // Kim holds the job again, by another seat: the witness her change was admitted on is gone, so the door sends
+    // nothing; Dee's is exactly what it was.
+    assert_ne!(witness(&after, "kim"), kim);
+    assert_eq!(witness(&after, "dee"), dee);
+    // In between, Kim held nothing.
+    assert_eq!(
+        reason(&group::check(
+            &g.state(2150),
+            &o,
+            &feature(member("kim"), &[], 1)
+        )),
+        Some(Reason::Withdrawn)
+    );
+}
+
+/// Close-tabs (house-review round 2): a procedure in force at t=1000; Ada files one typed ballot under it and Dee
+/// agrees. The third viewer is refused from the moment Dee's yes is recorded: nothing else is written, by anyone.
+#[test]
+fn close_tabs_an_ordinary_ballot_holds_from_the_last_yes_with_every_browser_closed() {
+    let mut g = Group::new(&["ada", "dee", "eve"]);
+    let two = Value::Limit(Limit {
+        thing: Some(films()),
+        at_once: core::num::NonZeroU16::new(2),
+        ..Limit::default()
+    });
+    let ballot = g.propose(two, 1100, "ada");
+    let s = g.state(1150);
+    let p = s.proposals.iter().find(|p| p.act == ballot).unwrap();
+    // One more yes, from either: the page says what is pending.
+    assert_eq!(
+        (p.state, p.needs.as_ref().map(|n| n.yeses)),
+        (State::Proposed, Some(1))
+    );
+    g.yes(&ballot, 1200, "dee");
+    let watch = Use {
+        who: member("eve"),
+        thing: films(),
+        jobs: vec![],
+        op: None,
+    };
+    let o = Offer {
+        thing: films(),
+        at_once: None,
+        guests: true,
+        ops: BTreeMap::new(),
+    };
+    let at_once = |at| match group::check(&g.state(at), &o, &watch) {
+        Decision::Permit { layers, .. } => layers.group.at_once.map(|n| n.get()),
+        d => panic!("{d:?}"),
+    };
+    // Before Dee's yes the group counts nobody; at its second, two at once: two already in, the third is refused.
+    assert_eq!(at_once(1199), None);
+    assert_eq!(at_once(1200), Some(2));
+    assert_eq!(at_once(9_999_999), Some(2));
+}
+
+#[test]
+fn acceptance_starts_a_seat_only_where_the_job_says_so() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let curator = Value::Job(Job {
+        thing: Some(films()),
+        name: "curator".into(),
+        may: ["feature".into()].into(),
+        starts: Starts::OnAcceptance,
+        takes: Takes::Held,
+    });
+    let job = g.carried(curator, 1100);
+    let kims = g.propose(seat(&job, "kim"), 1200, "ana");
+    // Kim accepts before the group agrees the seat: an acceptance of what was not yet hers counts for nothing.
+    g.put(json!({"op": ACCEPTS, "appointment": kims}), 1210, "kim");
+    g.yes(&kims, 1250, "bo");
+    let o = offer(films(), "days");
+    let u = feature(member("kim"), &[], 1);
+    assert_eq!(
+        reason(&group::check(&g.state(1300), &o, &u)),
+        Some(Reason::AwaitingAcceptance)
+    );
+    g.put(json!({"op": ACCEPTS, "appointment": kims}), 1400, "kim");
+    assert_eq!(reason(&group::check(&g.state(1500), &o, &u)), None);
+}
+
+/// Continuity beyond the tip: what was learned travels in and out of the pure fold, so a record that comes back with
+/// the same newest entries after a hole folds to the same state, and one rolled back reads as a gap across a restart.
+#[test]
+fn complete_hole_complete_and_a_rollback_remembered_across_a_restart() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    g.carried(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(2),
+            ..Limit::default()
+        }),
+        1100,
+    );
+    let whole = g.record();
+    let (first, learned) = group::fold(&whole, 2000, &Learned::default(), Caution::Light);
+    // A hole in Bo's chain is reported; the newest entries (the tips) are exactly as they were.
+    let mut holed = whole.clone();
+    holed
+        .gaps
+        .push(eudoxia_community::lend::house::RecordGap::SequenceHole {
+            actor: "bo-key".into(),
+            from: 1,
+            to: 1,
+        });
+    let tips = |r: &Record| {
+        r.entries
+            .iter()
+            .map(|e| (e.actor.clone(), e.seq, e.id.clone()))
+            .max()
+    };
+    assert_eq!(tips(&holed), tips(&whole));
+    let (paused, learned) = group::fold(&holed, 2000, &learned, Caution::Light);
+    assert_ne!(
+        paused.evidence, first.evidence,
+        "a cache keyed by the tip would serve the whole state"
+    );
+    assert!(
+        paused
+            .unknown
+            .iter()
+            .any(|u| u.reason == Reason::Incomplete)
+    );
+    let (again, learned) = group::fold(&whole, 2000, &learned, Caution::Light);
+    assert_eq!(again, first, "whole again, the same state");
+    // Restart: what was learned is written and read back whole; the record now comes back without Kim's newest.
+    let learned: Learned = serde_json::from_str(&serde_json::to_string(&learned).unwrap()).unwrap();
+    let mut rolled = whole.clone();
+    rolled.entries.pop();
+    let (s, _) = group::fold(&rolled, 2000, &learned, Caution::Light);
+    assert!(
+        s.unknown.iter().any(|u| u.reason == Reason::Incomplete),
+        "a rollback never reads whole"
+    );
+    // Without what was learned, the same shorter record would read whole: the pure Learned is what carries it.
+    let (s, _) = group::fold(&rolled, 2000, &Learned::default(), Caution::Light);
+    assert!(s.unknown.is_empty());
+}
+
+#[test]
+fn a_proposal_filed_before_its_scope_has_a_procedure_never_counts() {
+    let mut g = Group {
+        people: vec!["ana", "bo"],
+        acts: vec![],
+    };
+    let early = g.propose(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(1),
+            ..Limit::default()
+        }),
+        900,
+        "ana",
+    );
+    g.yes(&early, 901, "bo");
+    g.put(
+        json!({"op":"ratification","text":"Most of you agree.","rule":{"rule":"majority"}}),
+        1000,
+        "ana",
+    );
+    let s = g.state(2000);
+    let p = s.proposals.iter().find(|p| p.act == early).unwrap();
+    assert_eq!(p.state, State::NotInEffect(Why::NoProcedure));
+    // A setting placed in a scope with no procedure of its own waits for one, never borrowing the main one.
+    let text = Setting {
+        scope: Some("house.limits".into()),
+        value: Value::Limit(Limit {
+            at_once: core::num::NonZeroU16::new(1),
+            ..Limit::default()
+        }),
+    }
+    .text();
+    let scoped = g.put(json!({"op":"assert","text":text}), 2100, "ana");
+    g.yes(&scoped, 2101, "bo");
+    let s = g.state(3000);
+    assert_eq!(
+        s.proposals.iter().find(|p| p.act == scoped).unwrap().state,
+        State::NotInEffect(Why::NoProcedure)
+    );
+}
+
+#[test]
+fn the_json_wrapper_refuses_anything_not_exactly_a_call() {
+    let out: Json = serde_json::from_str(&group::group_json(r#"{"check":{"state":{}}}"#)).unwrap();
+    assert!(out.get("error").is_some());
+    let out: Json = serde_json::from_str(&group::group_json(
+        r#"{"fold":{"record":{"group":"g","app":"a","entries":[],"spans":[]},"at":5,"extra":1}}"#,
+    ))
+    .unwrap();
+    assert!(out.get("error").is_some());
+}
+
+/// Light caution, as the door's tests pin it: a group that never wrote rules stays open through a hole; once a writer
+/// of its rules is known (learned before, even if none of their entries is here now) the hole holds. Strict: always.
+#[test]
+fn a_hole_holds_once_the_group_has_written_rules_or_always_under_strict() {
+    let g = Group::new(&["ana", "bo"]);
+    let mut r = g.record();
+    r.entries.clear();
+    r.gaps
+        .push(eudoxia_community::lend::house::RecordGap::SequenceHole {
+            actor: "bo-key".into(),
+            from: 1,
+            to: 2,
+        });
+    let incomplete = |s: &GroupState| s.unknown.iter().any(|u| u.reason == Reason::Incomplete);
+    let (s, _) = group::fold(&r, 2000, &Learned::default(), Caution::Light);
+    assert!(!incomplete(&s), "never wrote rules: open");
+    let wrote = Learned {
+        writers: ["bo-key".to_string()].into(),
+        ..Learned::default()
+    };
+    let (s, _) = group::fold(&r, 2000, &wrote, Caution::Light);
+    assert!(incomplete(&s), "a known writer's hole");
+    let (s, _) = group::fold(&r, 2000, &Learned::default(), Caution::Strict);
+    assert!(incomplete(&s), "strict");
+}
+
+/// Narrowing comes from the types: two member lists in force meet as the people both name, never either.
+#[test]
+fn member_lists_in_force_meet_as_the_people_every_one_names() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let only = |names: &[&str]| {
+        Value::Limit(Limit {
+            thing: Some(films()),
+            members: Some(names.iter().map(|n| format!("{n}-key")).collect()),
+            ..Limit::default()
+        })
+    };
+    g.carried(only(&["ana", "bo"]), 1100);
+    g.carried(only(&["bo", "kim"]), 1200);
+    let s = g.state(2000);
+    let o = offer(films(), "days");
+    let watch = |who| Use {
+        who: member(who),
+        thing: films(),
+        jobs: vec![],
+        op: None,
+    };
+    assert_eq!(reason(&group::check(&s, &o, &watch("bo"))), None);
+    for who in ["ana", "kim"] {
+        assert_eq!(
+            reason(&group::check(&s, &o, &watch(who))),
+            Some(Reason::Members),
+            "{who}"
+        );
+    }
+}

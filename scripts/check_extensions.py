@@ -529,6 +529,39 @@ moved = [
 ]
 cases += [(f"record: {label}", name, needle, replacement, "conformance", read_back) for name, label, needle, replacement in moved]
 
+# The lean group engine (community/src/group/): each law and the fault that breaks it, caught by the frozen-input
+# comparison (dual_run), the engine's own stories (group) or Core RBAC (group_rbac).
+fold = "community/src/group/fold.rs"
+check = "community/src/group/check.rs"
+settings = "community/src/group/settings.rs"
+dual = "every_frozen_vector_answers_alike_through_fold_and_check"
+cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
+    ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "dual_run", dual),
+    ("a proposal filed before its scope had a procedure counts", fold, "Verdict::Ratified { since, .. } if since < t => Some(since),", "Verdict::Ratified { since, .. } => Some(since),", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
+    ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
+    ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "dual_run", dual),
+    ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "dual_run", dual),
+    ("an agreed removal ends nothing", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),", "group", "two_holders_one_seated_again_while_a_use_is_in_flight"),
+    ("a replacement leaves what it replaces in force", fold, ".map(|o| (o, Why::Superseded))", ".map(|o| (o, Why::Superseded)).filter(|_| false)", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("an acceptance from before the seat was agreed counts", fold, "a.actor == actor && since <= a.ts_unix && a.ts_unix <= at", "a.actor == actor && a.ts_unix <= at", "group", "acceptance_starts_a_seat_only_where_the_job_says_so"),
+    ("a writer's lost newest entry never a gap", fold, ".filter(|(_, (_, id))| !ids.contains(id))", ".filter(|(_, (_, id))| false && !ids.contains(id))", "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("a hole once rules are written holds nothing", fold, "let holds = !read.slice.complete && (caution == Caution::Strict || wrote);", "let holds = false && wrote;", "group", "a_hole_holds_once_the_group_has_written_rules_or_always_under_strict"),
+    ("the evidence leaves out the gaps", fold, "(ops, &record.spans, &record.gaps, &next, &record.app)", "(ops, &record.spans, &next, &record.app)", "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("the active set judged by its first job only", check, "for a in &use_.jobs {", "for a in use_.jobs.iter().take(1) {", "group", "the_active_set_is_judged_whole_before_any_grant"),
+    ("another member's seat holds the job", check, ".filter(|(_, m)| *m == k)", ".filter(|_| true)", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a together never required", check, ".filter(|x| x.jobs.contains(&j.name))", ".filter(|x| false && x.jobs.contains(&j.name))", "dual_run", dual),
+    ("holding enough where the job says each change names it", check, "let implied = j.takes == super::Takes::Held && held.len() == 1;", "let implied = held.len() == 1;", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a most in another unit read as this one", check, "|| most.is_some_and(|m| unit != Some(&m.unit))", "", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("the group's most read above the owner's", check, "owner.into_iter().chain(group_most).min()", "group_most.or(owner)", "dual_run", dual),
+    ("a guest let in where the group shuts guests out", check, "Who::Guest if !offer.guests || group.no_guests", "Who::Guest if !offer.guests", "dual_run", dual),
+    ("what can't be known answered anyway", check, "if let Some(reason) = shut {", "if let Some(reason) = shut.filter(|_| false) {", "dual_run", dual),
+    ("readings that differ answered as the first", check, "        Some(_) => Decision::Unknown {\n            reason: Reason::Unsure,\n        },", "        Some(d) => d.clone(),", "dual_run", dual),
+    ("a pin to a seat no longer held stands", check, ".ok_or(Reason::StaleActivation),", ".or_else(|| held.first().map(|s| alloc::vec![seated(s)])).ok_or(Reason::StaleActivation),", "dual_run", dual),
+    ("a seat from a replaced revision joins the new one", check, "    if mixed {", "    if false && mixed {", "dual_run", dual),
+    ("an unreadable setting in force ignored", check, "if v.settings.iter().any(unreadable) {", "if false && v.settings.iter().any(unreadable) {", "dual_run", dual),
+    ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
+]]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -561,7 +594,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "conformance", "core_rbac") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "conformance", "core_rbac", "dual_run", "group", "group_rbac") or name == "src/canon.rs" or test == canon_only
         # The chain's tests take canon through the community package's own dev-dependency on the kernel.
         features = [] if suite in ("chain", "members") else ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None

@@ -113,6 +113,12 @@ svrngs hands an app, who stood when as spans, and the gaps a carrier knows) once
 at a clock, with what the reader `Learned` before (each writer's newest entry,
 who wrote rules), into a `GroupState` and what to learn next; `layers` says the
 owner's layer and the group's for a thing; `check` answers one `Use`.
+`fold_kept` folds and keeps what it read (`Folded`); `advance` reads a record
+on from it where only entries of other apps were appended since (none
+correcting, none by an actor a gap names, none a lost newest entry back) and
+the clock is before its recheck, hashing only the new entries into the same
+evidence digest, and answers exactly as `fold` of the whole record would
+(`tests/group.rs`, every vector with entries appended); it declines the rest.
 
 `read_entries` turns the record into canon's acts by first key: membership
 becomes the group's grants; an entry speaks for its writer's first key, or, in

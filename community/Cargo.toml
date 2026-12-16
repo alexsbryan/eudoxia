@@ -11,7 +11,7 @@ description = "Eudoxia's community profile: one interpreter of group history, an
 
 [features]
 # The lean group engine (group: fold, layers, check), read by canon.
-canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution", "dep:serde_json"]
+canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution", "dep:serde_json", "dep:sha2"]
 
 [dependencies]
 eudoxia = { path = "..", default-features = false }
@@ -19,6 +19,8 @@ serde = { version = "1", default-features = false, features = ["derive", "alloc"
 canon-core = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d", optional = true }
 canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "a015c5fa8c60dfd0ad6f4810605fd7e14f223c0d", optional = true }
 serde_json = { version = "1", default-features = false, features = ["alloc"], optional = true }
+# A record's evidence digest run one entry at a time (group::advance), the hash canon-core's digest_hex runs.
+sha2 = { version = "0.10", default-features = false, optional = true }
 
 [dev-dependencies]
 eudoxia = { path = "..", features = ["canon"] }

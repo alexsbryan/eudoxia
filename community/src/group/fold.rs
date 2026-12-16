@@ -17,6 +17,7 @@ use canon_core::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
+use sha2::{Digest, Sha256};
 
 /// The scope every member holds a say in, as a carrier states membership.
 const MEMBERS: &str = "house";
@@ -49,23 +50,161 @@ impl Learned {
             _ => None,
         });
         let ids: BTreeSet<&String> = entries.iter().map(|e| &e.id).chain(refused).collect();
-        let lost: BTreeMap<String, u64> = (self.heads.iter())
+        let lost: BTreeMap<String, (u64, String)> = (self.heads.iter())
             .filter(|(_, (_, id))| !ids.contains(id))
-            .map(|(a, (seq, _))| (a.clone(), *seq))
+            .map(|(a, head)| (a.clone(), head.clone()))
             .collect();
         let mut gaps = held.to_vec();
-        for (actor, &seq) in &lost {
+        for (actor, &(seq, _)) in &lost {
             let (actor, from, to) = (actor.clone(), seq, seq);
             gaps.push(RecordGap::SequenceHole { actor, from, to });
         }
-        for e in entries.iter().filter(|e| !lost.contains_key(&e.actor)) {
+        self.went_on(entries.iter().filter(|e| !lost.contains_key(&e.actor)));
+        gaps
+    }
+
+    /// Each of `entries` its writer's newest where it comes after what was learned: the one step [`fold`] and
+    /// [`advance`] both take.
+    fn went_on<'a>(&mut self, entries: impl Iterator<Item = &'a Entry>) {
+        for e in entries {
             let head = self.heads.get(&e.actor);
             if head.is_none_or(|(s, i)| (e.seq, &e.id) > (*s, i)) {
                 self.heads.insert(e.actor.clone(), (e.seq, e.id.clone()));
             }
         }
-        gaps
     }
+}
+
+/// How many places in the digest [`Seen`] keeps besides the first of the [`plain`] entries ending the record read, so one
+/// differing only after a place is hashed again from there.
+const MARKS: usize = 16;
+
+/// A record's evidence digest: the record, with the gaps read, and what was learned, laid out as
+/// `serde_json::to_vec(&(&record, &next))` lays them, the entries hashed one at a time so a longer record goes on
+/// from a shorter, from the nearest place kept before where it differs.
+#[derive(Debug, Clone)]
+struct Seen {
+    hash: Sha256,
+    entries: usize,
+    /// The digest after so many entries: where the [`plain`] entries ending the record read begin, then the latest few.
+    marks: Vec<(usize, Sha256)>,
+}
+
+impl Seen {
+    /// The digest begun: up to the first entry.
+    fn open(record: &Record) -> Self {
+        let mut hash = Sha256::new();
+        let json = |v: &str| serde_json::to_vec(v).expect("a string serializes");
+        hash.update(br#"[{"group":"#);
+        hash.update(json(&record.group));
+        hash.update(br#","app":"#);
+        hash.update(json(&record.app));
+        hash.update(br#","entries":["#);
+        Self {
+            hash,
+            entries: 0,
+            marks: Vec::new(),
+        }
+    }
+
+    /// `entries` hashed after those before.
+    fn add<'a>(&mut self, entries: impl Iterator<Item = &'a Entry>) {
+        for e in entries {
+            if self.entries > 0 {
+                self.hash.update(b",");
+            }
+            let bytes = serde_json::to_vec(e).expect("an entry serializes");
+            self.hash.update(bytes);
+            self.entries += 1;
+        }
+    }
+
+    /// This place kept: the first kept always, then only the latest [`MARKS`].
+    fn mark(&mut self) {
+        if self.marks.len() > MARKS {
+            self.marks.remove(1);
+        }
+        self.marks.push((self.entries, self.hash.clone()));
+    }
+
+    /// Back to the latest place kept at or before entry `at`, if any is.
+    fn back_to(&mut self, at: usize) -> bool {
+        let Some((n, hash)) = self.marks.iter().rev().find(|(n, _)| *n <= at).cloned() else {
+            return false;
+        };
+        self.marks.retain(|(m, _)| *m <= n);
+        (self.entries, self.hash) = (n, hash);
+        true
+    }
+
+    /// The digest, closed with `spans`, the `gaps` read and what was `next` learned; the entries so far kept open.
+    fn close(&self, spans: &[super::Span], gaps: &[RecordGap], next: &Learned) -> String {
+        let mut hash = self.hash.clone();
+        hash.update(br#"],"spans":"#);
+        hash.update(serde_json::to_vec(spans).expect("spans serialize"));
+        hash.update(br#","gaps":"#);
+        hash.update(serde_json::to_vec(gaps).expect("gaps serialize"));
+        hash.update(b"},");
+        hash.update(serde_json::to_vec(next).expect("what was learned serializes"));
+        hash.update(b"]");
+        hash.finalize()
+            .iter()
+            .map(|b| alloc::format!("{b:02x}"))
+            .collect()
+    }
+}
+
+/// What a fold read, kept by its reader so a record that later differs only in entries of other apps at its end is
+/// read on from it ([`advance`]), not again whole.
+#[derive(Debug, Clone)]
+pub struct Folded {
+    state: GroupState,
+    next: Learned,
+    /// The record's own spans and gaps, as read.
+    spans: Vec<super::Span>,
+    held: Vec<RecordGap>,
+    /// The gaps read: the record's, then a hole for each writer whose newest entry learned is gone.
+    gaps: Vec<RecordGap>,
+    /// Every actor a gap read names, a writer whose newest entry is gone among them: an entry of theirs changes what
+    /// is read.
+    named: BTreeSet<String>,
+    seen: Seen,
+}
+
+/// Whether `e` changes nothing a fold reads but the evidence and its writer's newest entry: a line of another app than
+/// `app`, no correction, by no actor a gap names (`named`: a writer whose newest entry is gone is one).
+fn plain(e: &Entry, app: &str, named: &BTreeSet<String>) -> bool {
+    !super::rules(e, app) && e.corrects.is_none() && !named.contains(&e.actor)
+}
+
+/// `record` read on from `folded` at `at`, on what was `learned`: where it holds what `folded` read before entry `from`
+/// and only [`plain`] entries from there, and `folded` kept a place in its digest among plain ones at or before it, the
+/// same evidence read at `at`. Equal to [`fold`] of the whole record wherever it answers; none where it can't.
+pub fn advance(
+    folded: &mut Folded,
+    record: &Record,
+    (from, at): (usize, i64),
+    learned: &Learned,
+) -> Option<(GroupState, Learned)> {
+    let state = &folded.state;
+    let fresh = state.at <= at && state.recheck.is_none_or(|r| at < r);
+    let same =
+        folded.next == *learned && folded.spans == record.spans && folded.held == record.gaps;
+    let after = from <= folded.seen.entries;
+    let new = record.entries.get(from..)?;
+    if !(fresh && same && after && new.iter().all(|e| plain(e, &record.app, &folded.named))) {
+        return None;
+    }
+    if !folded.seen.back_to(from) {
+        return None;
+    }
+    let again = &record.entries[folded.seen.entries..];
+    folded.next.went_on(again.iter());
+    folded.seen.add(again.iter());
+    folded.seen.mark();
+    folded.state.evidence = folded.seen.close(&record.spans, &folded.gaps, &folded.next);
+    folded.state.at = at;
+    Some((folded.state.clone(), folded.next.clone()))
 }
 
 /// `record` read at `at` on what was `learned`: the state, and what to learn next. Pure: nothing is written here.
@@ -75,6 +214,18 @@ pub fn fold(
     learned: &Learned,
     caution: Caution,
 ) -> (GroupState, Learned) {
+    let (state, next, _) = fold_kept(record, at, learned, caution);
+    (state, next)
+}
+
+/// [`fold`], and what it read kept, for [`advance`] to go on from.
+pub fn fold_kept(
+    record: &Record,
+    at: i64,
+    learned: &Learned,
+    caution: Caution,
+) -> (GroupState, Learned, Folded) {
+    let (spans, held) = (record.spans.clone(), record.gaps.clone());
     let mut next = learned.clone();
     let gaps = next.regressed(&record.entries, &record.gaps);
     let record = Record {
@@ -99,8 +250,23 @@ pub fn fold(
         });
     }
     // Every entry whole, not only its id: the same id saying something else is other evidence.
-    let seen = serde_json::to_vec(&(&record, &next)).expect("evidence serializes");
-    state.evidence = hex(&seen);
+    let actor = |g: &RecordGap| match g {
+        RecordGap::SequenceHole { actor, .. }
+        | RecordGap::WrongPrevious { actor, .. }
+        | RecordGap::SequenceFork { actor, .. }
+        | RecordGap::Refused { actor, .. } => actor.clone(),
+    };
+    let named: BTreeSet<String> = record.gaps.iter().map(actor).collect();
+    let tail = (record.entries.iter().rev())
+        .take_while(|e| plain(e, &record.app, &named))
+        .count();
+    let first_plain = record.entries.len() - tail;
+    let mut seen = Seen::open(&record);
+    seen.add(record.entries[..first_plain].iter());
+    seen.mark();
+    seen.add(record.entries[first_plain..].iter());
+    seen.mark();
+    state.evidence = seen.close(&record.spans, &record.gaps, &next);
     state.whose = read.whose;
     // Whose computer wrote each act, where its entry was written there for someone else.
     let entries: BTreeMap<&str, &Entry> = (record.entries.iter())
@@ -130,7 +296,16 @@ pub fn fold(
             a.via = via.get(&a.act).cloned();
         }
     }
-    (state, next)
+    let folded = Folded {
+        state: state.clone(),
+        next: next.clone(),
+        spans,
+        held,
+        gaps: record.gaps,
+        named,
+        seen,
+    };
+    (state, next, folded)
 }
 
 /// The state of a record already read as canon's acts: one reading per way its unsure entries read.

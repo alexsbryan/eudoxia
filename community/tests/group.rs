@@ -1136,3 +1136,177 @@ fn a_groups_record_reads_as_svrngs_read_it() {
         assert_eq!(read, case["answer"], "{}", case["name"]);
     }
 }
+
+/// What a vector folds: its record, when, on what was learned, under what caution.
+fn fold_input(v: &Json) -> (Record, i64, Learned, Caution) {
+    let fold = &v["input"]["fold"];
+    let at = fold["at"].as_i64().unwrap();
+    let record = serde_json::from_value(fold["record"].clone()).unwrap();
+    let learned = serde_json::from_value(fold["learned"].clone()).unwrap();
+    (
+        record,
+        at,
+        learned,
+        serde_json::from_value(fold["caution"].clone()).unwrap(),
+    )
+}
+
+/// One more entry for `record` by `actor`, its next place in their chain, saying `payload` or correcting `corrects`.
+fn appended(
+    record: &Record,
+    actor: &str,
+    (payload, corrects): (Option<Json>, Option<String>),
+) -> Entry {
+    let seq = (record.entries.iter())
+        .filter(|e| e.actor == actor)
+        .map(|e| e.seq + 1)
+        .max()
+        .unwrap_or(1);
+    let n = record.entries.len();
+    Entry {
+        id: format!("{:064x}", 0xadd0_0000_u64 + n as u64),
+        actor: actor.into(),
+        person: actor.into(),
+        person_key: Some(actor.into()),
+        seq,
+        ts_unix: record.entries.last().map_or(1000, |e| e.ts_unix),
+        corrects,
+        voided: false,
+        payload,
+        on_behalf_of: None,
+    }
+}
+
+/// advance: every vector's record, entries appended one at a time (a chat line by a writer, by someone new, by one a
+/// gap names, a correction, a rule's line, a lost newest entry come back) and read again later, answers exactly as
+/// the whole record folded anew wherever advance answers; it declines the rest. Planted: each condition it reads on.
+#[test]
+fn a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew() {
+    let file = vectors("group.json");
+    let (mut carried, mut declined) = (0, 0);
+    for v in file["vectors"].as_array().unwrap() {
+        let (mut record, at, learned, caution) = fold_input(v);
+        let (_, mut now, mut folded) = group::fold_kept(&record, at, &learned, caution);
+        let chat = || Some(json!({"kind": "chat/said", "app": "chat", "text": "hi"}));
+        let first = record
+            .entries
+            .first()
+            .map(|e| (e.actor.clone(), e.id.clone()));
+        let named = (record.gaps.first()).map(|g| {
+            serde_json::to_value(g).unwrap()["actor"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        });
+        let lost = learned
+            .heads
+            .iter()
+            .find(|(_, (_, id))| record.entries.iter().all(|e| &e.id != id));
+        let mut steps: Vec<(Entry, i64, bool)> = Vec::new();
+        let mut push = |_: &Record, e: Entry, at: i64| steps.push((e, at, false));
+        let writer = first
+            .as_ref()
+            .map_or("ana-key".to_string(), |(a, _)| a.clone());
+        push(&record, appended(&record, &writer, (chat(), None)), at);
+        push(
+            &record,
+            appended(&record, "newcomer-key", (chat(), None)),
+            at + 1,
+        );
+        if let Some(actor) = &named {
+            push(&record, appended(&record, actor, (chat(), None)), at + 1);
+        }
+        if let Some((_, id)) = &first {
+            push(
+                &record,
+                appended(&record, &writer, (None, Some(id.clone()))),
+                at + 1,
+            );
+        }
+        let rule = json!({"kind": "act", "app": record.app, "refs": 2, "act": {"op": "assert", "text": "x"}});
+        push(
+            &record,
+            appended(&record, &writer, (Some(rule), None)),
+            at + 1,
+        );
+        if let Some((actor, (seq, id))) = lost {
+            let mut back = appended(&record, actor, (chat(), None));
+            (back.seq, back.id) = (*seq, id.clone());
+            push(&record, back, at + 1);
+        }
+        let late = folded_recheck(&record, at, &learned, caution).unwrap_or(at + 2);
+        push(
+            &record,
+            appended(&record, "newcomer-key", (chat(), None)),
+            late,
+        );
+        // Lines of one second sorted in among those before: each placed before the last.
+        for by in ["newcomer-key", "other-key"] {
+            steps.push((appended(&record, by, (chat(), None)), late, true));
+        }
+        for (n, (mut e, when, before)) in steps.into_iter().enumerate() {
+            if record.entries.iter().any(|x| x.id == e.id) {
+                e.id = format!("{:064x}", 0xbeef_0000_u64 + n as u64);
+            }
+            let from = record.entries.len() - usize::from(before && !record.entries.is_empty());
+            record.entries.insert(from, e);
+            let whole = group::fold(&record, when, &now, caution);
+            // Asked to go on from past an entry it never read: never.
+            let past = (from + 1, when);
+            let mut kept = folded.clone();
+            if from < record.entries.len() && !before {
+                assert_eq!(
+                    group::advance(&mut kept, &record, past, &now),
+                    None,
+                    "{}: step {n}",
+                    v["name"]
+                );
+            }
+            match group::advance(&mut folded, &record, (from, when), &now) {
+                Some(got) => {
+                    assert_eq!(got, whole, "{}: step {n} read on", v["name"]);
+                    carried += 1;
+                }
+                None => {
+                    folded = group::fold_kept(&record, when, &now, caution).2;
+                    declined += 1;
+                }
+            }
+            now = whole.1;
+        }
+    }
+    assert!(
+        carried > 400 && declined > 400,
+        "carried {carried}, declined {declined}"
+    );
+}
+
+/// When `record` read at `at` on `learned` can next read otherwise, if ever.
+fn folded_recheck(record: &Record, at: i64, learned: &Learned, caution: Caution) -> Option<i64> {
+    group::fold(record, at, learned, caution).0.recheck
+}
+
+/// The evidence digest is the record with the gaps read and what was learned, as one JSON: where no newest entry
+/// learned is gone, the record's own gaps are those read. Planted: an entry hashed by its id alone.
+#[test]
+fn the_evidence_is_the_record_and_what_was_learned_as_one_json() {
+    let file = vectors("group.json");
+    let mut n = 0;
+    for v in file["vectors"].as_array().unwrap() {
+        let (record, at, learned, caution) = fold_input(v);
+        let ids: Vec<&String> = record.entries.iter().map(|e| &e.id).collect();
+        if !learned.heads.values().all(|(_, id)| ids.contains(&id)) {
+            continue;
+        }
+        let (state, next) = group::fold(&record, at, &learned, caution);
+        let seen = serde_json::to_vec(&(&record, &next)).unwrap();
+        assert_eq!(
+            state.evidence,
+            canon_core::id::digest_hex(&seen),
+            "{}",
+            v["name"]
+        );
+        n += 1;
+    }
+    assert!(n > 300, "{n}");
+}

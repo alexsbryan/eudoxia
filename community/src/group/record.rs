@@ -275,7 +275,7 @@ struct Kept {
 }
 
 /// Whether `e` is a House rules entry: its payload's `app`. Its kind is checked as it is counted.
-fn rules(e: &Entry, app: &str) -> bool {
+pub(crate) fn rules(e: &Entry, app: &str) -> bool {
     (e.payload.as_ref()).is_some_and(|p| p.get("app").and_then(Value::as_str) == Some(app))
 }
 

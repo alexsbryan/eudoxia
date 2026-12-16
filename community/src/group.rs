@@ -18,7 +18,7 @@ mod fold;
 mod record;
 pub mod settings;
 pub use check::{check, layers};
-pub use fold::{Caution, Learned, fold, fold_slice};
+pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice};
 pub use record::*;
 pub use settings::*;
 

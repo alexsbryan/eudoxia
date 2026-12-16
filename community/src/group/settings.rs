@@ -4,9 +4,11 @@
 //!
 //! **Defaults** are the least friction that still never grants what an agreed setting withholds, and each is the
 //! `#[default]` of its own type here, nowhere else: a setting decided by the group's main procedure
-//! ([`Setting::scope`] none), a job held is a job taken up ([`Takes::Held`]), a seat counts once agreed
-//! ([`Starts::OnDecision`]), and any one job keeping an operation grants it (no [`Value::Together`]). A group opts
-//! into more by writing it, and back out by replacing it.
+//! ([`Setting::scope`] none), a job taken up by naming it with each request ([`Takes::Named`]: the app names it with
+//! each command, so the person does nothing more, and an ordinary action never uses a job's authority unasked), a
+//! seat counts once agreed ([`Starts::OnDecision`]), and any one job keeping an operation grants it (no
+//! [`Value::Together`]). A group opts into more, or into holding being enough, by writing it, and back out by
+//! replacing it.
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     string::String,
@@ -105,9 +107,9 @@ pub enum Starts {
 #[serde(rename_all = "snake_case")]
 pub enum Takes {
     /// Holding it by one seat is enough; naming it still works.
-    #[default]
     Held,
     /// Each request names it.
+    #[default]
     Named,
 }
 

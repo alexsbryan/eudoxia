@@ -661,3 +661,30 @@ fn member_lists_in_force_meet_as_the_people_every_one_names() {
         );
     }
 }
+
+/// A job written without `takes` is named with each request: holding it alone never lets an ordinary action through.
+#[test]
+fn a_job_written_without_takes_is_named_with_each_request() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let value: Value = serde_json::from_value(
+        json!({"job": {"thing": films(), "name": "curator", "may": ["feature"]}}),
+    )
+    .unwrap();
+    let curator = g.carried(value, 1100);
+    g.carried(seat(&curator, "kim"), 1200);
+    let s = g.state(2000);
+    let o = offer(films(), "days");
+    let unnamed = feature(member("kim"), &[], 1);
+    assert_eq!(
+        reason(&group::check(&s, &o, &unnamed)),
+        Some(Reason::NotActivated)
+    );
+    assert_eq!(
+        reason(&group::check(
+            &s,
+            &o,
+            &feature(member("kim"), &["curator"], 1)
+        )),
+        None
+    );
+}

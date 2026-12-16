@@ -46,3 +46,20 @@ export function bindRecord(exports) {
     return answer.ok;
   };
 }
+
+// The lean engine (src/lib.rs `group_*`): `{fold: {record, at, learned, caution}}` to `{state, learned}`,
+// `{layers: {state, offer}}` to the two layers, `{check: {state, offer, use}}` to the decision. The answer's `ok`, or
+// eudoxia's refusal thrown, never defaulted.
+export function bindGroup(exports) {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  return function group(request) {
+    const bytes = enc.encode(JSON.stringify(request));
+    const at = exports.group_input(bytes.length);
+    new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
+    const len = exports.group_call();
+    const answer = JSON.parse(dec.decode(new Uint8Array(exports.memory.buffer, exports.group_output(), len)));
+    if ('error' in answer) throw new Error(`group: ${answer.error}`);
+    return answer.ok;
+  };
+}

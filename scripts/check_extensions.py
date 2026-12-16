@@ -565,6 +565,12 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
     ("a yes taken back still counted", fold, "        .filter(|a| !early(a))\n        .cloned()", "        .filter(|a| !early(a))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n        .cloned()", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
     ("a proposal's own record left without the undoings of its answers", fold, "            .chain(undoings)\n", "            .chain(Vec::<&Act>::new())\n", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("whose computer wrote an answer not said", fold, "a.via = via.get(&a.act).cloned();", "a.via = None;", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a rule in prose said without whom it waits on", fold, "decider.pending(&mut out, (a, scope), rule, &electorate, &answers);", "let _ = (rule, &electorate);", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a change of how the group decides left out", fold, "ActKind::Ratification { .. } => {", "ActKind::Ratification { .. } if false => {", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("an answer said without its reason", fold, "because: s.position.because.clone(),", "because: String::new(),", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 

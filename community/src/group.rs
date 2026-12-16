@@ -76,11 +76,21 @@ pub struct Unknown {
     pub reason: Reason,
 }
 
-/// One proposal, a setting's or prose, or a removal of a setting, as the record holds it now.
+/// One proposal as the record holds it now: a setting, a removal of one, a rule in prose, or a change of how the group
+/// decides ([`Adopts`]). Each is decided by canon, waits on whom it names, and carries every answer canon counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proposal {
     pub act: String,
     pub by: Option<String>,
+    /// Whose computer wrote it, by first key, where it was written there for `by`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    /// Its words as written (a setting's carry its value); none for a removal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// For a change of how the group decides: what it would adopt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopts: Option<Adopts>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<Setting>,
     /// The setting a removal takes away.
@@ -100,6 +110,28 @@ pub struct Proposal {
     pub refused: Option<Refusal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced_by: Option<String>,
+    /// Each answer canon counts, in the order written: one taken back, or dated at or before it, is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<Answer>,
+}
+
+/// A change of how the group decides: the procedure, for the scope it names (none: the group's main one).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Adopts {
+    pub scope: Option<String>,
+    pub procedure: Procedure,
+}
+
+/// One answer to a proposal: a yes, or a no with its reason, by first key, and whose computer wrote it for them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answer {
+    pub act: String,
+    pub by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    pub agrees: bool,
+    pub because: String,
+    pub at: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

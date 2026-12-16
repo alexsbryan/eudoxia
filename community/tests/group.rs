@@ -964,3 +964,123 @@ fn evidence_covers_each_entry_s_content_not_only_its_id() {
     );
     assert_ne!(fold(&tampered).evidence, fold(&record).evidence);
 }
+/// Everything the Group rules page shows is in the state, so it makes no other call: each change of how the group
+/// decides and each rule in prose as a proposal beside the settings, each with whom it waits on and whose yes carries
+/// it, and each answer canon counts with its words and writer, and whose computer wrote it for them.
+#[test]
+fn the_state_holds_every_proposal_and_answer_the_page_shows() {
+    let mut g = Group::new(&["ana", "bo", "cy", "dee"]);
+    let prose = g.put(
+        json!({"op":"assert","text":"Quiet after ten."}),
+        1100,
+        "ana",
+    );
+    g.yes(&prose, 1200, "bo");
+    g.put(
+        json!({"op":"position","about":prose,"pull":"against","because":"Too early."}),
+        1210,
+        "cy",
+    );
+    let change = g.put(
+        json!({"op":"ratification","text":"Anyone proposes.","rule":{"rule":"consent","days":2}}),
+        1300,
+        "bo",
+    );
+    g.yes(&change, 1310, "ana");
+    let mut record = g.record();
+    // Cy's objection, written on Dee's computer for Cy.
+    let through = &mut record.entries[3];
+    through.actor = "dee-key".into();
+    through.person = "dee".into();
+    through.person_key = Some("dee-key".into());
+    through.on_behalf_of = Some("cy".into());
+    let (state, _) = group::fold(&record, 1400, &Learned::default(), Caution::Light);
+    let state = serde_json::to_value(&state).unwrap();
+    let find = |id: &str| {
+        (state["proposals"].as_array().unwrap().iter())
+            .find(|p| p["act"] == id)
+            .cloned()
+            .unwrap_or_else(|| panic!("{id} in {state:#}"))
+    };
+    let p = find(&prose);
+    assert_eq!(p["text"], "Quiet after ten.");
+    assert_eq!(p["state"], json!({"state": "proposed"}));
+    assert_eq!(p["electorate"], json!(keys(&["ana", "bo", "cy", "dee"])));
+    assert_eq!(p["unanswered"], json!(keys(&["dee"])));
+    assert_eq!(p["needs"], json!({"yeses": 1, "from": keys(&["dee"])}));
+    let answers = p["answers"].as_array().unwrap();
+    assert_eq!(answers.len(), 2, "{p:#}");
+    assert_eq!(
+        (&answers[0]["by"], &answers[0]["agrees"], &answers[0]["via"]),
+        (&json!("bo-key"), &json!(true), &Json::Null)
+    );
+    assert_eq!(
+        (
+            &answers[1]["by"],
+            &answers[1]["agrees"],
+            &answers[1]["because"],
+            &answers[1]["via"]
+        ),
+        (
+            &json!("cy-key"),
+            &json!(false),
+            &json!("Too early."),
+            &json!("dee-key")
+        )
+    );
+    let c = find(&change);
+    assert_eq!(c["text"], "Anyone proposes.");
+    assert_eq!(
+        c["adopts"],
+        json!({"scope": null, "procedure": {"rule": "consent", "days": 2}})
+    );
+    assert_eq!(c["state"], json!({"state": "proposed"}));
+    assert_eq!(c["by"], "bo-key");
+    assert_eq!(c["unanswered"], json!(keys(&["cy", "dee"])));
+    assert_eq!(c["answers"][0]["by"], "ana-key");
+    let founding = find(g.acts[0].id.as_str());
+    assert_eq!(founding["adopts"]["procedure"], json!({"rule": "majority"}));
+    assert_eq!(founding["state"], json!({"state": "agreed"}));
+}
+
+/// An answer the record's readings tell apart (an entry that could be either of two acts) leaves the proposal as every
+/// reading holds it: still waiting where all say so, with only the answers every reading holds.
+#[test]
+fn an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it() {
+    let mut g = Group::new(&["ana", "bo", "cy", "dee"]);
+    let id = g.propose(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(2),
+            ..Limit::default()
+        }),
+        1100,
+        "ana",
+    );
+    let yes = |at| {
+        act(
+            json!({"op":"position","about":id,"pull":"toward","because":""}),
+            at,
+            "bo",
+        )
+    };
+    let mut slice = Slice {
+        members: g.members(),
+        acts: g.acts.clone(),
+        complete: true,
+        unsure: vec![vec![yes(1200), yes(1201)]],
+    };
+    let state = group::fold_slice(&slice, 1400);
+    let p = state.proposals.iter().find(|p| p.act == id).unwrap();
+    assert_eq!(
+        (p.state, p.unanswered.clone()),
+        (State::Proposed, keys(&["cy", "dee"]))
+    );
+    assert!(p.answers.is_empty(), "{:?}", p.answers);
+    // Told whole, the answer is said.
+    slice.unsure.clear();
+    slice.acts.push(yes(1200));
+    let state = group::fold_slice(&slice, 1400);
+    let p = state.proposals.iter().find(|p| p.act == id).unwrap();
+    assert_eq!(p.answers.len(), 1);
+}

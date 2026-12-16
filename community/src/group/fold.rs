@@ -297,10 +297,13 @@ pub fn fold_kept(
     }
     let gaps = next.regressed(&entries, &record.gaps);
     next.forked(&entries, &gaps);
+    // Field by field: `..record.clone()` would copy every entry only to drop them.
     let record = Record {
+        group: record.group.clone(),
+        app: record.app.clone(),
+        spans: record.spans.clone(),
         gaps,
         entries,
-        ..record.clone()
     };
     let room = Scope::new(MEMBERS).expect("a scope");
     let read = read_entries(&record, &room);

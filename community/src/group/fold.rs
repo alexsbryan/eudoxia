@@ -97,11 +97,8 @@ pub fn fold(
             reason: Reason::Incomplete,
         });
     }
-    let ops: Vec<(&str, bool)> = (record.entries.iter())
-        .map(|e| (e.id.as_str(), e.voided))
-        .collect();
-    let seen = serde_json::to_vec(&(ops, &record.spans, &record.gaps, &next, &record.app))
-        .expect("evidence serializes");
+    // Every entry whole, not only its id: the same id saying something else is other evidence.
+    let seen = serde_json::to_vec(&(&record, &next)).expect("evidence serializes");
     state.evidence = hex(&seen);
     state.whose = read.whose;
     (state, next)

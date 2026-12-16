@@ -927,3 +927,40 @@ fn a_busy_record_of_four_thousand_entries_folds_in_under_300_ms() {
     assert!(agreed > 1_000);
     assert!(took < std::time::Duration::from_millis(300), "{took:?}");
 }
+
+/// The evidence digest covers what each entry says, not only its id: an entry altered under the same id (a carrier's
+/// bug, or a copy tampered with) reads as other evidence, so a state cached by it is never reused for it.
+#[test]
+fn evidence_covers_each_entry_s_content_not_only_its_id() {
+    let mut g = Group::new(&["ana", "bo"]);
+    g.propose(
+        Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(2),
+            ..Limit::default()
+        }),
+        1100,
+        "ana",
+    );
+    let record = g.record();
+    let fold = |r: &Record| group::fold(r, 1400, &Learned::default(), Caution::Light).0;
+    assert_eq!(fold(&record).evidence, fold(&record.clone()).evidence);
+    let mut tampered = record.clone();
+    let last = tampered.entries.last_mut().unwrap();
+    let text = Setting {
+        scope: None,
+        value: Value::Limit(Limit {
+            thing: Some(films()),
+            at_once: core::num::NonZeroU16::new(9),
+            ..Limit::default()
+        }),
+    }
+    .text();
+    last.payload =
+        Some(json!({"app":"group-rules","kind":"act","act":{"op":"assert","text":text},"refs":2}));
+    assert_eq!(
+        tampered.entries.last().unwrap().id,
+        record.entries.last().unwrap().id
+    );
+    assert_ne!(fold(&tampered).evidence, fold(&record).evidence);
+}

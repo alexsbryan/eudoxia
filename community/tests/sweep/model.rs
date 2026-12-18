@@ -19,7 +19,15 @@
 //!   two answer a use differently, the use can't be judged;
 //! - a guest uses a thing only where its lender welcomes guests and no group on its path agreed none;
 //! - at most so many at once: the lender's counts everyone using it, a group's its own people, each with this use;
-//!   a count the door did not say can't be judged, never taken as none.
+//!   a count the door did not say can't be judged, never taken as none;
+//! - a group's limit binds only as the door is told: each part of the kinds it names, every part of the limits it
+//!   names; a limit that can't be read has no kind, so it binds wherever any kind does. Told nothing, the group's
+//!   say can't be judged;
+//! - svrngs's choice, one way of telling it: a group's door and turns bind always (no guests; how many at once,
+//!   when a guest asks). What makes the lender's offer smaller for the group's own members (at once for members,
+//!   only these members, a most) binds only on the lender's yes: that kind handed to the group on the lend's row,
+//!   or their own yes to that limit, tied to their own key: they put it, or their latest answer to it, given after it
+//!   was put and by the moment asked and not taken back, is yes. Anyone else's yes is not theirs.
 use super::story::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -357,8 +365,9 @@ impl<'h> Reading<'h> {
         }
     }
 
-    /// Each term in force at the moment read: agreed, and not ended by an agreed withdrawal or replacement.
-    fn in_force(&self) -> Vec<&Term> {
+    /// Each term in force at the moment read, by its label: agreed, and not ended by an agreed withdrawal or
+    /// replacement.
+    fn in_force(&self) -> Vec<(&str, &Term)> {
         let ended: BTreeSet<&str> = (self.puts.iter())
             .filter(|p| matches!(self.fates.get(&p.label), Some(Fate::Agreed(_))))
             .filter_map(|p| match &p.what {
@@ -370,10 +379,93 @@ impl<'h> Reading<'h> {
             .filter(|p| matches!(self.fates.get(&p.label), Some(Fate::Agreed(_))))
             .filter(|p| !ended.contains(p.label.as_str()))
             .filter_map(|p| match &p.what {
-                What::Term(t) | What::Replace(_, t) => Some(t),
+                What::Term(t) | What::Replace(_, t) => Some((p.label.as_str(), t)),
                 _ => None,
             })
             .collect()
+    }
+}
+
+/// What the group's layer binds on `ask`: each kind, and each limit by label; none where the door was told nothing.
+pub type Bound = (BTreeSet<Kind>, BTreeSet<String>);
+
+/// Whether `lender` said yes to `label` by `at`, in their own name: they put it, or their latest answer to it, given
+/// after it was put and not taken back by then, is yes.
+fn lenders_yes(h: &History, lender: &str, label: &str, at: i64) -> bool {
+    let mut filed = None;
+    for e in &h.events {
+        match e {
+            Event::Propose { label: l, by, .. } | Event::Replace { label: l, by, .. }
+                if l == label =>
+            {
+                if whom(by, &e.writer()) == (lender.to_string(), true) {
+                    return true;
+                }
+                filed = Some(e.at());
+            }
+            _ => {}
+        }
+    }
+    let Some(filed) = filed else {
+        return false;
+    };
+    let mut latest: Option<(i64, bool)> = None;
+    for e in &h.events {
+        let Event::Answer {
+            label: id,
+            to,
+            by,
+            writer,
+            at: t,
+            yes,
+            ..
+        } = e
+        else {
+            continue;
+        };
+        let taken = (h.events.iter()).any(
+            |x| matches!(x, Event::TakeBack { answer, at: b, .. } if answer == id && *b <= at),
+        );
+        let own = whom(by, writer) == (lender.to_string(), true);
+        if to == label
+            && own
+            && filed < *t
+            && *t <= at
+            && !taken
+            && latest.is_none_or(|(l, _)| l < *t)
+        {
+            latest = Some((*t, *yes));
+        }
+    }
+    latest.is_some_and(|(_, yes)| yes)
+}
+
+/// What the door is told the group's layer binds on `ask` in `h`: as stated, or svrngs's choice read from `h`.
+pub fn bound(h: &History, lent: &Lent, ask: &Ask) -> Option<Bound> {
+    match &ask.binds {
+        Binds::Unsaid => None,
+        Binds::Stated { kinds, labels } => Some((kinds.clone(), labels.clone())),
+        Binds::Svrngs { handed } => {
+            let mut kinds: BTreeSet<Kind> = [Kind::NoGuests].into();
+            if ask.guest {
+                kinds.insert(Kind::AtOnce);
+            }
+            kinds.extend(handed);
+            let labels = (h.events.iter())
+                .filter(|e| {
+                    matches!(
+                        e,
+                        Event::Propose {
+                            term: Term::Limit { .. } | Term::Unreadable { .. },
+                            ..
+                        } | Event::Replace { .. }
+                    )
+                })
+                .map(|e| e.label().to_string())
+                .filter(|l| lenders_yes(h, &lent.lender, l, ask.at))
+                .collect();
+            Some((kinds, labels))
+        }
     }
 }
 
@@ -422,10 +514,12 @@ fn at_once(most: Option<u16>, count: Option<u32>) -> Verdict {
     }
 }
 
-/// The group's say on `ask`, by one reading: let in, kept out, or not counted.
-fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
+/// The group's say on `ask`, by one reading, with only what `bound` binds: let in, kept out, or not counted.
+fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool, bound: &Bound) -> Verdict {
+    let (kinds, labels) = bound;
+    let binds = |label: &str, kind: Kind| kinds.contains(&kind) || labels.contains(label);
     let terms = r.in_force();
-    let approved = terms.iter().any(|t| match t {
+    let approved = terms.iter().any(|(_, t)| match t {
         Term::Command { cmd, .. } => covers(cmd, lent, ask),
         _ => false,
     });
@@ -433,12 +527,18 @@ fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
         return Verdict::Refuse;
     }
     let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
-    // An agreed limit that can't be read keeps everyone out: never followed in part.
-    if (terms.iter()).any(|t| matches!(t, Term::Unreadable { thing, .. } if reaches(thing))) {
+    // An agreed limit that can't be read keeps everyone out wherever it binds: never followed in part.
+    let unreadable = |l: &str, t: &Term| match t {
+        Term::Unreadable { thing, .. } => {
+            reaches(thing) && (!kinds.is_empty() || labels.contains(l))
+        }
+        _ => false,
+    };
+    if (terms.iter()).any(|(l, t)| unreadable(l, t)) {
         return Verdict::Refuse;
     }
     let mut fewest: Option<u16> = None;
-    for t in &terms {
+    for (label, t) in &terms {
         let Term::Limit {
             thing,
             members,
@@ -453,34 +553,88 @@ fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
         if !reaches(thing) {
             continue;
         }
-        if members.as_ref().is_some_and(|m| !m.contains(&ask.who)) || (*no_guests && ask.guest) {
+        let members = members.as_ref().filter(|_| binds(label, Kind::Members));
+        if members.is_some_and(|m| !m.contains(&ask.who))
+            || (*no_guests && ask.guest && binds(label, Kind::NoGuests))
+        {
             return Verdict::Refuse;
         }
         if let Some((verb, n, unit)) = most
             && *verb == ask.verb
+            && binds(label, Kind::Most)
         {
             match &ask.amount {
                 Some((_, u, v)) if u == unit && v <= n => {}
                 _ => return Verdict::Refuse,
             }
         }
-        if let Some(n) = at_once {
-            fewest = Some(fewest.map_or(*n, |f| f.min(*n)));
+        if let Some(n) = at_once.filter(|_| binds(label, Kind::AtOnce)) {
+            fewest = Some(fewest.map_or(n, |f| f.min(n)));
         }
     }
     at_once(fewest, ask.ours)
 }
 
-/// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown.
+/// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown, as it is where the door
+/// was told nothing of what its layer binds.
 pub fn group(h: &History, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
+    let Some(bound) = bound(h, lent, ask) else {
+        return Verdict::Unknown;
+    };
     let each: Vec<Verdict> = (asides(h).iter())
-        .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required))
+        .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required, &bound))
         .collect();
     if each.iter().all(|v| *v == each[0]) {
         each[0]
     } else {
         Verdict::Unknown
     }
+}
+
+/// Each part of a limit in force on the lent thing, in any reading, that the group's layer doesn't bind on `ask`, by
+/// label: a part's kind, or none for a limit that can't be read. Told nothing, nothing is said.
+pub fn unbound(h: &History, lent: &Lent, ask: &Ask) -> BTreeSet<(String, Option<Kind>)> {
+    let Some((kinds, labels)) = bound(h, lent, ask) else {
+        return BTreeSet::new();
+    };
+    let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
+    let mut out = BTreeSet::new();
+    for aside in asides(h) {
+        let r = Reading::new(h, &aside, ask.at);
+        for (label, t) in r.in_force() {
+            let parts = match t {
+                Term::Limit {
+                    thing,
+                    members,
+                    most,
+                    at_once,
+                    no_guests,
+                    ..
+                } if reaches(thing) => [
+                    (at_once.is_some(), Kind::AtOnce),
+                    (*no_guests, Kind::NoGuests),
+                    (members.is_some(), Kind::Members),
+                    (most.is_some(), Kind::Most),
+                ]
+                .into_iter()
+                .filter(|(set, _)| *set)
+                .map(|(_, k)| Some(k))
+                .collect(),
+                Term::Unreadable { thing, .. } if reaches(thing) => vec![None],
+                _ => vec![],
+            };
+            let binds = |k: Option<Kind>| {
+                labels.contains(label) || k.map_or(!kinds.is_empty(), |k| kinds.contains(&k))
+            };
+            out.extend(
+                parts
+                    .into_iter()
+                    .filter(|k| !binds(*k))
+                    .map(|k| (label.to_string(), k)),
+            );
+        }
+    }
+    out
 }
 
 /// The lender's answer: guests only if it welcomes them, the verb it offers, in its unit, up to its most, and no more

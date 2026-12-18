@@ -394,6 +394,22 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", replayed
     ("a kept command other than the one judged replays", replay, "if d.effect.fingerprint() != kept.decision.exercise_fingerprint {", "if false && d.effect.fingerprint() != kept.decision.exercise_fingerprint {"),
     ("a refusal replayed as permit", replay, "let replayed = (kept.decision)\n        .replay(&d.basis, &k::Evidence::default())\n        .map_err(Unreplayed::Kernel)?;", "let replayed = kept.decision.clone();"),
 ]]
+# What binds (door.rs Binds): the embedding says which of a group's limits its layer binds; the door composes exactly
+# that and says the rest. svrngs's choice is one way of saying it, kept with the tests (community/tests/sweep/svrngs.rs).
+svrngs = "community/tests/sweep/svrngs.rs"
+cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
+    ("a limit part the embedding leaves unbound applied", door, "|k| self.kinds.contains(&k))", "|_| true)"),
+    ("a limit the embedding binds by its act dropped", door, "self.acts.contains(act) || ", ""),
+    ("a group whose binding is unsaid read as binding none", door, "    let Some(binds) = sent.binds.get(group) else {", "    let none = Binds::default();\n    let Some(binds) = sent.binds.get(group).or(Some(&none)) else {"),
+    ("a limit part passed but not bound left unsaid", door, ".filter(|k| !binds.binds(&h.act, *k))", ".filter(|_| false)"),
+]]
+chosen = "svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes"
+cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
+    ("a group shrinks a member's offer without their yes", "    if comes == Comes::Guest {\n", "    if true {\n"),
+    ("the lender's yes ignored", "        .filter(yes)\n", "        .filter(|_| false)\n"),
+    ("a door setting dropped for guests", "[Kind::NoGuests].into()", "BTreeSet::new()"),
+    ("someone else's assent counted as the lender's", ".filter(|a| a.by.as_ref() == lender)", ".filter(|_| true)"),
+]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 
 integration = sys.argv[1:] == ["--integration"]

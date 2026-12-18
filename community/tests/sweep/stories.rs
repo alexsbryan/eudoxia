@@ -227,6 +227,7 @@ fn told(s: &Json) -> Told {
                 at: now,
                 everyone: with,
                 ours: with,
+                binds: Binds::all(),
             };
             (r["lend"].as_str().unwrap().to_string(), ask)
         })

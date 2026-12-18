@@ -299,6 +299,8 @@ pub enum Reason {
     Full,
     /// A count a limit needs was not said: never read as none.
     Uncounted,
+    /// What a group's layer binds was not said: never read as all or as none.
+    Unbound,
     NotActivated,
     StaleActivation,
     MixedRevisions,

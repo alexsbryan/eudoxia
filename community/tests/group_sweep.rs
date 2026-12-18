@@ -10,13 +10,16 @@ mod model;
 mod stories;
 #[path = "sweep/story.rs"]
 mod story;
+#[path = "sweep/svrngs.rs"]
+mod svrngs;
 #[path = "sweep/write.rs"]
 mod write;
 
 use eudoxia as k;
+use eudoxia_community::group::door;
 use eudoxia_community::group::{Caution, Learned, replay};
 use model::Verdict;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use story::*;
 
 /// A small deterministic generator, so a failing seed replays.
@@ -333,6 +336,25 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             }
         }
     }
+    // What the group's layer binds on each ask, from a stream of its own: every part, svrngs's choice with what the
+    // lender handed, any kinds and limits, or nothing said.
+    let mut b = Dice(seed.wrapping_mul(0xC2B2_AE3D_27D4_EB4F) | 1);
+    let limits: Vec<String> = ["limit", "seats"]
+        .into_iter()
+        .filter(|l| events.iter().any(|e| e.label() == *l))
+        .map(String::from)
+        .collect();
+    let mut binds = move || match b.below(100) {
+        0..=34 => Binds::all(),
+        35..=64 => Binds::Svrngs {
+            handed: KINDS.into_iter().filter(|_| b.chance(25)).collect(),
+        },
+        65..=96 => Binds::Stated {
+            kinds: KINDS.into_iter().filter(|_| b.chance(50)).collect(),
+            labels: limits.iter().filter(|_| b.chance(40)).cloned().collect(),
+        },
+        _ => Binds::Unsaid,
+    };
     let mut asks = vec![];
     for _ in 0..6 {
         let at = FOUNDED + d.below((end - FOUNDED) as u64) as i64;
@@ -357,6 +379,7 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
                 *d.pick(&[20, 75, 120, 180, 260]),
             )),
             at,
+            binds: binds(),
         });
     }
     // Two asks more by a guest, by their visit's key, from the occupancy stream.
@@ -369,6 +392,7 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             at: FOUNDED + o.below((end - FOUNDED) as u64) as i64,
             everyone: (!o.chance(10)).then(|| 1 + o.below(4) as u32),
             ours: (!o.chance(15)).then(|| 1 + o.below(3) as u32),
+            binds: binds(),
         });
     }
     let requires = d.chance(80);
@@ -411,22 +435,24 @@ std::thread_local! {
 /// kept decision, written out and read back, replayed from the bytes it pins alone, to the same verdict.
 fn door_verdict(
     case: &Case,
-    record: &eudoxia_community::group::Record,
+    (record, ids): (&eudoxia_community::group::Record, &BTreeMap<String, String>),
     ask: &Ask,
-) -> (Verdict, String) {
+) -> (Verdict, String, BTreeSet<(String, Option<door::Kind>)>) {
     let bytes = serde_json::to_vec(record).unwrap();
     let mut records = BTreeMap::new();
     if case.held {
         let read = (bytes.clone(), Learned::default(), Caution::Light);
         records.insert(write::GROUP.to_string(), read);
     }
-    let (kept, answers) = replay::decide(
+    let binds = write::binds(ask, &case.lent, record, ids);
+    let decided = replay::decide(
         &write::lend(&case.lent),
         &records,
-        &write::sent(ask),
+        &write::sent(ask, binds),
         ask.at,
     )
     .unwrap();
+    let (kept, answers, unbound) = (decided.kept, decided.answers, decided.unbound);
     let back: replay::Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
     let given = (records.into_iter()).map(|(g, (b, ..))| (g, b)).collect();
     let decided = kept.decision.decision;
@@ -436,16 +462,31 @@ fn door_verdict(
         "{ask:?} replays as decided"
     );
     REPLAYED.with(|r| *r.borrow_mut().entry(format!("{decided:?}")).or_default() += 1);
-    (verdict(&decided), format!("{answers:?}"))
+    let unbound = (unbound.into_iter()).map(|u| (u.act, u.kind)).collect();
+    (verdict(&decided), format!("{answers:?}"), unbound)
 }
 
 /// Every ask of `case`, the door against D; each difference said with what both read.
-fn differences(case: &Case, record: &eudoxia_community::group::Record) -> Vec<String> {
+fn differences(
+    case: &Case,
+    record: &eudoxia_community::group::Record,
+    ids: &BTreeMap<String, String>,
+) -> Vec<String> {
     let held = case.held.then_some(&case.history);
     let mut out = vec![];
     for ask in &case.asks {
         let want = model::decide(held, &case.lent, ask);
-        let (got, why) = door_verdict(case, record, ask);
+        let (got, why, unbound) = door_verdict(case, (record, ids), ask);
+        // Every part in force the layer doesn't bind is said, as the model reads what it doesn't bind.
+        let unsaid: BTreeSet<(String, Option<door::Kind>)> = (held.into_iter())
+            .flat_map(|h| model::unbound(h, &case.lent, ask))
+            .map(|(label, k)| (ids[&label].clone(), k.map(write::kind)))
+            .collect();
+        if unbound != unsaid {
+            out.push(format!(
+                "ask {ask:?}\n  unbound: D {unsaid:?}, door {unbound:?}"
+            ));
+        }
         if got != want {
             let state = write::state(record, ask.at);
             let states: Vec<(String, String)> = (state.proposals.iter())
@@ -501,11 +542,11 @@ fn sweep(seeds: std::ops::Range<u64>, verb: &str, unit: &str) -> (usize, Vec<Str
         let case = generate(seed, verb, unit);
         let (record, ids) = write::record(&case.history);
         asked += case.asks.len();
-        let mut diffs = differences(&case, &record);
+        let mut diffs = differences(&case, &record, &ids);
         // Delivered in another order, each writer's own entries still in theirs: the same answers.
         let shuffled = arrived(&record, seed);
         diffs.extend(
-            differences(&case, &shuffled)
+            differences(&case, &shuffled, &ids)
                 .into_iter()
                 .map(|d| format!("arrived otherwise: {d}")),
         );
@@ -576,8 +617,24 @@ fn every_playground_story_reads_at_the_door_as_the_plain_model_does() {
                     ));
                 }
             }
-            for (lend, ask) in &told.asks {
-                let ask = Ask { at, ..ask.clone() };
+            // Each request with every part of every limit binding, then as svrngs would bind it, handed nothing.
+            let svrngs = Binds::Svrngs {
+                handed: Default::default(),
+            };
+            let each = (told.asks.iter()).flat_map(|(l, a)| {
+                [
+                    (l, a.clone()),
+                    (
+                        l,
+                        Ask {
+                            binds: svrngs.clone(),
+                            ..a.clone()
+                        },
+                    ),
+                ]
+            });
+            for (lend, ask) in each {
+                let ask = Ask { at, ..ask };
                 let case = Case {
                     history: told.history.clone(),
                     lent: told.lends[lend].clone(),
@@ -585,7 +642,7 @@ fn every_playground_story_reads_at_the_door_as_the_plain_model_does() {
                     held: true,
                 };
                 let want = model::decide(Some(&told.history), &case.lent, &ask);
-                let (got, why) = door_verdict(&case, &record, &ask);
+                let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
                 if got != want {
                     out.push(format!(
                         "{} at {at}: {ask:?} on {lend}: D {want:?}, door {got:?} ({why})",
@@ -618,7 +675,7 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
         asks: vec![],
         held: true,
     };
-    let (record, _) = write::record(&history);
+    let (record, ids) = write::record(&history);
     // Bo within all three; past the group's limit; past the offer; Cy, whom nothing approves.
     for (who, level, want) in [
         ("bo", 250, Verdict::Permit),
@@ -634,13 +691,14 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
             at: FOUNDED + DAY,
             everyone: Some(1),
             ours: Some(1),
+            binds: Binds::all(),
         };
         assert_eq!(
             model::decide(Some(&history), &case.lent, &ask),
             want,
             "D for {who} at {level}"
         );
-        let (got, why) = door_verdict(&case, &record, &ask);
+        let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door for {who} at {level}: {why}");
     }
 }
@@ -709,6 +767,7 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
         at: FOUNDED + DAY,
         everyone,
         ours,
+        binds: Binds::all(),
     };
     use Verdict::*;
     let cases = [
@@ -790,9 +849,161 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
             want,
             "D, case {i}"
         );
-        let (record, _) = write::record(&history);
-        let (got, why) = door_verdict(&case, &record, &ask);
+        let (record, ids) = write::record(&history);
+        let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
+    }
+}
+
+/// svrngs's choice, by hand: on Ana's lend, a limit Bo put binds a guest at the group's door always, and shrinks what
+/// Ana offers the group's own members only on her yes (her own answer, her own proposal, or the kind handed on the
+/// lend's row), never on anyone else's. Each limit part it doesn't bind is said.
+#[test]
+fn svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes() {
+    let propose = |label: &str, by: &str, at, term| Event::Propose {
+        label: label.into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        term,
+    };
+    let answer = |to: &str, by: &str, at, yes| Event::Answer {
+        label: format!("{to}/{by}"),
+        to: to.into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes,
+        because: String::new(),
+    };
+    let limit = |at_once, no_guests, members: Option<&[&str]>| Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("films".into()),
+        members: members.map(|m| m.iter().map(|n| n.to_string()).collect()),
+        most: None,
+        at_once,
+        no_guests,
+    };
+    // The limit, put by `by`, then each of `said` answers it.
+    let history = |by: &str, term, said: &[(&str, bool)]| {
+        let mut events = vec![
+            propose(
+                "room",
+                "ana",
+                100,
+                Term::Procedure {
+                    scope: Some(ROOM.into()),
+                    rule: Rule::Majority,
+                },
+            ),
+            answer("room", "bo", 200, true),
+            propose("limit", by, 300, term),
+        ];
+        for (i, (who, yes)) in said.iter().enumerate() {
+            events.push(answer("limit", who, 400 + i as i64, *yes));
+        }
+        History {
+            people: ["ana", "bo", "cy"].map(person).to_vec(),
+            founding: Rule::Majority,
+            events,
+        }
+    };
+    let lent = Lent {
+        lender: "ana".into(),
+        resource: "films".into(),
+        verb: "use".into(),
+        unit: String::new(),
+        most: None,
+        at_once: Some(5),
+        guests: true,
+        requires: false,
+        narrows: true,
+    };
+    let ask = |who: &str, guest, handed: &[Kind]| Ask {
+        who: who.into(),
+        guest,
+        verb: "use".into(),
+        amount: None,
+        at: FOUNDED + DAY,
+        everyone: Some(2),
+        ours: Some(2),
+        binds: Binds::Svrngs {
+            handed: handed.iter().copied().collect(),
+        },
+    };
+    let one = limit(Some(1), false, None);
+    use Verdict::*;
+    let cases = [
+        // At once for members: Cy's yes carries it, and it isn't Ana's; Ana's own no; Ana's yes; handed on the row.
+        (
+            history("bo", one.clone(), &[("cy", true)]),
+            ask("cy", false, &[]),
+            Permit,
+        ),
+        (
+            history("bo", one.clone(), &[("cy", true), ("ana", false)]),
+            ask("cy", false, &[]),
+            Permit,
+        ),
+        (
+            history("bo", one.clone(), &[("ana", true)]),
+            ask("cy", false, &[]),
+            Refuse,
+        ),
+        (
+            history("bo", one.clone(), &[("cy", true)]),
+            ask("cy", false, &[Kind::AtOnce]),
+            Refuse,
+        ),
+        // Ana put it herself: her yes.
+        (
+            history("ana", one.clone(), &[("cy", true)]),
+            ask("cy", false, &[]),
+            Refuse,
+        ),
+        // At once for a guest, and no guests: the group's door, without Ana's yes.
+        (
+            history("bo", one.clone(), &[("cy", true)]),
+            ask("jo", true, &[]),
+            Refuse,
+        ),
+        (
+            history("bo", limit(None, true, None), &[("cy", true)]),
+            ask("jo", true, &[]),
+            Refuse,
+        ),
+        // Only Bo: Cy is let in unless Ana said yes.
+        (
+            history("bo", limit(None, false, Some(&["bo"])), &[("cy", true)]),
+            ask("cy", false, &[]),
+            Permit,
+        ),
+        (
+            history("bo", limit(None, false, Some(&["bo"])), &[("ana", true)]),
+            ask("cy", false, &[]),
+            Refuse,
+        ),
+    ];
+    for (i, (history, ask, want)) in cases.into_iter().enumerate() {
+        let case = Case {
+            history: history.clone(),
+            lent: lent.clone(),
+            asks: vec![],
+            held: true,
+        };
+        assert_eq!(
+            model::decide(Some(&history), &lent, &ask),
+            want,
+            "D, case {i}"
+        );
+        let (record, ids) = write::record(&history);
+        let (got, why, unbound) = door_verdict(&case, (&record, &ids), &ask);
+        assert_eq!(got, want, "the door, case {i}: {why}");
+        let said: BTreeSet<_> = (model::unbound(&history, &lent, &ask).into_iter())
+            .map(|(label, k)| (ids[&label].clone(), k.map(write::kind)))
+            .collect();
+        assert_eq!(unbound, said, "what isn't bound, case {i}");
+        assert_eq!(unbound.is_empty(), want == Refuse, "case {i}: {unbound:?}");
     }
 }
 
@@ -873,7 +1084,7 @@ fn lamp() -> (History, Lent) {
 #[test]
 fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
     let (history, lent) = lamp();
-    let (record, _) = write::record(&history);
+    let (record, ids) = write::record(&history);
     let bytes = serde_json::to_vec(&record).unwrap();
     let at = FOUNDED + DAY;
     let ask = |who: &str| Ask {
@@ -884,15 +1095,16 @@ fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
         at,
         everyone: Some(1),
         ours: Some(1),
+        binds: Binds::all(),
     };
     let held = BTreeMap::from([(
         write::GROUP.to_string(),
         (bytes.clone(), Learned::default(), Caution::Light),
     )]);
     let keep = |records: &BTreeMap<String, (Vec<u8>, Learned, Caution)>, who| {
-        let (kept, _) =
-            replay::decide(&write::lend(&lent), records, &write::sent(&ask(who)), at).unwrap();
-        serde_json::to_value(&kept).unwrap()
+        let sent = write::sent(&ask(who), write::binds(&ask(who), &lent, &record, &ids));
+        let decided = replay::decide(&write::lend(&lent), records, &sent, at).unwrap();
+        serde_json::to_value(&decided.kept).unwrap()
     };
     let given = BTreeMap::from([(write::GROUP.to_string(), bytes.clone())]);
     let replay = |kept: &serde_json::Value, given: &BTreeMap<String, Vec<u8>>| {

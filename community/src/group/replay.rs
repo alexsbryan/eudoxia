@@ -6,10 +6,14 @@
 //! permit does, and a record appended to since gives no verdict at all, never another one.
 use super::{
     Caution, GroupState, Learned, Record,
-    door::{self, Lend, Sent, Unbuilt},
+    door::{self, Answer, Lend, Sent, Unbound, Unbuilt},
     fold,
 };
-use alloc::{collections::BTreeMap, string::String, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    string::String,
+    vec::Vec,
+};
 use eudoxia as k;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -34,6 +38,14 @@ pub struct Kept {
     /// Each group whose record the door held, by id; a group on the lend's path not here was missing, as it is again.
     pub read: BTreeMap<String, Read>,
     pub decision: k::DecisionRecord<k::Request>,
+}
+
+/// A door decision as made: kept, with each group's answer and each limit part in force its layer doesn't bind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Decided {
+    pub kept: Kept,
+    pub answers: BTreeMap<String, Answer>,
+    pub unbound: BTreeSet<Unbound>,
 }
 
 /// Why a kept decision gives no verdict: bytes it pins not given or not the ones pinned, unreadable, a question the door
@@ -84,7 +96,7 @@ pub fn decide(
     records: &BTreeMap<String, (Vec<u8>, Learned, Caution)>,
     sent: &Sent,
     at: i64,
-) -> Result<(Kept, BTreeMap<String, door::Answer>), Unreplayed> {
+) -> Result<Decided, Unreplayed> {
     let read: BTreeMap<String, Read> = (records.iter())
         .map(|(g, (bytes, learned, caution))| {
             let r = Read {
@@ -107,7 +119,11 @@ pub fn decide(
         read,
         decision,
     };
-    Ok((kept, d.answers))
+    Ok(Decided {
+        kept,
+        answers: d.answers,
+        unbound: d.unbound,
+    })
 }
 
 /// `kept`'s verdict recomputed from it and the record bytes it pins, by group: the kernel's own replay of the same

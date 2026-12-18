@@ -7,6 +7,10 @@
 //!
 //! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges
 //! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
+//!
+//! Which of a group's limits its layer binds is the embedding's to say, per group, with each command ([`Binds`]):
+//! this holds no view of whose say a limit is. A limit in force that its layer doesn't bind is said ([`Unbound`]),
+//! never enforced, and a group whose binding is unsaid is unknown, never all or none.
 use super::{
     Command, Declared, GroupLayer, GroupState, Limit, Offer, Reason, Standing, ThingId, Value,
 };
@@ -40,6 +44,89 @@ pub struct Sent {
     pub verb: String,
     pub amount: Option<Stated>,
     pub using: Using,
+    /// What each group's layer binds on this command, by group id.
+    pub binds: BTreeMap<String, Binds>,
+}
+
+/// Each part a group's limit can set, as the door tells them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    AtOnce,
+    NoGuests,
+    Members,
+    Most,
+}
+
+/// Which of a group's limits in force its layer binds: every part of these kinds, and every part of these limits, by
+/// their acts. A limit that can't be read has no kind it can be told by, so it binds wherever any kind does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Binds {
+    pub kinds: BTreeSet<Kind>,
+    pub acts: BTreeSet<String>,
+}
+
+impl Binds {
+    fn binds(&self, act: &str, kind: Option<Kind>) -> bool {
+        self.acts.contains(act) || kind.map_or(!self.kinds.is_empty(), |k| self.kinds.contains(&k))
+    }
+    /// The parts of `l` (its act `act`) this binds; the rest left unset.
+    fn of(&self, act: &str, l: &Limit) -> Limit {
+        let b = |k| self.binds(act, Some(k));
+        Limit {
+            thing: l.thing.clone(),
+            at_once: l.at_once.filter(|_| b(Kind::AtOnce)),
+            no_guests: l.no_guests && b(Kind::NoGuests),
+            members: l.members.clone().filter(|_| b(Kind::Members)),
+            most: if b(Kind::Most) {
+                l.most.clone()
+            } else {
+                BTreeMap::new()
+            },
+        }
+    }
+}
+
+/// A part of a limit a group has in force on the thing, in some reading of its record, that its layer doesn't bind on
+/// this command: passed, said, never enforced here. `kind` none: a limit that can't be read.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Unbound {
+    pub group: String,
+    pub act: String,
+    pub kind: Option<Kind>,
+}
+
+/// Each part of a limit `state` has in force on `lend`'s thing that `binds` leaves unbound.
+fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTreeSet<Unbound> {
+    let thing = ThingId(lend.resource.clone());
+    let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
+    let mut out = BTreeSet::new();
+    let held = (state.views.iter()).flat_map(|v| v.settings.iter());
+    for h in held.filter(|h| h.standing == Standing::In && sets(h.thing.as_ref())) {
+        let parts = match &h.value {
+            None => vec![None],
+            Some(Value::Limit(l)) => [
+                (l.at_once.is_some(), Kind::AtOnce),
+                (l.no_guests, Kind::NoGuests),
+                (l.members.is_some(), Kind::Members),
+                (!l.most.is_empty(), Kind::Most),
+            ]
+            .into_iter()
+            .filter_map(|(set, k)| set.then_some(Some(k)))
+            .collect(),
+            Some(_) => vec![],
+        };
+        for kind in parts.into_iter().filter(|k| !binds.binds(&h.act, *k)) {
+            let act = h.act.clone();
+            out.insert(Unbound {
+                group: group.into(),
+                act,
+                kind,
+            });
+        }
+    }
+    out
 }
 
 /// How the door let the sender in: as a member of the group the lend reaches, or as a guest, by their visit's key.
@@ -103,16 +190,21 @@ fn covers(c: &Command, lend: &Lend, sent: &Sent) -> bool {
         && c.people.contains(&sent.person)
 }
 
-/// One reading's answer: the approvals in force covering `sent` (when `required`), then the limits in force on the
-/// thing, the group's people at once last, so any refusal comes before a count unsaid. An in-force setting for the
-/// thing that can't be read refuses, as [`super::check`] does.
-fn one(v: &super::View, lend: &Lend, sent: &Sent, group: &str, required: bool) -> Answer {
+/// One reading's answer: the approvals in force covering `sent` (when `required`), then the parts of the limits in
+/// force on the thing that `binds` binds, the group's people at once last, so any refusal comes before a count unsaid.
+/// A bound in-force setting for the thing that can't be read refuses, as [`super::check`] does.
+fn one(
+    v: &super::View,
+    lend: &Lend,
+    sent: &Sent,
+    (group, binds): (&str, &Binds),
+    required: bool,
+) -> Answer {
     let thing = ThingId(lend.resource.clone());
     let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
     let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
-    if held
-        .clone()
-        .any(|h| h.value.is_none() && sets(h.thing.as_ref()))
+    if (held.clone())
+        .any(|h| h.value.is_none() && sets(h.thing.as_ref()) && binds.binds(&h.act, None))
     {
         return Answer::No;
     }
@@ -125,13 +217,13 @@ fn one(v: &super::View, lend: &Lend, sent: &Sent, group: &str, required: bool) -
     if required && by.is_empty() {
         return Answer::No;
     }
-    let limits: Vec<&Limit> = (held.filter_map(|h| match &h.value {
-        Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some(l),
+    let limits: Vec<Limit> = (held.filter_map(|h| match &h.value {
+        Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some(binds.of(&h.act, l)),
         _ => None,
     }))
     .collect();
     let mut other = Vec::new();
-    let met = GroupLayer::meet(limits, &mut other);
+    let met = GroupLayer::meet(&limits, &mut other);
     if met
         .members
         .as_ref()
@@ -168,9 +260,14 @@ fn one(v: &super::View, lend: &Lend, sent: &Sent, group: &str, required: bool) -
     Answer::Yes { by, most }
 }
 
-/// `state`'s answer to `sent` on `lend`: what every reading of its record answers, unknown where they differ or where
-/// something it rests on can't be known.
+/// `state`'s answer to `sent` on `lend`: what every reading of its record answers, unknown where they differ, where
+/// something it rests on can't be known, or where what its layer binds was not said.
 pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str, required: bool) -> Answer {
+    let Some(binds) = sent.binds.get(group) else {
+        return Answer::Unknown {
+            reason: Reason::Unbound,
+        };
+    };
     let thing = ThingId(lend.resource.clone());
     let shut = (state.unknown.iter())
         .filter(|u| (required && u.commands) || u.thing.as_ref().is_none_or(|t| *t == thing))
@@ -180,7 +277,7 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str, require
         return Answer::Unknown { reason };
     }
     let each: Vec<Answer> = (state.views.iter())
-        .map(|v| one(v, lend, sent, group, required))
+        .map(|v| one(v, lend, sent, (group, binds), required))
         .collect();
     let Some(first) = each.first() else {
         return Answer::Unknown {
@@ -217,12 +314,13 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str, require
     }
 }
 
-/// What the door builds from a lend, the groups' states and a command: the Basis, the effect it judges, and each
-/// group's answer on the path, by id.
+/// What the door builds from a lend, the groups' states and a command: the Basis, the effect it judges, each group's
+/// answer on the path, by id, and each limit part in force that a group's layer doesn't bind.
 pub struct Door {
     pub basis: k::Basis,
     pub effect: k::Effect<(), k::Request>,
     pub answers: BTreeMap<String, Answer>,
+    pub unbound: BTreeSet<Unbound>,
 }
 
 /// Why the door can't build its question: a name the kernel can't hold, or a Basis it refuses.
@@ -303,11 +401,15 @@ pub fn door(
     let mut policies = vec![k::Policy::standing(lender, src.clone(), offering, None)];
     let mut facts = vec![fact(&src, offered)];
     let mut answers = BTreeMap::new();
+    let mut passed = BTreeSet::new();
     for group in lend.requires.iter().chain(&lend.narrows) {
         if answers.contains_key(group) {
             continue;
         }
         let required = lend.requires.contains(group);
+        if let (Some(state), Some(binds)) = (states.get(group), sent.binds.get(group)) {
+            passed.extend(unbound(state, lend, group, binds));
+        }
         let answer = match states.get(group) {
             Some(state) => answer(state, lend, sent, group, required),
             None => Answer::Unknown {
@@ -365,5 +467,6 @@ pub fn door(
         basis,
         effect,
         answers,
+        unbound: passed,
     })
 }

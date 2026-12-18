@@ -176,6 +176,43 @@ pub struct Ask {
     /// to, and the group's own people. None where the door said no count.
     pub everyone: Option<u32>,
     pub ours: Option<u32>,
+    /// What the door is told the group's layer binds on this ask.
+    pub binds: Binds,
+}
+
+/// Each part a group's limit sets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    AtOnce,
+    NoGuests,
+    Members,
+    Most,
+}
+
+pub const KINDS: [Kind; 4] = [Kind::AtOnce, Kind::NoGuests, Kind::Members, Kind::Most];
+
+/// What the door is told a group's layer binds: nothing said, or the parts of these kinds and the limits put under
+/// these labels, or svrngs's choice, with what the lender handed the group on the lend's row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Binds {
+    Unsaid,
+    Stated {
+        kinds: std::collections::BTreeSet<Kind>,
+        labels: std::collections::BTreeSet<String>,
+    },
+    Svrngs {
+        handed: std::collections::BTreeSet<Kind>,
+    },
+}
+
+impl Binds {
+    /// Every part of every limit: how a group bound before its embedding said otherwise.
+    pub fn all() -> Self {
+        Binds::Stated {
+            kinds: KINDS.into(),
+            labels: Default::default(),
+        }
+    }
 }
 
 /// A lend as its lender declared it: the verb it offers in a unit up to its most, and whether the group is on its path:

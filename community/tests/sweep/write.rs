@@ -7,7 +7,7 @@ use eudoxia as k;
 use eudoxia_community::group::{
     self, COMMANDS, Caution, Command, Declared, Entry, GroupState, Key, Learned, Limit, Offer,
     Record, Setting, Span, ThingId, Value,
-    door::{Comes, Lend, Sent, Stated, Using},
+    door::{self, Comes, Lend, Sent, Stated, Using},
 };
 use serde_json::{Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -302,7 +302,45 @@ pub fn lend(l: &Lent) -> Lend {
     }
 }
 
-pub fn sent(a: &Ask) -> Sent {
+/// The kind the door tells apart, for the story's.
+pub fn kind(k: Kind) -> door::Kind {
+    match k {
+        Kind::AtOnce => door::Kind::AtOnce,
+        Kind::NoGuests => door::Kind::NoGuests,
+        Kind::Members => door::Kind::Members,
+        Kind::Most => door::Kind::Most,
+    }
+}
+
+/// What the door is told the group's layer binds on `a`: as stated, its labels by `ids`, or svrngs's choice read from
+/// `record` at its moment.
+pub fn binds(
+    a: &Ask,
+    lent: &Lent,
+    record: &Record,
+    ids: &BTreeMap<String, String>,
+) -> Option<door::Binds> {
+    match &a.binds {
+        Binds::Unsaid => None,
+        Binds::Stated { kinds, labels } => Some(door::Binds {
+            kinds: kinds.iter().map(|k| kind(*k)).collect(),
+            acts: labels.iter().filter_map(|l| ids.get(l).cloned()).collect(),
+        }),
+        Binds::Svrngs { handed } => {
+            let comes = if a.guest { Comes::Guest } else { Comes::Member };
+            let handed = handed.iter().map(|k| kind(*k)).collect();
+            Some(super::svrngs::binds(
+                &state(record, a.at),
+                &lend(lent),
+                comes,
+                &handed,
+            ))
+        }
+    }
+}
+
+/// The command `a` as sent, the group's layer binding `binds`.
+pub fn sent(a: &Ask, binds: Option<door::Binds>) -> Sent {
     Sent {
         person: key(&a.who),
         principal: principal(&a.who),
@@ -317,5 +355,6 @@ pub fn sent(a: &Ask) -> Sent {
             unit: unit.clone(),
             value: *value,
         }),
+        binds: binds.map(|b| (GROUP.to_string(), b)).into_iter().collect(),
     }
 }

@@ -1,0 +1,517 @@
+//! D: what a group's history permits, written from what each procedure means and nothing else. It reads the story
+//! alone and calls nothing of the library, so where it and the door differ, one of them is wrong.
+//!
+//! The meaning, as canon states it and the group's rules say it:
+//! - a proposal is decided under the procedure its scope had when it was put (one adopted before that moment);
+//!   a change of procedure is decided under the one in force for its scope, else the group's main one;
+//! - only someone who belongs puts a proposal; those who decide it are the people who belong when it is put, and its
+//!   proposer counts as a yes;
+//! - an answer counts from when it is given, if given after the proposal was put, until its writer takes it back;
+//! - majority: more than half say yes; unanimous: all do, one reasoned no refuses; threshold: so many yeses carry
+//!   it, so many noes refuse it; consent: it holds once its days pass with no reasoned no;
+//!   majority and threshold count every no, unanimous and consent only one with a reason; a majority is refused
+//!   once it can no longer be reached;
+//! - decided at the first moment it carries or is refused, and never reopened;
+//! - a proposer takes back their own proposal alone only while it waits; ending a rule in force is the group's;
+//! - a command approval counts only as its lender's, in the words of its one form, from when it is put to the room;
+//! - a person's agent speaks as them, never as one more voter;
+//! - an entry not tied to one key by its own is read both ways: counted as whom it names, and set aside. Where the
+//!   two answer a use differently, the use can't be judged.
+use super::story::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What a use comes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Permit,
+    Refuse,
+    Unknown,
+}
+
+/// Where a proposal stands by the moment read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fate {
+    /// Agreed at this moment.
+    Agreed(i64),
+    Refused(i64),
+    Waiting,
+    /// Never decided: no procedure for its scope, or the same proposal still waiting.
+    Inert,
+}
+
+/// One person's answer: yes, no, or no with a reason (an objection).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Say {
+    Yes,
+    No,
+    Objects,
+}
+
+/// A proposal as the model reads it.
+#[derive(Clone, Debug)]
+struct Put {
+    label: String,
+    by: String,
+    filed: i64,
+    scope: Option<String>,
+    what: What,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum What {
+    Procedure(Rule),
+    Term(Term),
+    Withdraw(String),
+    Replace(String, Term),
+}
+
+/// What a proposal says, whenever it was put.
+fn words(w: &What) -> What {
+    match w {
+        What::Term(Term::Command { cmd, spelled, .. }) => What::Term(Term::Command {
+            cmd: cmd.clone(),
+            spelled: *spelled,
+            placed: None,
+        }),
+        w => w.clone(),
+    }
+}
+
+/// Whom an event speaks for, and whether that is tied by its own key.
+fn whom(by: &str, w: &Writer) -> (String, bool) {
+    match w {
+        Writer::Own | Writer::Agent => (by.to_string(), true),
+        Writer::For(name) => (name.clone(), false),
+        Writer::NoKey => (by.to_string(), false),
+    }
+}
+
+pub fn key(name: &str) -> String {
+    format!("{name}-key")
+}
+
+fn holders(h: &History, t: i64) -> BTreeSet<String> {
+    (h.people.iter())
+        .filter(|p| p.joined.unwrap_or(i64::MIN) <= t && p.left.is_none_or(|l| l > t))
+        .map(|p| p.name.clone())
+        .collect()
+}
+
+/// Every proposal in the history read with the events in `aside` set aside, as it stands at `at`.
+struct Reading<'h> {
+    h: &'h History,
+    aside: &'h BTreeSet<usize>,
+    at: i64,
+    puts: Vec<Put>,
+    fates: BTreeMap<String, Fate>,
+    /// Each procedure adopted: its scope, rule and since.
+    procedures: Vec<(Option<String>, Rule, i64)>,
+}
+
+impl<'h> Reading<'h> {
+    fn new(h: &'h History, aside: &'h BTreeSet<usize>, at: i64) -> Self {
+        let mut puts = Vec::new();
+        for (i, e) in h.events.iter().enumerate() {
+            if aside.contains(&i) || e.at() > at {
+                continue;
+            }
+            let (by, _) = whom(
+                match e {
+                    Event::Propose { by, .. }
+                    | Event::Withdraw { by, .. }
+                    | Event::Replace { by, .. } => by,
+                    _ => continue,
+                },
+                &e.writer(),
+            );
+            let put = |filed, scope, what| Put {
+                label: e.label().to_string(),
+                by: by.clone(),
+                filed,
+                scope,
+                what,
+            };
+            match e {
+                Event::Propose { at: t, term, .. } => match term {
+                    Term::Procedure { scope, rule } => {
+                        puts.push(put(*t, scope.clone(), What::Procedure(*rule)))
+                    }
+                    Term::Command {
+                        cmd,
+                        spelled,
+                        placed,
+                    } => {
+                        // Its lender's, in its one form, from when it is put to the room.
+                        let placed = placed.filter(|p| *p <= at);
+                        if let (Spelled::One, Some(p), true) =
+                            (spelled, placed, key(&by) == cmd.lender)
+                        {
+                            let filed = p.max(*t);
+                            puts.push(put(filed, Some(ROOM.into()), What::Term(term.clone())));
+                        }
+                    }
+                    Term::Limit { scope, .. } | Term::Unreadable { scope, .. } => {
+                        puts.push(put(*t, Some(scope.clone()), What::Term(term.clone())))
+                    }
+                },
+                Event::Withdraw { at: t, of, .. } => {
+                    puts.push(put(*t, None, What::Withdraw(of.clone())))
+                }
+                Event::Replace {
+                    at: t, of, term, ..
+                } => {
+                    let scope = match term {
+                        Term::Limit { scope, .. } | Term::Unreadable { scope, .. } => {
+                            Some(scope.clone())
+                        }
+                        _ => Some(ROOM.into()),
+                    };
+                    puts.push(put(*t, scope, What::Replace(of.clone(), term.clone())))
+                }
+                _ => {}
+            }
+        }
+        // Only someone who belongs when they put it puts a proposal.
+        puts.retain(|p| holders(h, p.filed).contains(&p.by));
+        puts.sort_by_key(|p| p.filed);
+        // A withdrawal is decided in the scope of what it withdraws.
+        let scopes: BTreeMap<String, Option<String>> = (puts.iter())
+            .map(|p| (p.label.clone(), p.scope.clone()))
+            .collect();
+        for p in &mut puts {
+            if let What::Withdraw(of) = &p.what {
+                p.scope = scopes.get(of).cloned().flatten();
+            }
+        }
+        let mut r = Reading {
+            h,
+            aside,
+            at,
+            puts,
+            fates: BTreeMap::new(),
+            procedures: vec![(None, h.founding, FOUNDED)],
+        };
+        r.decide();
+        r
+    }
+
+    /// The procedure for `scope` in force for something put at `t`.
+    fn rule(&self, scope: Option<&str>, t: i64) -> Option<Rule> {
+        (self.procedures.iter())
+            .filter(|(s, _, since)| s.as_deref() == scope && *since < t)
+            .max_by_key(|(_, _, since)| *since)
+            .map(|(_, r, _)| *r)
+    }
+
+    /// Every answer to `label` that counts by `t`, latest per person: yes, a no with a reason, or one without.
+    fn says(&self, label: &str, filed: i64, t: i64) -> BTreeMap<String, Say> {
+        let mut latest: BTreeMap<String, (i64, Say)> = BTreeMap::new();
+        for (i, e) in self.h.events.iter().enumerate() {
+            let Event::Answer {
+                label: id,
+                to,
+                by,
+                writer,
+                at,
+                yes,
+                because,
+            } = e
+            else {
+                continue;
+            };
+            if to != label || self.aside.contains(&i) || *at <= filed || *at > t {
+                continue;
+            }
+            let taken = self.h.events.iter().any(
+                |x| matches!(x, Event::TakeBack { answer, at: b, .. } if answer == id && *b <= t),
+            );
+            if taken {
+                continue;
+            }
+            let (who, _) = whom(by, writer);
+            let say = match (yes, because.is_empty()) {
+                (true, _) => Say::Yes,
+                (false, false) => Say::Objects,
+                (false, true) => Say::No,
+            };
+            if latest.get(&who).is_none_or(|(a, _)| *a < *at) {
+                latest.insert(who, (*at, say));
+            }
+        }
+        latest.into_iter().map(|(k, (_, y))| (k, y)).collect()
+    }
+
+    fn settle(&self, p: &Put, rule: Rule) -> Fate {
+        let electorate = holders(self.h, p.filed);
+        let mut moments: BTreeSet<i64> = BTreeSet::from([p.filed, self.at]);
+        for e in &self.h.events {
+            match e {
+                Event::Answer { to, at, .. } if *to == p.label => {
+                    moments.insert(*at);
+                }
+                Event::TakeBack { at, .. } => {
+                    moments.insert(*at);
+                }
+                _ => {}
+            }
+        }
+        if let Rule::Consent { days } = rule {
+            moments.insert(p.filed + days * DAY);
+        }
+        for m in moments
+            .into_iter()
+            .filter(|m| p.filed <= *m && *m <= self.at)
+        {
+            let says = self.says(&p.label, p.filed, m);
+            // Its proposer is a yes, whatever is said for them.
+            let say = |w: &String| {
+                if *w == p.by {
+                    Some(Say::Yes)
+                } else {
+                    says.get(w).copied()
+                }
+            };
+            let count = |want: &[Say]| {
+                (electorate.iter())
+                    .filter(|w| say(w).is_some_and(|s| want.contains(&s)))
+                    .count()
+            };
+            let yes = count(&[Say::Yes]);
+            let (no, objects, n) = (
+                count(&[Say::No, Say::Objects]),
+                count(&[Say::Objects]),
+                electorate.len(),
+            );
+            let decided = match rule {
+                Rule::Majority if 2 * yes > n => Some(true),
+                // Refused once more than half can no longer say yes.
+                Rule::Majority if 2 * (n - no) <= n => Some(false),
+                Rule::Unanimous if yes == n => Some(true),
+                Rule::Unanimous if objects > 0 => Some(false),
+                Rule::Threshold { approve, .. } if yes >= approve => Some(true),
+                Rule::Threshold { block, .. } if no >= block => Some(false),
+                Rule::Consent { .. } if objects > 0 => Some(false),
+                Rule::Consent { days } if m >= p.filed + days * DAY => Some(true),
+                _ => None,
+            };
+            match decided {
+                Some(true) => return Fate::Agreed(m),
+                Some(false) => return Fate::Refused(m),
+                None => {}
+            }
+        }
+        Fate::Waiting
+    }
+
+    /// Whether `label` still waits at `t`: not decided by then, nor taken back.
+    fn open(&self, label: &str, t: i64) -> bool {
+        let decided = match self.fates.get(label) {
+            Some(Fate::Agreed(s) | Fate::Refused(s)) => *s <= t,
+            Some(Fate::Waiting) => false,
+            _ => true,
+        };
+        !decided
+    }
+
+    fn decide(&mut self) {
+        for i in 0..self.puts.len() {
+            let p = self.puts[i].clone();
+            let rule = match &p.what {
+                What::Procedure(_) => {
+                    (self.rule(p.scope.as_deref(), p.filed)).or_else(|| self.rule(None, p.filed))
+                }
+                _ => self.rule(p.scope.as_deref(), p.filed),
+            };
+            let Some(rule) = rule else {
+                self.fates.insert(p.label.clone(), Fate::Inert);
+                continue;
+            };
+            // The same proposal by the same person, still waiting, is one proposal.
+            let again = self.puts[..i].iter().any(|q| {
+                q.by == p.by
+                    && words(&q.what) == words(&p.what)
+                    && q.filed < p.filed
+                    && self.open(&q.label, p.filed)
+            });
+            if again {
+                self.fates.insert(p.label.clone(), Fate::Inert);
+                continue;
+            }
+            let own = match &p.what {
+                What::Withdraw(of) => (self.puts.iter())
+                    .any(|q| q.label == *of && q.by == p.by && self.open(of, p.filed)),
+                _ => false,
+            };
+            let fate = if own {
+                Fate::Agreed(p.filed)
+            } else {
+                self.settle(&p, rule)
+            };
+            if let (What::Procedure(r), Fate::Agreed(s)) = (&p.what, fate) {
+                self.procedures.push((p.scope.clone(), *r, s));
+            }
+            self.fates.insert(p.label.clone(), fate);
+        }
+    }
+
+    /// Each term in force at the moment read: agreed, and not ended by an agreed withdrawal or replacement.
+    fn in_force(&self) -> Vec<&Term> {
+        let ended: BTreeSet<&str> = (self.puts.iter())
+            .filter(|p| matches!(self.fates.get(&p.label), Some(Fate::Agreed(_))))
+            .filter_map(|p| match &p.what {
+                What::Withdraw(of) | What::Replace(of, _) => Some(of.as_str()),
+                _ => None,
+            })
+            .collect();
+        (self.puts.iter())
+            .filter(|p| matches!(self.fates.get(&p.label), Some(Fate::Agreed(_))))
+            .filter(|p| !ended.contains(p.label.as_str()))
+            .filter_map(|p| match &p.what {
+                What::Term(t) | What::Replace(_, t) => Some(t),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Every set of the unbound events to set aside: each read counted and set aside.
+fn asides(h: &History) -> Vec<BTreeSet<usize>> {
+    let unbound: Vec<usize> = (h.events.iter().enumerate())
+        .filter(|(_, e)| !matches!(e, Event::TakeBack { .. }) && !whom("", &e.writer()).1)
+        .map(|(i, _)| i)
+        .collect();
+    let mut all = vec![BTreeSet::new()];
+    for i in unbound {
+        let with: Vec<BTreeSet<usize>> = (all.iter())
+            .map(|s| {
+                let mut s = s.clone();
+                s.insert(i);
+                s
+            })
+            .collect();
+        all.extend(with);
+    }
+    all
+}
+
+/// Whether `cmd` covers `ask` on `lent`: its lender, resource and verb, the key in range, the person named.
+fn covers(cmd: &Cmd, lent: &Lent, ask: &Ask) -> bool {
+    let keyed = match (&cmd.key, &ask.amount) {
+        (None, None) => true,
+        (Some((n, u, lo, hi)), Some((an, au, v))) => n == an && u == au && lo <= v && v <= hi,
+        _ => false,
+    };
+    cmd.v == 1
+        && cmd.lender == key(&lent.lender)
+        && cmd.resource == lent.resource
+        && cmd.verb == ask.verb
+        && keyed
+        && cmd.people.contains(&key(&ask.who))
+}
+
+/// The group's say on `ask`, by one reading: let in, or not.
+fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> bool {
+    let terms = r.in_force();
+    let approved = terms.iter().any(|t| match t {
+        Term::Command { cmd, .. } => covers(cmd, lent, ask),
+        _ => false,
+    });
+    if required && !approved {
+        return false;
+    }
+    let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
+    // An agreed limit that can't be read keeps everyone out: never followed in part.
+    if (terms.iter()).any(|t| matches!(t, Term::Unreadable { thing, .. } if reaches(thing))) {
+        return false;
+    }
+    for t in &terms {
+        let Term::Limit {
+            thing,
+            members,
+            most,
+            ..
+        } = t
+        else {
+            continue;
+        };
+        if !reaches(thing) {
+            continue;
+        }
+        if members.as_ref().is_some_and(|m| !m.contains(&ask.who)) {
+            return false;
+        }
+        if let Some((verb, n, unit)) = most
+            && *verb == ask.verb
+        {
+            match &ask.amount {
+                Some((_, u, v)) if u == unit && v <= n => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+/// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown.
+pub fn group(h: &History, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
+    let each: BTreeSet<bool> = (asides(h).iter())
+        .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required))
+        .collect();
+    match (each.contains(&true), each.contains(&false)) {
+        (true, false) => Verdict::Permit,
+        (false, true) => Verdict::Refuse,
+        _ => Verdict::Unknown,
+    }
+}
+
+/// The lender's answer: the verb it offers, in its unit, up to its most.
+pub fn lender(lent: &Lent, ask: &Ask) -> Verdict {
+    // No unit: the verb takes no amount.
+    let ok = ask.verb == lent.verb
+        && match &ask.amount {
+            Some((_, u, v)) => *u == lent.unit && lent.most.is_none_or(|m| *v <= m),
+            None => lent.unit.is_empty(),
+        };
+    if ok { Verdict::Permit } else { Verdict::Refuse }
+}
+
+/// D: the use is permitted where every authority on the lend's path permits it; one refusal refuses; otherwise a
+/// missing answer leaves it unknown. `history` is none where the door holds no record of the group.
+pub fn decide(history: Option<&History>, lent: &Lent, ask: &Ask) -> Verdict {
+    let mut each = vec![lender(lent, ask)];
+    if lent.requires || lent.narrows {
+        each.push(history.map_or(Verdict::Unknown, |h| group(h, lent, ask, lent.requires)));
+    }
+    if each.contains(&Verdict::Refuse) {
+        Verdict::Refuse
+    } else if each.contains(&Verdict::Unknown) {
+        Verdict::Unknown
+    } else {
+        Verdict::Permit
+    }
+}
+
+/// Whether each term put is in force at `at`, by its label, every unbound entry counted.
+pub fn standing(h: &History, at: i64) -> BTreeMap<String, bool> {
+    let none = BTreeSet::new();
+    let r = Reading::new(h, &none, at);
+    let ended: BTreeSet<&str> = (r.puts.iter())
+        .filter(|p| matches!(r.fates.get(&p.label), Some(Fate::Agreed(_))))
+        .filter_map(|p| match &p.what {
+            What::Withdraw(of) | What::Replace(of, _) => Some(of.as_str()),
+            _ => None,
+        })
+        .collect();
+    (r.puts.iter())
+        .filter(|p| matches!(p.what, What::Term(_) | What::Replace(..)))
+        .map(|p| {
+            let agreed = matches!(r.fates.get(&p.label), Some(Fate::Agreed(_)));
+            (p.label.clone(), agreed && !ended.contains(p.label.as_str()))
+        })
+        .collect()
+}
+
+/// Each proposal's fate at `at`, every unbound entry counted: what the record shows a person.
+pub fn fates(h: &History, at: i64) -> BTreeMap<String, Fate> {
+    Reading::new(h, &BTreeSet::new(), at).fates
+}

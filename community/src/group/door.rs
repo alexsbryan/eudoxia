@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The door's one answer to a command sent to a lend: the lender's offer and each group on the lend's path are each an
+//! independent required owner in one kernel [`k::Basis`], so the kernel's every-owner agreement is their intersection.
+//! A group the lend requires starts from none and lets in what its approvals in force cover; a group that opted in to
+//! narrowing starts from all. Either is then narrowed by its limits in force on the thing. Which groups are on the
+//! path is the lend's own declaration, never the record's, and a group's undetermined answer is missing, never a yes.
+use super::{
+    Command, Declared, GroupLayer, GroupState, Limit, Offer, Reason, Standing, ThingId, Value,
+};
+use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
+use eudoxia as k;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+/// A lend as its lender declared it: whose, which resource, what it offers, and the groups on its path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lend {
+    /// The lender's first key.
+    pub lender: String,
+    /// The resource, also the thing a group's limits name.
+    pub resource: String,
+    pub offer: Offer,
+    /// Each group whose approval a command needs: none until it approves.
+    pub requires: BTreeSet<String>,
+    /// Each group that opted in to narrowing it: all it offers, less what its limits take away.
+    pub narrows: BTreeSet<String>,
+}
+
+/// One exact command a person sends: who, by first key and by the key the door authenticated, its verb, and the
+/// amount its key states, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sent {
+    pub person: String,
+    pub principal: k::Principal,
+    pub verb: String,
+    pub amount: Option<Stated>,
+}
+
+/// An amount a command's key states: its name, unit and value, never converted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stated {
+    pub name: String,
+    pub unit: String,
+    pub value: i64,
+}
+
+/// A group's answer to one command: let in (up to `most`, if it narrows the amount), not, or why it can't be known.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "answer", rename_all = "snake_case")]
+pub enum Answer {
+    /// Let in, on these approvals (none for a group that only narrows), up to `most` of the amount.
+    Yes {
+        by: Vec<String>,
+        most: Option<i64>,
+    },
+    No,
+    Unknown {
+        reason: Reason,
+    },
+}
+
+/// Whether approval `c` covers `sent` on `lend`, as svrngs's door judged it: the lend's lender, resource and verb, the
+/// key's name and unit with its amount in range (or neither keyed), the person among those named.
+fn covers(c: &Command, lend: &Lend, sent: &Sent) -> bool {
+    let key = match (&c.key, &sent.amount) {
+        (None, None) => true,
+        (Some(k), Some(s)) => {
+            k.name == s.name && k.unit == s.unit && (k.min..=k.max).contains(&s.value)
+        }
+        _ => false,
+    };
+    c.v == 1
+        && c.lender == lend.lender
+        && c.resource == lend.resource
+        && c.verb == sent.verb
+        && key
+        && c.people.contains(&sent.person)
+}
+
+/// One reading's answer: the approvals in force covering `sent` (when `required`), then the limits in force on the
+/// thing. An in-force setting for the thing that can't be read refuses, as [`super::check`] does.
+fn one(v: &super::View, lend: &Lend, sent: &Sent, required: bool) -> Answer {
+    let thing = ThingId(lend.resource.clone());
+    let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
+    let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
+    if held
+        .clone()
+        .any(|h| h.value.is_none() && sets(h.thing.as_ref()))
+    {
+        return Answer::No;
+    }
+    let mut by: Vec<String> = (held.clone())
+        .filter_map(|h| match &h.value {
+            Some(Value::Command(c)) if covers(c, lend, sent) => Some(h.act.clone()),
+            _ => None,
+        })
+        .collect();
+    if required && by.is_empty() {
+        return Answer::No;
+    }
+    let limits: Vec<&Limit> = (held.filter_map(|h| match &h.value {
+        Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some(l),
+        _ => None,
+    }))
+    .collect();
+    let mut other = Vec::new();
+    let met = GroupLayer::meet(limits, &mut other);
+    if met
+        .members
+        .as_ref()
+        .is_some_and(|m| !m.contains(&sent.person))
+        || other.contains(&sent.verb)
+    {
+        return Answer::No;
+    }
+    let most = match (met.most.get(&sent.verb), &sent.amount) {
+        (None, _) => None,
+        (Some(m), Some(s)) if m.unit == s.unit => Some(m.value),
+        // A most the command states no amount in, or another unit's, can't be met.
+        (Some(_), _) => return Answer::No,
+    };
+    // Past the group's most, this command is refused here: the kernel holds the same ceiling, so both read alike.
+    if let (Some(m), Some(s)) = (most, &sent.amount)
+        && s.value > m
+    {
+        return Answer::No;
+    }
+    by.sort();
+    Answer::Yes { by, most }
+}
+
+/// `state`'s answer to `sent` on `lend`: what every reading of its record answers, unknown where they differ or where
+/// something it rests on can't be known.
+pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, required: bool) -> Answer {
+    let thing = ThingId(lend.resource.clone());
+    let shut = (state.unknown.iter())
+        .filter(|u| (required && u.commands) || u.thing.as_ref().is_none_or(|t| *t == thing))
+        .map(|u| u.reason)
+        .min();
+    if let Some(reason) = shut {
+        return Answer::Unknown { reason };
+    }
+    let each: Vec<Answer> = (state.views.iter())
+        .map(|v| one(v, lend, sent, required))
+        .collect();
+    let Some(first) = each.first() else {
+        return Answer::Unknown {
+            reason: Reason::Limit,
+        };
+    };
+    // Readings that let this command in, or all keep it out, answer alike, whichever terms each rests on.
+    let yes = |a: &Answer| matches!(a, Answer::Yes { .. });
+    if each.iter().any(|a| yes(a) != yes(first)) {
+        return Answer::Unknown {
+            reason: Reason::Unsure,
+        };
+    }
+    match first {
+        Answer::Yes { .. } => {
+            let most = (each.iter())
+                .filter_map(|a| match a {
+                    Answer::Yes { most, .. } => *most,
+                    _ => None,
+                })
+                .min();
+            let mut by: Vec<String> = (each.iter())
+                .flat_map(|a| match a {
+                    Answer::Yes { by, .. } => by.clone(),
+                    _ => Vec::new(),
+                })
+                .collect();
+            by.sort();
+            by.dedup();
+            Answer::Yes { by, most }
+        }
+        a => a.clone(),
+    }
+}
+
+/// What the door builds from a lend, the groups' states and a command: the Basis, the effect it judges, and each
+/// group's answer on the path, by id.
+pub struct Door {
+    pub basis: k::Basis,
+    pub effect: k::Effect<(), k::Request>,
+    pub answers: BTreeMap<String, Answer>,
+}
+
+/// Why the door can't build its question: a name the kernel can't hold, or a Basis it refuses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unbuilt {
+    Name(String),
+    Kernel(k::Invalid),
+}
+
+fn id(s: &str) -> Result<k::Id, Unbuilt> {
+    k::Id::new(s).map_err(|_| Unbuilt::Name(s.into()))
+}
+
+fn source(namespace: &str, algorithm: &str, digest: &[u8]) -> Result<k::SourceRef, Unbuilt> {
+    Ok(k::SourceRef {
+        namespace: id(namespace)?,
+        algorithm: id(algorithm)?,
+        digest: digest.to_vec(),
+    })
+}
+
+/// The door's Basis and effect for `sent` on `lend` at `at`: the lender's offer, then each group on the lend's path,
+/// by `states` (a group with no state here is missing, never a yes).
+pub fn door(
+    lend: &Lend,
+    states: &BTreeMap<String, GroupState>,
+    sent: &Sent,
+    at: i64,
+) -> Result<Door, Unbuilt> {
+    let op = k::Operation::new(&sent.verb).map_err(|_| Unbuilt::Name(sent.verb.clone()))?;
+    let resource =
+        k::Resource::new(&lend.resource).map_err(|_| Unbuilt::Name(lend.resource.clone()))?;
+    // The ceiling's key: its name and unit fix what it counts, and the kernel never scales.
+    let amount = (sent.amount.as_ref())
+        .map(|s| id(&format!("{}/{}", s.name, s.unit)))
+        .transpose()?;
+    let scope = |person, most: Option<i64>| {
+        let mut bounds = k::Bounds::new();
+        if let (Some(key), Some(m)) = (&amount, most) {
+            bounds.insert(key.clone(), m);
+        }
+        k::Scope {
+            person,
+            application: None,
+            coverage: k::Coverage::Exact(resource.clone()),
+            operations: [op.clone()].into(),
+            interval: k::Interval::new(0, i64::MAX).expect("an interval"),
+            redelegations: 0,
+            bounds,
+        }
+    };
+    let fact = |source: &k::SourceRef, state| k::Fact {
+        source: source.clone(),
+        state,
+    };
+    // The lender's set: anyone its lend reaches may send the verb it offers, in its declared unit, up to its most.
+    let offer = serde_json::to_vec(&lend.offer).expect("an offer serializes");
+    let src = source("lender", "sha256-offer", &Sha256::digest(&offer))?;
+    let (offered, most) = match (lend.offer.ops.get(&sent.verb), &sent.amount) {
+        (Some(Declared::Amount { unit, most }), Some(s)) if *unit == s.unit => {
+            (k::FactState::Established, *most)
+        }
+        (Some(Declared::NoAmount), None) => (k::FactState::Established, None),
+        _ => (k::FactState::Refused(k::Reason::NoGrant), None),
+    };
+    let lender = k::Owner::new("lender").map_err(|_| Unbuilt::Name("lender".into()))?;
+    let mut policies = vec![k::Policy::standing(
+        lender,
+        src.clone(),
+        scope(None, most),
+        None,
+    )];
+    let mut facts = vec![fact(&src, offered)];
+    let mut answers = BTreeMap::new();
+    for group in lend.requires.iter().chain(&lend.narrows) {
+        if answers.contains_key(group) {
+            continue;
+        }
+        let required = lend.requires.contains(group);
+        let answer = match states.get(group) {
+            Some(state) => answer(state, lend, sent, required),
+            None => Answer::Unknown {
+                reason: Reason::Incomplete,
+            },
+        };
+        let name = format!("group:{group}");
+        // No record held is a source of its own: the kernel takes no empty digest.
+        let evidence = states
+            .get(group)
+            .map_or(&b"no record held"[..], |s| s.evidence.as_bytes());
+        let src = source(&name, "group-evidence", evidence)?;
+        let (state, most) = match &answer {
+            Answer::Yes { most, .. } => (k::FactState::Established, *most),
+            Answer::No => (k::FactState::Refused(k::Reason::NoGrant), None),
+            Answer::Unknown { .. } => (k::FactState::Missing, None),
+        };
+        let owner = k::Owner::new(&name).map_err(|_| Unbuilt::Name(name.clone()))?;
+        let person = Some(sent.principal);
+        policies.push(k::Policy::standing(
+            owner,
+            src.clone(),
+            scope(person, most),
+            None,
+        ));
+        facts.push(fact(&src, state));
+        answers.insert(group.clone(), answer);
+    }
+    let recheck = (states.values().filter_map(|s| s.recheck).min())
+        .map_or(k::Recheck::OnSourceChange, k::Recheck::Before);
+    let profile = id("eudoxia-group-door-v1")?;
+    let basis = k::Basis::interpreted(profile, at, policies, facts, vec![], recheck)
+        .map_err(Unbuilt::Kernel)?;
+    let measured: BTreeMap<k::Id, i64> = (amount.into_iter())
+        .zip(sent.amount.iter().map(|s| s.value))
+        .collect();
+    let effect = k::Ingress::<k::Unclassified>::profile(
+        k::Actor::Key {
+            key: sent.principal,
+        },
+        k::Subject::Principal {
+            principal: sent.principal,
+        },
+        k::AuthorityUse::Personal,
+        op,
+        resource,
+    )
+    .measured(measured)
+    .effect(id("command")?, Vec::new())
+    .map_err(Unbuilt::Kernel)?;
+    Ok(Door {
+        basis,
+        effect,
+        answers,
+    })
+}
+
+/// The door's decision record for `sent` on `lend` at `at`, with each group's answer.
+pub fn judge(
+    lend: &Lend,
+    states: &BTreeMap<String, GroupState>,
+    sent: &Sent,
+    at: i64,
+) -> Result<(k::DecisionRecord<k::Request>, BTreeMap<String, Answer>), Unbuilt> {
+    let d = door(lend, states, sent, at)?;
+    Ok((
+        k::inspect(&d.basis, &d.effect, &k::Evidence::default()),
+        d.answers,
+    ))
+}

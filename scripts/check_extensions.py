@@ -353,6 +353,27 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 
+# The proof's sweep (community/tests/group_sweep.rs): the door's one path against a plain model of what the group agreed,
+# over generated histories composed with a lender's offer, delivered in two orders. Each fault the proof names.
+door = "community/src/group/door.rs"
+record = "community/src/group/record.rs"
+swept = "the_door_answers_every_generated_history_as_the_plain_model_does"
+cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
+    ("a group widens an offer: its range stands where the offer's most is dropped", door, "            (k::FactState::Established, *most)\n", "            (k::FactState::Established, None)\n"),
+    ("an absent decision counts as yes", door, "Answer::Unknown { .. } => (k::FactState::Missing, None),", "Answer::Unknown { .. } => (k::FactState::Established, None),"),
+    ("an agent's position tallied as a voter of its own", record, "        return Ok((k, true));", "        return Ok((&e.actor, true));"),
+    ("a withdrawal is forgotten", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),"),
+    ("a procedure approves itself", fold, "let under = d.deciding(scope.as_ref(), a.ts_unix);", "let under = rule.clone();"),
+    ("a back-dated filing cuts a notice period", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),"),
+    ("two encodings of one choice", settings, "(approval.command.text() == text).then_some(approval.command)", "Some(approval.command)"),
+    ("an unattributable entry decides", record, "Made::Line(a, _) if !kept[i].tied => {", "Made::Line(a, _) if false && !kept[i].tied => {"),
+    ("a rule's author lifts it alone", fold, "            && decider.open(&puts, &fates, t, filed)\n", ""),
+    ("the group left out of the Required set", door, "for group in lend.requires.iter().chain(&lend.narrows) {", "for group in states.keys() {"),
+    ("arrival order changes a verdict", fold, "        put.sort_by(|x, y| (x.ts_unix, &x.id).cmp(&(y.ts_unix, &y.id)));\n", ""),
+    ("a change of procedure put by someone not in the group", fold, "if !holds(a, scope.as_ref(), a.ts_unix) {", "if false && !holds(a, scope.as_ref(), a.ts_unix) {"),
+]]
+cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")

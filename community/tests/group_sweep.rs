@@ -1,0 +1,620 @@
+//! The proof's sweep: for generated histories of a group composed with a lender's offer, the door's verdict (the
+//! group's record folded, each authority a required owner in one Basis, the kernel's judgment) equals D, a plain model
+//! written from what the procedures mean (sweep/model.rs), never from the fold. The playground's stories run as named
+//! histories, and an operation and unit no code names runs through the same path unchanged.
+//!
+//! Run: `cargo test --manifest-path community/Cargo.toml --locked --all-features --test group_sweep`.
+#[path = "sweep/model.rs"]
+mod model;
+#[path = "sweep/stories.rs"]
+mod stories;
+#[path = "sweep/story.rs"]
+mod story;
+#[path = "sweep/write.rs"]
+mod write;
+
+use eudoxia as k;
+use eudoxia_community::group::{GroupState, door};
+use model::Verdict;
+use std::collections::BTreeMap;
+use story::*;
+
+/// A small deterministic generator, so a failing seed replays.
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n
+    }
+    fn chance(&mut self, percent: u64) -> bool {
+        self.below(100) < percent
+    }
+    fn pick<'a, T>(&mut self, of: &'a [T]) -> &'a T {
+        &of[self.below(of.len() as u64) as usize]
+    }
+}
+
+const HOUR: i64 = 3_600;
+const RULES: [Rule; 5] = [
+    Rule::Majority,
+    Rule::Unanimous,
+    Rule::Consent { days: 1 },
+    Rule::Threshold {
+        approve: 2,
+        block: 1,
+    },
+    Rule::Consent { days: 2 },
+];
+
+/// The case swept: a history, a lend, and asks at several moments.
+#[derive(Debug, Clone)]
+struct Case {
+    history: History,
+    lent: Lent,
+    asks: Vec<Ask>,
+    /// Whether the door holds the group's record at all.
+    held: bool,
+}
+
+fn writer(d: &mut Dice, by: &str, people: &[String]) -> Writer {
+    match d.below(100) {
+        0..=79 => Writer::Own,
+        80..=87 => Writer::Agent,
+        88..=93 => Writer::NoKey,
+        _ => match d.pick(people) {
+            n if n == by => Writer::Own,
+            n => Writer::For(n.clone()),
+        },
+    }
+}
+
+/// One generated case: a few people, how they decide, a room procedure (sometimes changed mid-vote), command
+/// approvals put to it (some late, some by another, some spelled otherwise), answers by all kinds of writers, take-backs,
+/// withdrawals and limits; then asks across the whole span.
+fn generate(seed: u64, verb: &str, unit: &str) -> Case {
+    let mut d = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let n = 3 + d.below(2) as usize;
+    let names: Vec<String> = ["ana", "bo", "cy", "dee"][..n]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let mut people: Vec<Person> = names.iter().map(|n| person(n)).collect();
+    if d.chance(25) {
+        people[n - 1].joined = Some(FOUNDED + 2 * DAY + 30 * 60);
+    }
+    let lender = d.pick(&names).clone();
+    let t = std::cell::Cell::new(FOUNDED + HOUR);
+    let mut tick = |d: &mut Dice| {
+        t.set(t.get() + 60 + d.below(9) as i64 * HOUR);
+        t.get()
+    };
+    let mut events = vec![];
+    let mut labels: Vec<String> = vec![];
+    let answers = |d: &mut Dice,
+                   events: &mut Vec<Event>,
+                   to: &str,
+                   tick: &mut dyn FnMut(&mut Dice) -> i64| {
+        // Its proposer is a yes already: they never answer it.
+        let by = events
+            .iter()
+            .rev()
+            .find(|e| e.label() == to)
+            .map(|e| match e {
+                Event::Propose { by, .. } | Event::Withdraw { by, .. } => by.clone(),
+                _ => String::new(),
+            });
+        for who in &names {
+            if d.chance(35) || Some(who) == by.as_ref() {
+                continue;
+            }
+            let yes = d.chance(80);
+            let at = if d.chance(5) { -1 } else { tick(d) };
+            let label = format!("{to}/{who}");
+            events.push(Event::Answer {
+                label: label.clone(),
+                to: to.into(),
+                by: who.clone(),
+                // Never said for its proposer: what their own no to it means is not modelled.
+                writer: match writer(d, who, &names) {
+                    Writer::For(n) if Some(&n) == by.as_ref() => Writer::Own,
+                    w => w,
+                },
+                at,
+                yes,
+                because: if yes || d.chance(85) {
+                    "Not now.".into()
+                } else {
+                    String::new()
+                },
+            });
+            if d.chance(8) {
+                let at = tick(d);
+                events.push(Event::TakeBack {
+                    answer: label,
+                    by: who.clone(),
+                    at,
+                });
+            }
+        }
+    };
+    // The room's procedure, put by someone and answered.
+    let at = tick(&mut d);
+    let rule = *d.pick(&RULES);
+    events.push(Event::Propose {
+        label: "room".into(),
+        by: d.pick(&names).clone(),
+        writer: Writer::Own,
+        at,
+        term: Term::Procedure {
+            scope: Some(ROOM.into()),
+            rule,
+        },
+    });
+    answers(&mut d, &mut events, "room", &mut tick);
+    let approvals = 1 + d.below(2);
+    for i in 0..approvals {
+        let label = format!("c{i}");
+        let at = tick(&mut d);
+        let by = if d.chance(85) {
+            lender.clone()
+        } else {
+            d.pick(&names).clone()
+        };
+        let lo = *d.pick(&[0, 50]);
+        let hi = *d.pick(&[100, 200, 300]);
+        let mut whom: Vec<String> = names
+            .iter()
+            .filter(|_| d.chance(60))
+            .map(|n| write::key(n))
+            .collect();
+        whom.sort();
+        let placed = match d.below(10) {
+            0 => None,
+            1 | 2 => Some(at + DAY + d.below(24) as i64 * HOUR),
+            _ => Some(at + 1),
+        };
+        let cmd = Cmd {
+            lender: write::key(&lender),
+            resource: "oven".into(),
+            verb: verb.into(),
+            key: Some(("temperature".into(), unit.into(), lo, hi)),
+            people: whom,
+            v: 1,
+        };
+        let spelled = if d.chance(8) {
+            Spelled::Other
+        } else {
+            Spelled::One
+        };
+        events.push(Event::Propose {
+            label: label.clone(),
+            by: by.clone(),
+            writer: if d.chance(90) {
+                Writer::Own
+            } else {
+                writer(&mut d, &by, &names)
+            },
+            at,
+            term: Term::Command {
+                cmd,
+                spelled,
+                placed,
+            },
+        });
+        if let Some(p) = placed {
+            t.set(t.get().max(p));
+        }
+        // Sometimes the room's procedure changes while this waits.
+        if d.chance(15) {
+            let at = tick(&mut d);
+            let rule = *d.pick(&RULES);
+            events.push(Event::Propose {
+                label: format!("room{i}"),
+                by: d.pick(&names).clone(),
+                writer: Writer::Own,
+                at,
+                term: Term::Procedure {
+                    scope: Some(ROOM.into()),
+                    rule,
+                },
+            });
+            answers(&mut d, &mut events, &format!("room{i}"), &mut tick);
+        }
+        answers(&mut d, &mut events, &label, &mut tick);
+        labels.push(label);
+    }
+    if d.chance(30) {
+        let at = tick(&mut d);
+        let thing = Some("oven".to_string());
+        let term = Term::Limit {
+            scope: ROOM.into(),
+            thing,
+            members: d
+                .chance(50)
+                .then(|| names.iter().filter(|_| d.chance(60)).cloned().collect()),
+            most: d
+                .chance(60)
+                .then(|| (verb.to_string(), *d.pick(&[80, 150, 250]), unit.to_string())),
+            at_once: None,
+            no_guests: false,
+        };
+        events.push(Event::Propose {
+            label: "limit".into(),
+            by: d.pick(&names).clone(),
+            writer: Writer::Own,
+            at,
+            term,
+        });
+        answers(&mut d, &mut events, "limit", &mut tick);
+        labels.push("limit".into());
+    }
+    // A withdrawal, often by what it withdraws' own author, often after it carried.
+    if d.chance(45) {
+        let of = d.pick(&labels).clone();
+        let author = (events.iter())
+            .find_map(|e| match e {
+                Event::Propose { label, by, .. } if *label == of => Some(by.clone()),
+                _ => None,
+            })
+            .unwrap();
+        if d.chance(50) {
+            t.set(t.get() + 2 * DAY + 1);
+        }
+        let at = tick(&mut d);
+        let by = if d.chance(70) {
+            author
+        } else {
+            d.pick(&names).clone()
+        };
+        events.push(Event::Withdraw {
+            label: format!("end {of}"),
+            of: of.clone(),
+            by,
+            writer: Writer::Own,
+            at,
+        });
+        answers(&mut d, &mut events, &format!("end {of}"), &mut tick);
+    }
+    // A back-dated answer, never after what it answers: dated an hour before the proposal.
+    let filed: BTreeMap<String, i64> = (events.iter())
+        .filter_map(|e| match e {
+            Event::Propose { label, at, .. } | Event::Withdraw { label, at, .. } => {
+                Some((label.clone(), *at))
+            }
+            _ => None,
+        })
+        .collect();
+    for e in &mut events {
+        if let Event::Answer { to, at, .. } = e
+            && *at == -1
+        {
+            *at = filed[to.as_str()] - HOUR;
+        }
+    }
+    let end = t.get() + 3 * DAY;
+    let mut asks = vec![];
+    for _ in 0..6 {
+        let at = FOUNDED + d.below((end - FOUNDED) as u64) as i64;
+        asks.push(Ask {
+            who: d.pick(&names).clone(),
+            verb: if d.chance(90) {
+                verb.into()
+            } else {
+                "other".into()
+            },
+            amount: Some((
+                "temperature".into(),
+                if d.chance(90) {
+                    unit.into()
+                } else {
+                    "kelvin".into()
+                },
+                *d.pick(&[20, 75, 120, 180, 260]),
+            )),
+            at,
+        });
+    }
+    let requires = d.chance(80);
+    Case {
+        history: History {
+            people,
+            founding: *d.pick(&RULES[..3]),
+            events,
+        },
+        lent: Lent {
+            lender,
+            resource: "oven".into(),
+            verb: verb.into(),
+            unit: unit.into(),
+            most: *d.pick(&[None, Some(150), Some(250)]),
+            requires,
+            narrows: !requires,
+        },
+        asks,
+        held: d.chance(95),
+    }
+}
+
+fn verdict(d: &k::Decision) -> Verdict {
+    match d {
+        k::Decision::Permitted => Verdict::Permit,
+        k::Decision::Refused | k::Decision::NotApplicable => Verdict::Refuse,
+        k::Decision::Undetermined => Verdict::Unknown,
+    }
+}
+
+/// The door's verdict for `ask`: the record as it stood folded at its moment, then the one path.
+fn door_verdict(
+    case: &Case,
+    record: &eudoxia_community::group::Record,
+    ask: &Ask,
+) -> (Verdict, String) {
+    let mut states: BTreeMap<String, GroupState> = BTreeMap::new();
+    if case.held {
+        states.insert(write::GROUP.into(), write::state(record, ask.at));
+    }
+    let (r, answers) =
+        door::judge(&write::lend(&case.lent), &states, &write::sent(ask), ask.at).unwrap();
+    let why = format!("{answers:?}");
+    (verdict(&r.decision), why)
+}
+
+/// Every ask of `case`, the door against D; each difference said with what both read.
+fn differences(case: &Case, record: &eudoxia_community::group::Record) -> Vec<String> {
+    let held = case.held.then_some(&case.history);
+    let mut out = vec![];
+    for ask in &case.asks {
+        let want = model::decide(held, &case.lent, ask);
+        let (got, why) = door_verdict(case, record, ask);
+        if got != want {
+            let state = write::state(record, ask.at);
+            let states: Vec<(String, String)> = (state.proposals.iter())
+                .map(|p| {
+                    (
+                        p.act.chars().take(8).collect(),
+                        format!("{:?} since {:?}", p.state, p.since),
+                    )
+                })
+                .collect();
+            out.push(format!(
+                "ask {ask:?}\n  D {want:?}, door {got:?} ({why})\n  model fates {:?}\n  fold {states:?}\n  unknown {:?}",
+                model::fates(&case.history, ask.at),
+                state.unknown
+            ));
+        }
+    }
+    out
+}
+
+/// `record` as another carrier could have admitted it: writers interleaved otherwise, each one's entries in order.
+fn arrived(
+    record: &eudoxia_community::group::Record,
+    seed: u64,
+) -> eudoxia_community::group::Record {
+    let mut d = Dice(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) | 1);
+    let mut chains: BTreeMap<String, Vec<eudoxia_community::group::Entry>> = BTreeMap::new();
+    for e in &record.entries {
+        chains.entry(e.actor.clone()).or_default().push(e.clone());
+    }
+    let mut chains: Vec<_> = chains
+        .into_values()
+        .map(|c| c.into_iter().rev().collect::<Vec<_>>())
+        .collect();
+    let mut entries = vec![];
+    while !chains.is_empty() {
+        let i = d.below(chains.len() as u64) as usize;
+        entries.push(chains[i].pop().unwrap());
+        if chains[i].is_empty() {
+            chains.remove(i);
+        }
+    }
+    eudoxia_community::group::Record {
+        entries,
+        ..record.clone()
+    }
+}
+
+fn sweep(seeds: std::ops::Range<u64>, verb: &str, unit: &str) -> (usize, Vec<String>) {
+    let mut asked = 0;
+    let mut failed = vec![];
+    for seed in seeds {
+        let case = generate(seed, verb, unit);
+        let (record, ids) = write::record(&case.history);
+        asked += case.asks.len();
+        let mut diffs = differences(&case, &record);
+        // Delivered in another order, each writer's own entries still in theirs: the same answers.
+        let shuffled = arrived(&record, seed);
+        diffs.extend(
+            differences(&case, &shuffled)
+                .into_iter()
+                .map(|d| format!("arrived otherwise: {d}")),
+        );
+        if !diffs.is_empty() {
+            failed.push(format!(
+                "seed {seed}: {:#?}\nlend {:?}, held {}\nids {ids:?}\n{}",
+                case.history,
+                case.lent,
+                case.held,
+                diffs.join("\n")
+            ));
+        }
+    }
+    (asked, failed)
+}
+
+#[test]
+fn the_door_answers_every_generated_history_as_the_plain_model_does() {
+    // A wider sweep, once: SWEEP_SEEDS=5000.
+    let n = std::env::var("SWEEP_SEEDS")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(400);
+    let (asked, failed) = sweep(0..n, "set", "celsius");
+    assert!(
+        failed.is_empty(),
+        "{} of {n} histories ({asked} asks) differ:\n{}",
+        failed.len(),
+        failed.join("\n=====\n")
+    );
+}
+
+/// The playground's stories as named histories: at each moment a story is read, every term's standing as the fold
+/// holds it is the model's, and each member's request gets the model's answer from the door.
+#[test]
+fn every_playground_story_reads_at_the_door_as_the_plain_model_does() {
+    let mut out = vec![];
+    for told in stories::stories() {
+        let (record, ids) = write::record(&told.history);
+        for &at in &told.moments {
+            let state = write::state(&record, at);
+            let held: BTreeMap<&String, bool> = (ids.iter())
+                .filter_map(|(label, id)| {
+                    let h = state
+                        .views
+                        .first()?
+                        .settings
+                        .iter()
+                        .find(|h| h.act == *id)?;
+                    Some((label, h.standing == eudoxia_community::group::Standing::In))
+                })
+                .collect();
+            for (label, want) in model::standing(&told.history, at) {
+                let got = held.get(&label).copied().unwrap_or(false);
+                if got != want {
+                    out.push(format!(
+                        "{} at {at}: {label} in force: fold {got}, model {want}",
+                        told.name
+                    ));
+                }
+            }
+            for (lend, ask) in &told.asks {
+                let ask = Ask { at, ..ask.clone() };
+                let case = Case {
+                    history: told.history.clone(),
+                    lent: told.lends[lend].clone(),
+                    asks: vec![],
+                    held: true,
+                };
+                let want = model::decide(Some(&told.history), &case.lent, &ask);
+                let (got, why) = door_verdict(&case, &record, &ask);
+                if got != want {
+                    out.push(format!(
+                        "{} at {at}: {ask:?} on {lend}: D {want:?}, door {got:?} ({why})",
+                        told.name
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(stories::stories().len(), 19);
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// Generality: an operation and a unit no code names (`glow_level`, in `lux`) are approved and narrowed through the
+/// same path, nothing new but this test's data: swept, and once by hand with each answer said.
+#[test]
+fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
+    let (asked, failed) = sweep(0..200, "glow_level", "lux");
+    assert!(
+        failed.is_empty(),
+        "{} of 200 ({asked} asks) differ:\n{}",
+        failed.len(),
+        failed.join("\n=====\n")
+    );
+    let (verb, unit) = ("glow_level".to_string(), "lux".to_string());
+    let propose = |label: &str, at, term| Event::Propose {
+        label: label.into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        term,
+    };
+    let yes = |to: &str, at| Event::Answer {
+        label: format!("{to}/bo"),
+        to: to.into(),
+        by: "bo".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes: true,
+        because: String::new(),
+    };
+    let cmd = Cmd {
+        lender: write::key("ana"),
+        resource: "lamp".into(),
+        verb: verb.clone(),
+        key: Some(("level".into(), unit.clone(), 0, 500)),
+        people: vec![write::key("bo")],
+        v: 1,
+    };
+    let room = Term::Procedure {
+        scope: Some(ROOM.into()),
+        rule: Rule::Majority,
+    };
+    let approval = Term::Command {
+        cmd,
+        spelled: Spelled::One,
+        placed: Some(FOUNDED + 301),
+    };
+    let limit = Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("lamp".into()),
+        members: None,
+        most: Some((verb.clone(), 300, unit.clone())),
+        at_once: None,
+        no_guests: false,
+    };
+    let history = History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![
+            propose("room", 100, room),
+            yes("room", 200),
+            propose("glow", 300, approval),
+            yes("glow", 400),
+            propose("limit", 500, limit),
+            yes("limit", 600),
+        ],
+    };
+    let case = Case {
+        history: history.clone(),
+        lent: Lent {
+            lender: "ana".into(),
+            resource: "lamp".into(),
+            verb: verb.clone(),
+            unit: unit.clone(),
+            most: Some(400),
+            requires: true,
+            narrows: false,
+        },
+        asks: vec![],
+        held: true,
+    };
+    let (record, _) = write::record(&history);
+    // Bo within all three; past the group's limit; past the offer; Cy, whom nothing approves.
+    for (who, level, want) in [
+        ("bo", 250, Verdict::Permit),
+        ("bo", 350, Verdict::Refuse),
+        ("bo", 450, Verdict::Refuse),
+        ("cy", 250, Verdict::Refuse),
+    ] {
+        let ask = Ask {
+            who: who.into(),
+            verb: verb.clone(),
+            amount: Some(("level".into(), unit.clone(), level)),
+            at: FOUNDED + DAY,
+        };
+        assert_eq!(
+            model::decide(Some(&history), &case.lent, &ask),
+            want,
+            "D for {who} at {level}"
+        );
+        let (got, why) = door_verdict(&case, &record, &ask);
+        assert_eq!(got, want, "the door for {who} at {level}: {why}");
+    }
+}

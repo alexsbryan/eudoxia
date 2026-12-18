@@ -1,0 +1,1737 @@
+[
+ {
+  "about": "Mira's laptop runs a week fast: she opts in and proposes one at once, all dated next week. Read at the door's own clock, none of it counts until its date comes.",
+  "events": [
+   {
+    "at": "1h",
+    "clock_ahead": "7d",
+    "do": "opt_in",
+    "procedure": {
+     "days": 2,
+     "rule": "consent"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "clock_ahead": "7d",
+    "do": "propose",
+    "id": "one at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 1
+    },
+    "who": "mira"
+   }
+  ],
+  "expect": [
+   {
+    "by": "1d",
+    "rule": "opt in",
+    "that": "in_effect"
+   },
+   {
+    "rule": "one at once",
+    "that": "not_in_effect"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   }
+  ],
+  "first_rule": {
+   "days": 2,
+   "rule": "consent"
+  },
+  "house": "Fast House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "fast-clock",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "key": "leo",
+    "name": "Leo"
+   },
+   {
+    "key": "ana",
+    "name": "Ana"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 1,
+    "who": "sam"
+   }
+  ]
+ },
+ {
+  "about": "A limit of one was agreed by everyone, then Kim vanished: Mira and Sam can't lift it, because the house's rules here need everyone.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "unanimous"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "one at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 1
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "one at once",
+    "who": "sam"
+   },
+   {
+    "at": "5h",
+    "do": "agree",
+    "to": "one at once",
+    "who": "kim"
+   },
+   {
+    "at": "10d",
+    "do": "remove",
+    "id": "lift it",
+    "rule": "one at once",
+    "who": "mira"
+   },
+   {
+    "at": "10d 1h",
+    "do": "agree",
+    "to": "lift it",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "by": "100d",
+    "rule": "lift it",
+    "that": "in_effect"
+   },
+   {
+    "rule": "lift it",
+    "that": "has_a_say",
+    "who": "kim"
+   },
+   {
+    "that": "cant_use",
+    "thing": "Films",
+    "who": "sam"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Ghost House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "ghost-holds-limit",
+  "now": "100d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 1,
+    "who": "sam"
+   }
+  ]
+ },
+ {
+  "about": "Mira puts a rule to the house on day 4, but her clock dates the filing day 2: the two quiet days count from that date, so the house had three seconds to object, and Sam's objection an hour later is in the record but doesn't count.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "days": 2,
+     "rule": "consent"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "1d",
+    "do": "propose",
+    "file_later": true,
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "3d",
+    "clock_ahead": -172797,
+    "do": "file",
+    "rule": "two at once",
+    "who": "mira"
+   },
+   {
+    "at": "3d 1h",
+    "because": "I never saw it in time",
+    "do": "object",
+    "to": "two at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "two at once",
+    "that": "one_objection_stops"
+   },
+   {
+    "by": "5d",
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Late House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "late-and-slow",
+  "now": "5d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "A rule put to the house only after someone already answered it isn't one of the house's rules, though most agree.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "1d",
+    "do": "propose",
+    "file_later": true,
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "1d 1h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "kim"
+   },
+   {
+    "at": "1d 2h",
+    "do": "file",
+    "rule": "two at once",
+    "who": "mira"
+   },
+   {
+    "at": "1d 3h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "two at once",
+    "that": "never_takes_effect"
+   },
+   {
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Late House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "late-filing-after-answers",
+  "now": "2d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 3,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "Mira writes a rule on day 1 but puts it to the house on day 3: it counts from when she put it \u2014 Leo, who joined on day 2, has a say, and the two quiet days start on day 3.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "days": 2,
+     "rule": "consent"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "1d",
+    "do": "propose",
+    "file_later": true,
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "3d",
+    "do": "file",
+    "rule": "two at once",
+    "who": "mira"
+   }
+  ],
+  "expect": [
+   {
+    "at": "3d 12h",
+    "rule": "two at once",
+    "that": "not_in_effect"
+   },
+   {
+    "by": "5d",
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "rule": "two at once",
+    "that": "has_a_say",
+    "who": "leo"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Late House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "late-filing",
+  "now": "5d 1h",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "joined": "2d",
+    "key": "leo",
+    "name": "Leo"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "leo"
+   }
+  ]
+ },
+ {
+  "about": "The Library (story 1): Ada shares her films, the house agrees two at once, and the third viewer is told whose rule it is and who can change it.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "kim"
+   },
+   {
+    "at": "3h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "ada"
+   },
+   {
+    "at": "5h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "bo"
+   },
+   {
+    "at": "1d",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "sam"
+   },
+   {
+    "at": "1d 2h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "kim"
+   },
+   {
+    "at": "1d 6h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "bo"
+   }
+  ],
+  "expect": [
+   {
+    "by": "2d",
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "by": "2d",
+    "that": "cant_use",
+    "thing": "Films",
+    "who": "bo"
+   },
+   {
+    "that": "nobody_loses_use",
+    "thing": "Films"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Film House",
+  "lends": [
+   {
+    "lender": "ada",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "library",
+  "now": "2d",
+  "people": [
+   {
+    "key": "ada",
+    "name": "Ada"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "key": "bo",
+    "name": "Bo"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "bo"
+   },
+   {
+    "lend": "Films",
+    "using": 1,
+    "who": "kim"
+   },
+   {
+    "guest": true,
+    "lend": "Films",
+    "using": 0,
+    "who": "Jo"
+   }
+  ]
+ },
+ {
+  "about": "\"Let's make it four\" proposed as a new rule, not as a change: the house agrees four and it's still two \u2014 the narrower rule holds until the old one is replaced. Then they replace it.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   },
+   {
+    "at": "1d",
+    "do": "propose",
+    "id": "four at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 4
+    },
+    "who": "kim"
+   },
+   {
+    "at": "1d 1h",
+    "do": "agree",
+    "to": "four at once",
+    "who": "sam"
+   },
+   {
+    "at": "3d",
+    "do": "replace",
+    "id": "four instead",
+    "lend": "Films",
+    "rule": "two at once",
+    "set": {
+     "at_once": 4
+    },
+    "who": "kim"
+   },
+   {
+    "at": "3d 1h",
+    "do": "agree",
+    "to": "four instead",
+    "who": "mira"
+   }
+  ],
+  "expect": [
+   {
+    "by": "2d",
+    "rule": "four at once",
+    "that": "in_effect"
+   },
+   {
+    "by": "2d",
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim"
+   },
+   {
+    "that": "nobody_loses_use",
+    "thing": "Films"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Four House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "make-it-four",
+  "now": "2d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "The house agrees a limit typed as text (\"2\"): the door can't follow it, so Films closes through this house and says why.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": "2"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Typo House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "mistyped-value",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 0,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "A members list written with names, not keys, shuts out every member, Kim too, though she's named. Only Mira, who shares the films, still uses them: a house's rules never limit what someone uses of their own.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "only Mira and Kim",
+    "lend": "Films",
+    "set": {
+     "members": [
+      "Mira",
+      "Kim"
+     ]
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "only Mira and Kim",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "only Mira and Kim",
+    "that": "in_effect"
+   },
+   {
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim"
+   },
+   {
+    "that": "guest_never_more"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Named House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "names-not-keys",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 0,
+    "who": "mira"
+   },
+   {
+    "lend": "Films",
+    "using": 0,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "Kim lost her phone, left, and came back with a new key: the members list names her old key, so she's shut out.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "only Mira and Kim",
+    "lend": "Films",
+    "set": {
+     "members": [
+      "mira",
+      "kim"
+     ]
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "only Mira and Kim",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "that": "can_use",
+    "thing": "Films",
+    "who": "kim2"
+   },
+   {
+    "that": "guest_never_more",
+    "thing": "Films"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Phone House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "new-phone",
+  "now": "2d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "left": "1d",
+    "name": "Kim"
+   },
+   {
+    "joined": "1d 1h",
+    "key": "kim2",
+    "name": "Kim (new phone)"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 0,
+    "who": "kim2"
+   }
+  ]
+ },
+ {
+  "about": "Two quiet days, but Sam objects with a reason: one objection is enough to stop it.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "days": 2,
+     "rule": "consent"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2d 2h",
+    "do": "propose",
+    "id": "no guests",
+    "set": {
+     "guests": false
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2d 5h",
+    "because": "Guests have always been welcome here.",
+    "do": "object",
+    "to": "no guests",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "no guests",
+    "that": "one_objection_stops"
+   },
+   {
+    "by": "5d",
+    "guest": true,
+    "that": "can_use",
+    "thing": "Films",
+    "who": "Jo"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   }
+  ],
+  "first_rule": {
+   "days": 2,
+   "rule": "consent"
+  },
+  "house": "Quiet House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "one-objection",
+  "now": "5d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "key": "leo",
+    "name": "Leo"
+   },
+   {
+    "key": "ana",
+    "name": "Ana"
+   }
+  ],
+  "requests": [
+   {
+    "guest": true,
+    "lend": "Films",
+    "using": 0,
+    "who": "Jo"
+   }
+  ]
+ },
+ {
+  "about": "A house that decides by two quiet days: Mira does everything, nobody else opens the page, and it still works \u2014 anyone could have objected.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "days": 2,
+     "rule": "consent"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2d 2h",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   },
+   {
+    "rule": "two at once",
+    "that": "has_a_say",
+    "who": "leo"
+   }
+  ],
+  "first_rule": {
+   "days": 2,
+   "rule": "consent"
+  },
+  "house": "Quiet House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "quiet-consent",
+  "now": "4d 3h",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "key": "leo",
+    "name": "Leo"
+   },
+   {
+    "key": "ana",
+    "name": "Ana"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "leo"
+   }
+  ]
+ },
+ {
+  "about": "Most of five must agree, and only two ever answer: a month later the house still hasn't opted in, and it says whose yes it still needs.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "by": "30d",
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "rule": "opt in",
+    "that": "has_a_say",
+    "who": "leo"
+   },
+   {
+    "that": "nothing_changes_unasked"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Busy House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "quiet-majority",
+  "now": "30d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "key": "leo",
+    "name": "Leo"
+   },
+   {
+    "key": "ana",
+    "name": "Ana"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 3,
+    "who": "leo"
+   }
+  ]
+ },
+ {
+  "about": "Three newcomers join and never answer: all three original members agree, and 3 of 6 isn't most, so it stays proposed.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "2d",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2d 1h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   },
+   {
+    "at": "2d 2h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "kim"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "two at once",
+    "that": "has_a_say",
+    "who": "ivy"
+   },
+   {
+    "rule": "opt in",
+    "that": "not_asked",
+    "who": "ivy"
+   },
+   {
+    "by": "5d",
+    "rule": "two at once",
+    "that": "in_effect"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Growing House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "quiet-newcomers",
+  "now": "5d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   },
+   {
+    "joined": "1d",
+    "key": "ivy",
+    "name": "Ivy"
+   },
+   {
+    "joined": "1d",
+    "key": "oto",
+    "name": "Oto"
+   },
+   {
+    "joined": "1d",
+    "key": "rue",
+    "name": "Rue"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 3,
+    "who": "ivy"
+   }
+  ]
+ },
+ {
+  "about": "The rule names \"Movies\", but Mira calls what she shares \"Films\" now: the rule quietly stops reaching it.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "one at once",
+    "lend": "Movies",
+    "set": {
+     "at_once": 1
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "one at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "one at once",
+    "that": "in_effect"
+   },
+   {
+    "that": "cant_use",
+    "thing": "Films",
+    "who": "kim"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Renamed House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "renamed-lend",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 3,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "Mira proposes a limit while the opt-in still waits on Sam: everyone agrees it, and it never counts, because it came before the house opted in.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "3h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "two at once",
+    "who": "kim"
+   }
+  ],
+  "expect": [
+   {
+    "by": "1d",
+    "rule": "opt in",
+    "that": "in_effect"
+   },
+   {
+    "by": "1d",
+    "rule": "two at once",
+    "that": "in_effect"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Early House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "rule-before-opt-in",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 3,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "Sam's laptop is a day behind, so his yes is dated before the rule was written. The rule goes into effect when his yes arrives, dated to the moment the rule was written.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "2d",
+    "do": "propose",
+    "id": "two at once",
+    "lend": "Films",
+    "set": {
+     "at_once": 2
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2d 1h",
+    "clock_ahead": "-1d",
+    "do": "agree",
+    "to": "two at once",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "by": "3d",
+    "rule": "two at once",
+    "that": "in_effect"
+   },
+   {
+    "by": "3d",
+    "that": "cant_use",
+    "thing": "Films",
+    "who": "kim"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Slow House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "slow-clock",
+  "now": "3d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "lend": "Films",
+    "using": 2,
+    "who": "kim"
+   }
+  ]
+ },
+ {
+  "about": "Sam agrees, then takes his answer back before the rule passes: the house's rules can't take an answer back yet, so his yes stays as given, and the rule passes when Kim agrees.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "unanimous"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   },
+   {
+    "at": "3h",
+    "do": "propose",
+    "id": "no guests",
+    "set": {
+     "guests": false
+    },
+    "who": "mira"
+   },
+   {
+    "at": "4h",
+    "do": "agree",
+    "to": "no guests",
+    "who": "sam"
+   },
+   {
+    "at": "5h",
+    "do": "take_back",
+    "to": "no guests",
+    "who": "sam"
+   },
+   {
+    "at": "6h",
+    "do": "agree",
+    "to": "no guests",
+    "who": "kim"
+   }
+  ],
+  "expect": [
+   {
+    "rule": "no guests",
+    "that": "never_takes_effect"
+   },
+   {
+    "guest": true,
+    "that": "can_use",
+    "thing": "Films",
+    "who": "Jo"
+   }
+  ],
+  "first_rule": {
+   "rule": "majority"
+  },
+  "house": "Rethink House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "take-back",
+  "now": "1d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": [
+   {
+    "guest": true,
+    "lend": "Films",
+    "using": 0,
+    "who": "Jo"
+   }
+  ]
+ },
+ {
+  "about": "Everyone must agree, and Kim's computer died: a year on, one vanished member still blocks the opt-in.",
+  "events": [
+   {
+    "at": "1h",
+    "do": "opt_in",
+    "procedure": {
+     "rule": "majority"
+    },
+    "who": "mira"
+   },
+   {
+    "at": "2h",
+    "do": "agree",
+    "to": "opt in",
+    "who": "sam"
+   }
+  ],
+  "expect": [
+   {
+    "by": "365d",
+    "rule": "opt in",
+    "that": "in_effect"
+   },
+   {
+    "rule": "opt in",
+    "that": "has_a_say",
+    "who": "kim"
+   }
+  ],
+  "first_rule": {
+   "rule": "unanimous"
+  },
+  "house": "Stuck House",
+  "lends": [
+   {
+    "lender": "mira",
+    "limit": 5,
+    "name": "Films"
+   }
+  ],
+  "name": "vanished-member",
+  "now": "365d",
+  "people": [
+   {
+    "key": "mira",
+    "name": "Mira"
+   },
+   {
+    "key": "sam",
+    "name": "Sam"
+   },
+   {
+    "key": "kim",
+    "name": "Kim"
+   }
+  ],
+  "requests": []
+ }
+]

@@ -14,6 +14,7 @@ use alloc::{
 use serde::{Deserialize, Serialize};
 
 mod check;
+pub mod door;
 mod fold;
 mod record;
 pub mod settings;

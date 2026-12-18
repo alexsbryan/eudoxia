@@ -1212,9 +1212,13 @@ fn the_state_holds_every_proposal_and_answer_the_page_shows() {
     };
     let p = find(&prose);
     assert_eq!(p["text"], "Quiet after ten.");
-    // Judged with Cy's objection counted and set aside, it waits on Cy in one reading and not the other.
+    // Judged with Cy's objection counted and set aside, it waits on Cy in one reading and not the other; Bo's yes,
+    // tied to his key, every reading holds.
     assert_eq!(p["state"], json!({"state": "unsure"}));
-    assert_eq!((&p["electorate"], &p["answers"]), (&json!([]), &Json::Null));
+    assert_eq!(p["electorate"], json!([]));
+    let said =
+        (p["answers"].as_array()).map(|a| a.iter().map(|a| a["by"].clone()).collect::<Vec<_>>());
+    assert_eq!(said, Some(vec![json!("bo-key")]));
     let shoes = find(&quiet);
     assert_eq!(
         (&shoes["by"], &shoes["via"], &shoes["state"]),

@@ -490,10 +490,12 @@ fn merged(read: &[Reading]) -> Vec<Proposal> {
             ..p.clone()
         };
         let alike = (each.iter()).all(|p| p.is_some_and(|p| bare(p) == bare(first)));
+        // An answer every reading holding it holds is said, however they hold the proposal: whose yes it has is known.
+        let every = |a: &&Answer| each.iter().flatten().all(|p| p.answers.contains(a));
+        let answers = first.answers.iter().filter(every).cloned().collect();
         out.push(if alike {
-            let every = |a: &&Answer| each.iter().flatten().all(|p| p.answers.contains(a));
             Proposal {
-                answers: first.answers.iter().filter(every).cloned().collect(),
+                answers,
                 ..first.clone()
             }
         } else {
@@ -506,7 +508,7 @@ fn merged(read: &[Reading]) -> Vec<Proposal> {
                 needs: None,
                 refused: None,
                 replaced_by: None,
-                answers: Vec::new(),
+                answers,
                 ..first.clone()
             }
         });

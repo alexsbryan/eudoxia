@@ -246,15 +246,19 @@ fn speaker<'a>(e: &'a Entry, spans: &'a [Span]) -> Result<&'a str, Uncounted> {
     let Some(named) = named else {
         return e.person_key.as_deref().ok_or(Uncounted::NoKey);
     };
-    let joined = |s: &&Span| s.joined.unwrap_or(FOUNDED_AT) <= e.ts_unix;
+    joined_one(named, e.ts_unix, spans)?.ok_or(Uncounted::NobodyNamed)
+}
+
+/// The one person named `named` who had joined by `ts`: none, or several as an error; the one place both readers ask.
+fn joined_one<'a>(named: &str, ts: i64, spans: &'a [Span]) -> Result<Option<&'a str>, Uncounted> {
+    let joined = |s: &&Span| s.joined.unwrap_or(FOUNDED_AT) <= ts;
     let mut keys = spans
         .iter()
         .filter(|s| name(s) == named)
         .filter(joined)
         .map(key);
     match (keys.next(), keys.next()) {
-        (Some(one), None) => Ok(one),
-        (None, _) => Err(Uncounted::NobodyNamed),
+        (one, None) => Ok(one),
         _ => Err(Uncounted::SeveralNamed),
     }
 }
@@ -266,14 +270,10 @@ fn attributed<'a>(e: &'a Entry, spans: &'a [Span]) -> Result<(&'a str, bool), Un
     if let (None, Some(k)) = (other, e.person_key.as_deref()) {
         return Ok((k, true));
     }
-    let joined = |s: &&Span| s.joined.unwrap_or(FOUNDED_AT) <= e.ts_unix;
-    let named = other.unwrap_or(&e.person);
-    let mut keys = (spans.iter()).filter(|s| name(s) == named).filter(joined);
-    match (keys.next(), keys.next()) {
-        (Some(one), None) => Ok((key(one), false)),
-        (None, _) if other.is_none() => Err(Uncounted::NoKey),
-        (None, _) => Err(Uncounted::NobodyNamed),
-        _ => Err(Uncounted::SeveralNamed),
+    match joined_one(other.unwrap_or(&e.person), e.ts_unix, spans)? {
+        Some(one) => Ok((one, false)),
+        None if other.is_none() => Err(Uncounted::NoKey),
+        None => Err(Uncounted::NobodyNamed),
     }
 }
 

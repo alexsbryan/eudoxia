@@ -46,5 +46,11 @@ an unchecked proof constructor.
 
 Both contexts use one generic derivation/scaffold and streaming frame 4. Request
 wire version is exactly 2; unknown fields/versions fail. Reports use v7.
+A resource that measures its body builds its ingress with `Ingress::measured`:
+what the body commands per named quantity, judged against scope ceilings. The
+request built from that ingress carries the same `amounts`, and they are part of
+the tuple compared at derive and refresh. A descriptor stating amounts the guard
+did not measure, or different ones, does not derive. A request stating none
+writes no field, so its bytes are unchanged.
 Earlier frame-3 vectors have a test-only reader, never a runtime fallback.
 Native carrier integration is the embedding's responsibility.

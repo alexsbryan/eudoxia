@@ -86,6 +86,8 @@ impl NativeStatement for Reach {
                 interval: Interval::new(i64::MIN, self.pass.until)
                     .map_err(|_| DecodeError::Malformed)?,
                 redelegations: self.onward,
+                // A native pass signs no ceilings.
+                bounds: Bounds::new(),
             },
             sources: [binding.clone()].into(),
         })
@@ -120,6 +122,7 @@ fn projected(parent: &Pass, link: Option<&Pass>, actor: u8, lend: &Label, at: i6
         operations: [op("read")].into(),
         interval: Interval::new(i64::MIN, i64::MAX).unwrap(),
         redelegations: 1,
+        bounds: Bounds::new(),
     };
     p.approval = ApprovalRule::Delegated([person(2)].into());
     p.carriers = [id("native-reach-root"), id("native-reach-link")].into();

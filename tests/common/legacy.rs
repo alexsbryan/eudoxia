@@ -25,6 +25,8 @@ impl From<Terms> for Scope {
             operations: t.operations,
             interval: t.interval,
             redelegations: t.redelegations,
+            // The retired prototype format had no ceilings.
+            bounds: Bounds::new(),
         }
     }
 }

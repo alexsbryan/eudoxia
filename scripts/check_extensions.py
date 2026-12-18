@@ -77,6 +77,22 @@ cases += [
     ("stream checks cannot replay a POST", "tests/svrngs_use_lifecycle.rs", "s.checks += 1;", "s.checks += 1; s.starts.push(b\"duplicate POST\".to_vec());", "svrngs_use_lifecycle", "a_post_is_forwarded_once_and_idle_checks_keep_one_original_slot"),
     ("stream checks retain the original slot", "tests/svrngs_use_lifecycle.rs", "s.checks += 1;", "s.checks += 1; s.stage = Stage::Closed;", "svrngs_use_lifecycle", "a_post_is_forwarded_once_and_idle_checks_keep_one_original_slot"),
     ("future-only Stop is not active cancellation", "tests/svrngs_use_lifecycle.rs", "Stage::Streaming(*use_id) {\n                    FactState::Established", "Stage::Streaming(*use_id) {\n                    match inputs.choice {Choice::Yes => FactState::Established,Choice::Stop => FactState::Refused(Reason::Profile(id(\"stopped\")))}", "svrngs_use_lifecycle", "the_existing_future_only_stop_rule_is_not_silently_changed_to_cancellation"),
+    # Named ceilings (tests/bounds.rs, tests/encoding.rs): each law and the fault that breaks it.
+    ("a child's ceiling above its parent's is not wider", "src/profile.rs", "c <= ceiling", "true", "bounds", "a_child_ceiling_above_its_parents_is_a_wider_grant"),
+    ("a ceiling is inherited by leaving it out", "src/profile.rs", ".is_some_and(|c| c <= ceiling)", ".is_none_or(|c| c <= ceiling)", "bounds", "a_child_that_drops_its_parents_ceiling_is_a_wider_grant"),
+    ("a child may not add a ceiling", "src/profile.rs", "is_some_and(|c| c <= ceiling)\n            })\n", "is_some_and(|c| c <= ceiling)\n            })\n            && child.bounds.keys().all(|k| self.bounds.contains_key(k))\n", "bounds", "a_child_may_add_a_ceiling_its_parent_lacks"),
+    ("an amount at its ceiling is over it", "src/derivation.rs", "amount <= ceiling", "amount < ceiling", "bounds", "an_amount_above_the_final_ceiling_is_refused_with_its_limit_and_the_ceiling_is_inclusive"),
+    ("no amount is over its ceiling", "src/derivation.rs", "amount <= ceiling", "true", "bounds", "an_amount_above_the_final_ceiling_is_refused_with_its_limit_and_the_ceiling_is_inclusive"),
+    ("the root's ceiling is judged, not the chain's last", "src/derivation.rs", "self.root\n            .approve(&self.scope, effect, self.trace, self.grants)", "{\n            let root = self.root.scope.clone();\n            self.root.approve(&root, effect, self.trace, self.grants)\n        }", "bounds", "the_ceiling_judged_and_reported_is_the_chains_last_not_its_roots"),
+    ("an unstated amount is passed over", "src/derivation.rs", "None => {\n                    unstated.insert(key.clone());\n                }", "None => continue,", "bounds", "an_unstated_bounded_amount_never_permits_and_is_named_as_needed"),
+    ("an amount no ceiling names is over", "src/derivation.rs", "let mut unstated = BTreeSet::new();", "if let Some(key) = e.amounts().keys().find(|k| !scope.bounds.contains_key(*k)) {\n            return Err(Failure::Refused(Reason::Exceeds { key: key.clone(), limit: 0 }));\n        }\n        let mut unstated = BTreeSet::new();", "bounds", "an_amount_no_ceiling_names_is_ignored"),
+    ("a standing owner's ceiling is skipped", "src/derivation.rs", "for (key, &ceiling) in &scope.bounds {", "for (key, &ceiling) in scope.bounds.iter().filter(|_| !grants.is_empty()) {", "bounds", "a_standing_owners_ceiling_binds_with_no_chain"),
+    ("a lease's next unit is not held to the lowered ceiling", "src/derivation.rs", "amount <= ceiling", "true", "bounds", "a_continuing_lease_keeps_its_amount_and_a_lowered_ceiling_refuses_the_next_unit"),
+    ("an effect's fingerprint leaves out its amounts", "src/context.rs", '#[serde(skip_serializing_if = "BTreeMap::is_empty")]', "#[serde(skip)]", "bounds", "the_effect_fingerprint_and_its_record_carry_the_amount"),
+    ("a request's amounts are not bound by the ingress", "src/context.rs", "\n            || r.amounts != i.amounts", "", "bounds", "a_wire_descriptor_stating_amounts_the_guard_did_not_measure_never_derives"),
+    ("one owner's approval stands for two", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "", "bounds", "with_two_owners_the_lower_ceiling_decides_and_each_reports_its_own"),
+    ("empty ceilings write a field", "src/profile.rs", '#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]', "#[serde(default)]", "encoding", "a_basis_with_and_without_ceilings_matches_the_independent_producer"),
+    ("empty amounts write a field", "src/context.rs", '#[serde(skip_serializing_if = "BTreeMap::is_empty")]', "", "encoding", "a_request_effect_with_and_without_amounts_matches_the_independent_producer"),
     ("reservation resource identity", "tests/svrngs_use_lifecycle.rs", "Rc::ptr_eq(&self.owner.service, &owner.service)\n            && self.owner.resource == owner.resource\n            && ", "", "svrngs_use_lifecycle", "a_pending_reservation_for_another_lend_cannot_satisfy_this_lends_condition"),
     # The community profile's own package (community/), run from a copy of it.
     ("a reader never writes the group's record", "community/src/vocabulary.rs", "(Class::Connector, AppendRecord | CorrectRecord) => false,", "(Class::Connector, AppendRecord | CorrectRecord) => true,", "vocabulary", "every_class_and_operation_pair_is_decided_as_listed"),
@@ -162,6 +178,169 @@ cases += [
     ('vouch: a lapsed pass is refused', "community/src/lend.rs", '&[Recheck, Vouch],', '&[Recheck],', "lend", "a_lapsed_pass_is_refused"),
 ]
 
+# The stories of tests/scenarios.rs: one fault in the library for each law a story tells.
+# A fault in src/canon.rs, and the story that exists only with that feature, are built with it.
+canon_only = "a_helper_that_proposes_itself_into_a_seat_gets_nothing_until_everyone_in_it_accepts"
+stories = [
+    ("a withdrawn note still opens", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "the_lock_checks_when_the_handle_turns_so_a_withdrawn_note_stops_opening"),
+    ("an edited note is read without its signature", "src/statement.rs", "k.verify_strict(message, &s).is_err()", "false && k.verify_strict(message, &s).is_err()",
+     "a_note_opens_exactly_what_it_says_and_an_edited_note_opens_nothing"),
+    ("a note opens a thing it does not name", "src/derivation.rs", "|| !scope.coverage.contains(e.resource())", "",
+     "a_note_opens_exactly_what_it_says_and_an_edited_note_opens_nothing"),
+    ("a passed-on note may be larger", "src/derivation.rs", "if !parent.covers(&step.scope, delegated)", "if false && !parent.covers(&step.scope, delegated)",
+     "a_note_can_be_passed_on_only_smaller"),
+    ("a note signed by someone outside the seat", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     "a_note_can_be_passed_on_only_smaller"),
+    ("one required yes is enough", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "",
+     "some_doors_need_more_than_one_yes"),
+    ("an unstated amount is taken as small", "src/derivation.rs", "None => {\n                    unstated.insert(key.clone());\n                }", "None => {}",
+     "not_yet_is_an_answer_and_nothing_is_performed"),
+    ("a receipt replays against other evidence", "src/record.rs", "|| self.evidence != evidence.fingerprint()", "",
+     "a_slip_is_a_receipt_not_a_key"),
+    ("a ceiling excludes its own limit", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount < ceiling => {}",
+     "the_errand_runner_buys_groceries_under_80_this_week_and_nothing_else"),
+    ("a ceiling lets one over through", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling + 1 => {}",
+     "the_tricked_helper_can_lose_no_more_than_the_note_allows"),
+    ("a ceiling is not compared", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling || amount > ceiling => {}",
+     "a_ceiling_is_per_ask_unless_the_resource_counts"),
+    ("a window includes its end", "src/model.rs", "self.from <= at && at < self.until", "self.from <= at && at <= self.until",
+     "the_tricked_helper_can_lose_no_more_than_the_note_allows"),
+    ("someone who left a seat still signs for it", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     "the_house_changes_the_book_and_the_same_ask_gets_the_new_answer"),
+    ("an edited receipt replays", "src/record.rs", "if replayed != *self {", "if false && replayed != *self {",
+     "someone_who_was_not_there_recomputes_every_answer_and_catches_three_lies"),
+    ("a slice lets one over through", "src/derivation.rs", "Some(&amount) if amount <= ceiling => {}", "Some(&amount) if amount <= ceiling + 1 => {}",
+     "a_cap_handed_out_in_slices_that_each_lock_counts_is_not_exceeded_by_any_combination"),
+    ("a running job is not judged again", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "a_long_job_stops_at_the_next_check_after_its_note_is_withdrawn_and_another_goes_on"),
+    ("a job may go unchecked", "src/scaffold.rs", "> i64::from(self.contract.recheck_within)", "> i64::MAX",
+     "a_long_job_stops_at_the_next_check_after_its_note_is_withdrawn_and_another_goes_on"),
+    ("a commit under a changed book", "src/scaffold.rs", "|| current.fingerprint() != record.basis", "",
+     "a_book_that_changes_between_prepare_and_commit_refuses_the_commit_and_lets_go"),
+    ("a proposed holder's own signature counts", "src/derivation.rs", "&& !issuer.is_some_and(|key| issuers.contains(&key))", "&& false && !issuer.is_some_and(|key| issuers.contains(&key))",
+     canon_only),
+    ("whoever holds any seat signs for every seat", "src/canon.rs", "g.held_at(at) && g.scope.covers(&binding.scope)", "g.held_at(at)",
+     "some_doors_need_more_than_one_yes"),
+    ("someone who left a seat in the record still holds it", "src/canon.rs", "g.held_at(at) && g.scope.covers(&binding.scope)", "g.scope.covers(&binding.scope)",
+     "the_house_changes_the_book_and_the_same_ask_gets_the_new_answer"),
+    ("a link signed by someone who does not hold the one above", "src/derivation.rs", "if step.issuer != self.holder", "if false && step.issuer != self.holder",
+     "a_chain_three_deep_stops_below_a_link_that_ends_and_nothing_falls_back"),
+    ("a link outlasts the one above", "src/derivation.rs", "if !parent.covers(&step.scope, delegated)", "if false && !parent.covers(&step.scope, delegated)",
+     "a_chain_three_deep_stops_below_a_link_that_ends_and_nothing_falls_back"),
+    ("a note opens an operation it does not name", "src/derivation.rs", "if !scope.operations.contains(e.operation())", "if false && !scope.operations.contains(e.operation())",
+     "a_helper_holding_two_peoples_notes_cannot_use_one_persons_on_the_others_thing"),
+    ("one owner's yes moves both things", "src/derivation.rs", "|| approvals.len() != basis.policies().len()", "",
+     "an_exchange_needs_both_owners_and_moves_both_things_or_neither"),
+    ("the order of the facts reaches the record", "src/profile.rs", "facts.sort_by(|a, b| a.source.cmp(&b.source));", "",
+     "the_same_ask_on_two_computers_given_the_evidence_in_another_order_gets_the_same_record"),
+    ("an old copy of the book never runs out", "src/profile.rs", "&& at >= deadline", "&& false && at >= deadline",
+     "a_computer_that_has_not_heard_of_a_withdrawal_still_opens_until_its_copy_is_too_old"),
+    ("a frozen seat still says yes", "src/derivation.rs", "Some(FactState::Established) => (),", "Some(FactState::Established | FactState::Frozen(_)) => (),",
+     "two_successors_for_one_seat_freeze_it_and_neither_branch_wins"),
+    ("a note opens for a key it does not name", "src/derivation.rs", "if Some(self.holder) != effect.exercise().key()", "if false && Some(self.holder) != effect.exercise().key()",
+     "a_thief_with_an_agents_key_gets_what_the_note_says_and_only_until_it_ends"),
+    ("a stolen note outlives its withdrawal", "src/derivation.rs", "Some(FactState::Refused(r)) => refused = Some(r.clone()),", "Some(FactState::Refused(_)) => (),",
+     "a_thief_with_an_agents_key_gets_what_the_note_says_and_only_until_it_ends"),
+]
+# The generated books: one fault for each term a passed-on note must keep within the note above.
+generated = "books_nobody_wrote_get_the_models_answers"
+stories += [
+    ("a passed-on note names another thing", "src/profile.rs", "            && self.coverage.covers(&child.coverage)\n", "", generated),
+    ("a passed-on note names another operation", "src/profile.rs", "            && child.operations.is_subset(&self.operations)\n", "", generated),
+    ("a passed-on note has a wider window", "src/profile.rs", "            && self.interval.covers(child.interval)\n", "", generated),
+    ("a passed-on note keeps every onward pass", "src/profile.rs", "child.redelegations < self.redelegations", "child.redelegations <= self.redelegations", generated),
+]
+cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for label, name, needle, replacement, test in stories]
+
+# A group's raw record read as svrngs's door read it (group/record.rs; ported from svrngs door/house.rs), held to the
+# record reader's own vectors (tests/conformance/record.json).
+record = "community/src/group/record.rs"
+read_back = "a_groups_record_reads_as_svrngs_read_it"
+moved = [
+    ("a founder's say begins with the house, not when they began", 'let at = s.joined.unwrap_or(FOUNDED_AT);', 'let at = s.joined.unwrap_or(0);'),
+    ('a leaver keeps their say', '        acts.extend(left);\n', '        drop(left);\n'),
+    ("an entry for a name two people had counted as the first's", '(Some(one), None) => Ok(one),', '(Some(one), _) => Ok(one),'),
+    ('an entry dated before the house counted', 'if e.ts_unix <= FOUNDED_AT {', 'if false && e.ts_unix <= FOUNDED_AT {'),
+    ("refs this build can't read read as keyed", 'Some(_) => return Err(Some(Uncounted::Unreadable)),', 'Some(_) => Refs::Keyed,'),
+    ('an act speaking as someone else counted', 'if (act.get("actor"))', 'if false && (act.get("actor"))'),
+    ("a grant of the house's say counted", 'if scope == room => {', 'if false && scope == room => {'),
+    ('an undoing of membership counted', 'if targets.iter().any(|t| ours.contains(t)) => {', 'if false && targets.iter().any(|t| ours.contains(t)) => {'),
+    ("a position's older `about` not read", '("position", &["about", "citing"]),', '("position", &["citing"]),'),
+    ('an unsure entry read as its first reading', 'Some(acts) => Made::Unsure(acts, read, could),', 'Some(acts) => Made::Line(Box::new(acts[0].clone()), read),'),
+    ("a correction not its writer's undoing", 'let Some(by) = by.map(human).filter(|_| !targets.is_empty()) else {', 'let Some(by) = by.map(human).filter(|_| false) else {'),
+    ('the simplest fork not told as its two readings', 'let simple = forks == 1', 'let simple = false && forks == 1'),
+    ('a forked act never absent', 'unsure.push([r, vec![gone]].concat());', 'unsure.push([r.clone(), vec![gone, r[0].clone()]].concat()[..1].to_vec());'),
+    ("an entry not following its writer's last not a gap", 'RecordGap::SequenceHole { actor, .. } | RecordGap::WrongPrevious { actor, .. } => {', 'RecordGap::SequenceHole { actor, .. } => {'),
+    ('a fork not said as whose', '(None, Some(name)) => Whose::Forked(name),', '(None, Some(_)) => Whose::Nobody,'),
+    ("a carrier's `<part>/act` not read", 'k == "act" || k.ends_with("/act")', 'k == "act"'),
+    ("a page's own `act` not read", 'k == "act" || k.ends_with("/act")', 'k.ends_with("/act")'),
+    ("another app's entry read as House rules'", 'p.get("app").and_then(Value::as_str) == Some(app)', 'p.get("app").is_some() || app.is_empty()'),
+    ('an entry for a name counted for one who joined after it', '        .filter(joined)\n', '        .filter(|s| joined(s) || true)\n'),
+    ("a keyed entry's references read as older ids", 'let fields = if e.refs == Refs::Named { refs(op) } else { &[] };', 'let fields = refs(op);'),
+    ('an undoing of an earlier act from a fork dropped', 'undoes.extend(u.into_iter().filter(earlier));', 'undoes.extend(u.into_iter().filter(earlier).filter(|_| false));'),
+    ('a reference read again once all is read widened to its id as written', 'if each.is_empty() {', 'if each.is_empty() || self.made[i].is_some() {'),
+]
+cases += [(f"record: {label}", record, needle, replacement, "group", read_back) for label, needle, replacement in moved]
+
+# The lean group engine (community/src/group/): each law and the fault that breaks it, caught by the vectors frozen from
+# the comparison with the old judgment (group.json), the engine's own stories (group) or Core RBAC (group_rbac).
+fold = "community/src/group/fold.rs"
+check = "community/src/group/check.rs"
+settings = "community/src/group/settings.rs"
+dual = "every_group_vector_answers_as_frozen"
+cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
+    ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "group", dual),
+    ("a proposal filed before its scope had a procedure counts", fold, "Verdict::Ratified { since, .. } if since < t => Some(since),", "Verdict::Ratified { since, .. } => Some(since),", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
+    ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
+    ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
+    ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group", dual),
+    ("an agreed removal ends nothing", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),", "group", "two_holders_one_seated_again_while_a_use_is_in_flight"),
+    ("a replacement leaves what it replaces in force", fold, ".map(|o| (o, Why::Superseded))", ".map(|o| (o, Why::Superseded)).filter(|_| false)", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("an acceptance from before the seat was agreed counts", fold, "a.actor == actor && since <= a.ts_unix && a.ts_unix <= at", "a.actor == actor && a.ts_unix <= at", "group", "acceptance_starts_a_seat_only_where_the_job_says_so"),
+    ("a writer's lost newest entry never a gap", fold, ".filter(|(_, (_, id))| !ids.contains(id))", ".filter(|(_, (_, id))| false && !ids.contains(id))", "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("a hole once rules are written holds nothing", fold, "let holds = !read.slice.complete && (caution == Caution::Strict || wrote);", "let holds = false && wrote;", "group", "a_hole_holds_once_the_group_has_written_rules_or_always_under_strict"),
+    ("the evidence leaves out the gaps", fold, 'hash.update(serde_json::to_vec(gaps).expect("gaps serialize"));', 'hash.update(b"[]");', "group", "complete_hole_complete_and_a_rollback_remembered_across_a_restart"),
+    ("the evidence reads each entry's id, not what it says", fold, 'let bytes = serde_json::to_vec(e).expect("an entry serializes");', 'let bytes = serde_json::to_vec(&e.id).expect("an entry serializes");', "group", "evidence_covers_each_entry_s_content_not_only_its_id"),
+    ("an entry hashed by its id alone, against the record's own JSON", fold, 'let bytes = serde_json::to_vec(e).expect("an entry serializes");', 'let bytes = serde_json::to_vec(&e.id).expect("an entry serializes");', "group", "the_evidence_is_the_record_and_what_was_learned_as_one_json"),
+    ("a line by an actor a gap names read on", fold, " && !named.contains(&e.actor)", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("a correction read on", fold, " && e.corrects.is_none()", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("a rule's line read on", fold, "!super::rules(e, app) && ", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the evidence not read on", fold, "    folded.state.evidence = folded.seen.close(&record.spans, &folded.gaps, &folded.next);\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the newest entries not read on", fold, "    folded.next.went_on(again.iter());\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on from the end, not where the record differs", fold, "    if !folded.seen.back_to(from) {\n        return None;\n    }\n", "", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on past an entry never read", fold, "let after = folded.whole && from <= folded.seen.entries;", "let after = folded.whole;", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("read on from a record a fork's line was put back in", fold, "let after = folded.whole && from", "let after = from", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("forks not remembered", fold, "    next.forked(&entries, &gaps);\n", "", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("a fork's line gone not read as seen", fold, "let back = next.restored(&entries);", "let back: Vec<Entry> = Vec::new();", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("a fork seen not told again", fold, "                gaps.push(RecordGap::SequenceFork {", "                drop(RecordGap::SequenceFork {", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
+    ("read on past a recheck", fold, "let fresh = state.at <= at && state.recheck.is_none_or(|r| at < r);", "let fresh = state.at <= at;", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
+    ("the active set judged by its first job only", check, "for a in &use_.jobs {", "for a in use_.jobs.iter().take(1) {", "group", "the_active_set_is_judged_whole_before_any_grant"),
+    ("another member's seat holds the job", check, ".filter(|(_, m)| *m == k)", ".filter(|_| true)", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a together never required", check, ".filter(|x| x.jobs.contains(&j.name))", ".filter(|x| false && x.jobs.contains(&j.name))", "group", dual),
+    ("holding enough where the job says each change names it", check, "let implied = j.takes == super::Takes::Held && held.len() == 1;", "let implied = held.len() == 1;", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a most in another unit read as this one", check, "|| most.is_some_and(|m| unit != Some(&m.unit))", "", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("the group's most read above the owner's", check, "owner.into_iter().chain(group_most).min()", "group_most.or(owner)", "group", dual),
+    ("a guest let in where the group shuts guests out", check, "Who::Guest if !offer.guests || group.no_guests", "Who::Guest if !offer.guests", "group", dual),
+    ("what can't be known answered anyway", check, "if let Some(reason) = shut {", "if let Some(reason) = shut.filter(|_| false) {", "group", dual),
+    ("readings that differ answered as the first", check, "        Some(_) => Decision::Unknown {\n            reason: Reason::Unsure,\n        },", "        Some(d) => d.clone(),", "group", dual),
+    ("a pin to a seat no longer held stands", check, ".ok_or(Reason::StaleActivation),", ".or_else(|| held.first().map(|s| alloc::vec![seated(s)])).ok_or(Reason::StaleActivation),", "group", dual),
+    ("a seat from a replaced revision joins the new one", check, "    if mixed {", "    if false && mixed {", "group", dual),
+    ("an unreadable setting in force ignored", check, "if v.settings.iter().any(unreadable) {", "if false && v.settings.iter().any(unreadable) {", "group", dual),
+    ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "group", dual),
+    ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
+    ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("a yes taken back still counted", fold, "        .filter(|a| !early(a))\n        .cloned()", "        .filter(|a| !early(a))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n        .cloned()", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
+    ("a proposal's own record left without the undoings of its answers", fold, "            .chain(undoings)\n", "            .chain(Vec::<&Act>::new())\n", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("whose computer wrote an answer not said", fold, "a.via = via.get(&a.act).cloned();", "a.via = None;", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a rule in prose said without whom it waits on", fold, "decider.pending(&mut out, (a, scope), rule, &electorate, &answers);", "let _ = (rule, &electorate);", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("a change of how the group decides left out", fold, "ActKind::Ratification { .. } => {", "ActKind::Ratification { .. } if false => {", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("an answer said without its reason", fold, "because: s.position.because.clone(),", "because: String::new(),", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
+    ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
+]]
+
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:
     raise SystemExit("usage: check_extensions.py [--integration]")
@@ -194,7 +373,8 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        features = ["--features", "canon"] if suite == "canon_sources" else ["--no-default-features"]
+        canon = suite in ("canon_sources", "group", "group_rbac") or name == "src/canon.rs" or test == canon_only
+        features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],

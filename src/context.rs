@@ -25,6 +25,8 @@ pub trait AuthorityContext:
     fn application(&self) -> Option<&Application>;
     fn operation(&self) -> &Operation;
     fn resource(&self) -> &Resource;
+    /// What the effect commands, per named quantity, as the resource measured it.
+    fn amounts(&self) -> &BTreeMap<Id, i64>;
     fn check(&self) -> Result<(), ContextFailure>;
     fn matches_ingress(&self, ingress: &Self::Ingress) -> Result<(), IngressMismatch>;
     fn required_owners(&self) -> Option<BTreeSet<Owner>>;
@@ -64,6 +66,11 @@ impl AuthorityContext for Exercise {
     }
     fn resource(&self) -> &Resource {
         &self.resource
+    }
+    /// A key-only descriptor states none, so a scope with ceilings never permits it.
+    fn amounts(&self) -> &BTreeMap<Id, i64> {
+        static NONE: BTreeMap<Id, i64> = BTreeMap::new();
+        &NONE
     }
     fn check(&self) -> Result<(), ContextFailure> {
         crate::identity::check_context(self)
@@ -194,6 +201,7 @@ struct Meaning<V: Vocabulary> {
     operation: Operation,
     resource: Resource,
     typed: Option<Typed<V>>,
+    amounts: BTreeMap<Id, i64>,
 }
 impl<V: Vocabulary> Meaning<V> {
     fn profile(
@@ -210,6 +218,7 @@ impl<V: Vocabulary> Meaning<V> {
             operation,
             resource,
             typed: None,
+            amounts: BTreeMap::new(),
         }
     }
     fn classified(
@@ -230,6 +239,7 @@ impl<V: Vocabulary> Meaning<V> {
                 operation,
                 resource,
             }),
+            amounts: BTreeMap::new(),
         }
     }
     fn validate(&self) -> Result<(), Invalid> {
@@ -269,6 +279,8 @@ struct RequestOut<'a, A, O, R> {
     authority: AuthorityUse<A>,
     operation: O,
     resource: R,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    amounts: &'a BTreeMap<Id, i64>,
 }
 /// A typed operation on the wire: `{"<vocabulary>": "<operation>"}`.
 struct OperationOut<V: Vocabulary>(V::Operation);
@@ -290,6 +302,8 @@ struct RequestIn<V: Vocabulary> {
     authority: AuthorityUse<Named<ApplicationAuthority<V>>>,
     operation: Named<BTreeMap<alloc::string::String, V::Operation>>,
     resource: Named<ResourceIdentity<V>>,
+    #[serde(default)]
+    amounts: BTreeMap<Id, i64>,
 }
 /// A legacy name, or its typed value.
 #[derive(Deserialize)]
@@ -397,6 +411,7 @@ impl<V: Vocabulary> Serialize for Request<V> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let m = &self.meaning;
         let (version, request, actor, subject) = (2, &self.request, &m.actor, &m.subject);
+        let amounts = &m.amounts;
         match &m.typed {
             Some(t) => RequestOut {
                 version,
@@ -406,6 +421,7 @@ impl<V: Vocabulary> Serialize for Request<V> {
                 authority: t.authority.map(|a| a),
                 operation: OperationOut::<V>(t.operation),
                 resource: &t.resource,
+                amounts,
             }
             .serialize(s),
             None => RequestOut {
@@ -416,6 +432,7 @@ impl<V: Vocabulary> Serialize for Request<V> {
                 authority: m.authority.map(|a| a),
                 operation: &m.operation,
                 resource: &m.resource,
+                amounts,
             }
             .serialize(s),
         }
@@ -432,7 +449,7 @@ impl<V: Vocabulary> Request<V> {
         if w.version != 2 {
             return Err(Invalid::Version);
         }
-        let meaning = match (w.operation, w.resource) {
+        let mut meaning = match (w.operation, w.resource) {
             (Named::Legacy(operation), Named::Legacy(resource)) => {
                 let authority = match w.authority {
                     AuthorityUse::Application(Named::Typed(_)) => return Err(Invalid::Context),
@@ -466,6 +483,7 @@ impl<V: Vocabulary> Request<V> {
             }
             _ => return Err(Invalid::Context),
         };
+        meaning.amounts = w.amounts;
         Self::checked(w.request, meaning)
     }
 }
@@ -486,6 +504,13 @@ impl<V: Vocabulary> Ingress<V> {
     ) -> Result<Effect<A, Request<V>>, Invalid> {
         let value = Request::checked(request, self.meaning.clone())?;
         Ok(Effect::from_bytes(value, bytes))
+    }
+    /// This ingress, with what the body it admits commands per named quantity,
+    /// as the resource measured it. Scope ceilings are judged against these
+    /// amounts, and a request must state exactly them to match this ingress.
+    pub fn measured(mut self, amounts: BTreeMap<Id, i64>) -> Self {
+        self.meaning.amounts = amounts;
+        self
     }
     pub fn profile(
         actor: Actor,
@@ -553,6 +578,9 @@ impl<V: Vocabulary> AuthorityContext for Request<V> {
     fn resource(&self) -> &Resource {
         &self.meaning.resource
     }
+    fn amounts(&self) -> &BTreeMap<Id, i64> {
+        &self.meaning.amounts
+    }
     /// The class check, again where every owner's approval is derived.
     fn check(&self) -> Result<(), ContextFailure> {
         match &self.meaning.typed {
@@ -571,7 +599,12 @@ impl<V: Vocabulary> AuthorityContext for Request<V> {
         if r.operation != i.operation {
             return Err(IngressMismatch::Action);
         }
-        if r.subject != i.subject || r.authority != i.authority || r.resource != i.resource {
+        // Amounts are judged against ceilings, so they are bound here like the target.
+        if r.subject != i.subject
+            || r.authority != i.authority
+            || r.resource != i.resource
+            || r.amounts != i.amounts
+        {
             return Err(IngressMismatch::Context);
         }
         Ok(())

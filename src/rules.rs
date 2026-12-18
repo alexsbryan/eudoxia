@@ -171,6 +171,7 @@ impl Rules {
                     Interval::new(asked.at, until).expect("one instant")
                 }),
             redelegations: 0,
+            bounds: Bounds::new(),
         };
         let (mut policies, mut facts, mut rulings) = (Vec::new(), Vec::new(), Vec::new());
         for owner in owners {

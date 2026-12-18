@@ -64,6 +64,8 @@ impl NativeStatement for Statement {
                 operations: [op("read")].into(),
                 interval: Interval::new(i64::MIN, p.until).map_err(|_| DecodeError::Malformed)?,
                 redelegations: 0,
+                // A native pass signs no ceilings.
+                bounds: Bounds::new(),
             },
             sources: [reference(b"person")].into(),
         })

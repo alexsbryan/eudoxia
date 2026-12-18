@@ -41,6 +41,12 @@ that exact acquired witness. This does not attest unseen future body bytes.
 Actual HTTP/blob handle enforcement belongs to the resource, not a fake in-core
 I/O trait.
 
+A scope's ceilings and a request's amounts are ordered maps of name to signed
+integer, written only when non-empty. A scope or request without them keeps the
+bytes it had before they existed, so its `eudoxia/authority/v3` basis and
+`eudoxia/effect/v4` effect fingerprints are unchanged.
+
 `scripts/frame4_vectors.py` is an independent Python hashlib producer for these
-frames; its vectors are pinned in `tests/encoding.rs`. Remaining parse/graph/queue/disk and hashing-total-input
+frames; its vectors are pinned in `tests/encoding.rs`, including a basis and a
+request effect with and without ceilings and amounts. Remaining parse/graph/queue/disk and hashing-total-input
 budgets stay with the native protocol/resource owners; streaming is not a quota.

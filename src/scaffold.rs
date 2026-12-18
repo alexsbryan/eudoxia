@@ -127,7 +127,7 @@ impl<C: core::fmt::Debug> core::fmt::Display for DeriveError<C> {
             }
             Self::ActionMismatch => f.write_str("request operation does not match resource action"),
             Self::ContextMismatch => f.write_str(
-                "request subject, authority or resource does not match authenticated ingress",
+                "request subject, authority, resource or amounts do not match authenticated ingress",
             ),
             Self::Judgment(record) => write!(f, "derivation: {:?}", record.decision),
         }

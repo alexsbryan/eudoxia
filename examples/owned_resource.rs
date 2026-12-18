@@ -90,6 +90,7 @@ fn main() {
                 operations: [operation()].into(),
                 interval: Interval::new(0, 60).unwrap(),
                 redelegations: 0,
+                bounds: Bounds::new(),
             },
             approval: ApprovalRule::Standing,
             actor: None,

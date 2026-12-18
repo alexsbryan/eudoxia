@@ -291,8 +291,6 @@ pub enum Reason {
     Limit,
     /// A setting in force for this thing can't be read; for commands, an entry of the group's rules can't be.
     Unreadable,
-    /// An entry the group's command approvals may rest on can't be tied to one person's key.
-    Unbound,
     Guests,
     Members,
     /// The door's count: as many as a layer lets in already are.

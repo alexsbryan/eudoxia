@@ -1029,13 +1029,16 @@ fn the_state_holds_every_proposal_and_answer_the_page_shows() {
         "bo",
     );
     g.yes(&change, 1310, "ana");
+    let quiet = g.put(json!({"op":"assert","text":"Shoes off."}), 1320, "ana");
     let mut record = g.record();
-    // Cy's objection, written on Dee's computer for Cy.
-    let through = &mut record.entries[3];
-    through.actor = "dee-key".into();
-    through.person = "dee".into();
-    through.person_key = Some("dee-key".into());
-    through.on_behalf_of = Some("cy".into());
+    // Cy's objection, and Ana's rule, each written on Dee's computer for them: tied to no key of their own.
+    for at in [3, record.entries.len() - 1] {
+        let through = &mut record.entries[at];
+        through.actor = "dee-key".into();
+        through.person = "dee".into();
+        through.person_key = Some("dee-key".into());
+        through.on_behalf_of = Some(if at == 3 { "cy" } else { "ana" }.into());
+    }
     let (state, _) = group::fold(&record, 1400, &Learned::default(), Caution::Light);
     let state = serde_json::to_value(&state).unwrap();
     let find = |id: &str| {
@@ -1046,30 +1049,25 @@ fn the_state_holds_every_proposal_and_answer_the_page_shows() {
     };
     let p = find(&prose);
     assert_eq!(p["text"], "Quiet after ten.");
-    assert_eq!(p["state"], json!({"state": "proposed"}));
-    assert_eq!(p["electorate"], json!(keys(&["ana", "bo", "cy", "dee"])));
-    assert_eq!(p["unanswered"], json!(keys(&["dee"])));
-    assert_eq!(p["needs"], json!({"yeses": 1, "from": keys(&["dee"])}));
-    let answers = p["answers"].as_array().unwrap();
-    assert_eq!(answers.len(), 2, "{p:#}");
+    // Judged with Cy's objection counted and set aside, it waits on Cy in one reading and not the other.
+    assert_eq!(p["state"], json!({"state": "unsure"}));
+    assert_eq!((&p["electorate"], &p["answers"]), (&json!([]), &Json::Null));
+    let shoes = find(&quiet);
     assert_eq!(
-        (&answers[0]["by"], &answers[0]["agrees"], &answers[0]["via"]),
-        (&json!("bo-key"), &json!(true), &Json::Null)
-    );
-    assert_eq!(
+        (&shoes["by"], &shoes["via"], &shoes["state"]),
         (
-            &answers[1]["by"],
-            &answers[1]["agrees"],
-            &answers[1]["because"],
-            &answers[1]["via"]
-        ),
-        (
-            &json!("cy-key"),
-            &json!(false),
-            &json!("Too early."),
-            &json!("dee-key")
+            &json!("ana-key"),
+            &json!("dee-key"),
+            &json!({"state": "unsure"})
         )
     );
+    let mut alone = g.record();
+    alone.entries.pop();
+    let (alone, _) = group::fold(&alone, 1400, &Learned::default(), Caution::Light);
+    let p = (alone.proposals.iter()).find(|p| p.act == prose).unwrap();
+    assert_eq!(p.state, State::Proposed, "written by Cy, it is decided");
+    assert_eq!(p.unanswered, keys(&["dee"]));
+    assert_eq!(p.answers[1].because, "Too early.");
     let c = find(&change);
     assert_eq!(c["text"], "Anyone proposes.");
     assert_eq!(

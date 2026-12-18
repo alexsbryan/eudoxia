@@ -173,6 +173,11 @@ pub enum Reading {
     },
     /// Part of a writer's record from a fork on, in the slice's `unsure` as it may or may not be.
     Forked,
+    /// Not tied to one key by its own (it says none, or is written for another): in the slice's `unsure` as this act
+    /// of whom it names, and as absent, so a question both answer alike is answered and any other waits.
+    Unbound {
+        act: Act,
+    },
     Uncounted {
         why: Uncounted,
     },
@@ -254,6 +259,24 @@ fn speaker<'a>(e: &'a Entry, spans: &'a [Span]) -> Result<&'a str, Uncounted> {
     }
 }
 
+/// Whom `e` is counted as, and whether its own key ties it there: its writer's first key, written for its writer;
+/// else the one joined person of the name it is written for (its writer's own, where it says no key), never tied.
+fn attributed<'a>(e: &'a Entry, spans: &'a [Span]) -> Result<(&'a str, bool), Uncounted> {
+    let other = (e.on_behalf_of.as_deref()).filter(|n| *n != e.person);
+    if let (None, Some(k)) = (other, e.person_key.as_deref()) {
+        return Ok((k, true));
+    }
+    let joined = |s: &&Span| s.joined.unwrap_or(FOUNDED_AT) <= e.ts_unix;
+    let named = other.unwrap_or(&e.person);
+    let mut keys = (spans.iter()).filter(|s| name(s) == named).filter(joined);
+    match (keys.next(), keys.next()) {
+        (Some(one), None) => Ok((key(one), false)),
+        (None, _) if other.is_none() => Err(Uncounted::NoKey),
+        (None, _) => Err(Uncounted::NobodyNamed),
+        _ => Err(Uncounted::SeveralNamed),
+    }
+}
+
 /// How an entry names acts: by ids a page before keys made from names, or by first key, marked [`KEYED`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Refs {
@@ -270,6 +293,8 @@ struct Kept {
     before: String,
     /// canon's actor, the person's first key.
     actor: String,
+    /// Whether its own key ties it to `actor`.
+    tied: bool,
     refs: Refs,
     act: Map<String, Value>,
 }
@@ -302,7 +327,8 @@ fn counted(
         Some(_) => return Err(Some(Uncounted::Unreadable)),
     };
     let before = human(e.on_behalf_of.as_deref().unwrap_or(&e.person));
-    let actor = human(speaker(e, spans)?);
+    let (actor, tied) = attributed(e, spans)?;
+    let actor = human(actor);
     let act = payload.get("act").and_then(Value::as_object);
     let mut act = act.ok_or(Uncounted::Unreadable)?.clone();
     // A page before keys named its writer by name; either is its writer.
@@ -325,6 +351,7 @@ fn counted(
             ts: e.ts_unix,
             before,
             actor,
+            tied,
             refs,
             act,
         }),
@@ -656,6 +683,20 @@ fn acts(record: &Record, room: &Scope) -> Acts {
     for (i, m) in made.iter().enumerate() {
         let reading = match m {
             _ if forked.contains(&i) => Reading::Forked,
+            // Counted and set aside, each a reading: whom it names may not have said it.
+            Made::Line(a, _) if !kept[i].tied => {
+                unsure.push(vec![a.as_ref().clone(), absent(a)]);
+                Reading::Unbound {
+                    act: a.as_ref().clone(),
+                }
+            }
+            Made::Unsure(readings, _, _) if !kept[i].tied => {
+                let gone = readings.first().map(absent);
+                unsure.push(readings.iter().cloned().chain(gone).collect());
+                Reading::Unbound {
+                    act: readings[0].clone(),
+                }
+            }
             Made::Line(a, _) => {
                 acts.push(a.as_ref().clone());
                 Reading::Counted {

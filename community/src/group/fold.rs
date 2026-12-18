@@ -365,17 +365,15 @@ pub fn fold_kept(
             continue;
         };
         let acts: Vec<&Act> = match &r.reading {
-            Read::Counted { act } => alloc::vec![act],
+            Read::Counted { act } | Read::Unbound { act } => alloc::vec![act],
             Read::Unsure { readings, .. } => readings.iter().collect(),
             _ => Vec::new(),
         };
         via.extend(acts.into_iter().map(|a| (a.id.to_string(), key.clone())));
     }
+    // An answer written for another is never every reading's, so only a proposal can be said with its computer.
     for p in &mut state.proposals {
         p.via = via.get(&p.act).cloned();
-        for a in &mut p.answers {
-            a.via = via.get(&a.act).cloned();
-        }
     }
     let folded = Folded {
         state: state.clone(),
@@ -391,8 +389,7 @@ pub fn fold_kept(
 }
 
 /// Why the group's command approvals can't be read, as svrngs's reader withholds them: an act of its rules this build
-/// can't read, or an entry not tied by its writer's name to the one key that name holds. None where no act's words
-/// are an approval's.
+/// can't read, which could be any answer. None where no act's words are an approval's.
 fn withheld(record: &Record, read: &super::Read) -> Option<Reason> {
     let approves = |e: &&Entry| {
         let text = e
@@ -403,38 +400,20 @@ fn withheld(record: &Record, read: &super::Read) -> Option<Reason> {
     };
     record.entries.iter().find(approves)?;
     let entry = |id: &str| record.entries.iter().find(|e| e.id == id);
-    let named = |person: &str| {
-        let mut keys = (record.spans.iter()).filter(|s| s.person == person);
-        let first = keys.next().map(|s| &s.person_key);
-        keys.all(|s| Some(&s.person_key) == first)
-            .then_some(first)
-            .flatten()
-    };
     let act = |e: &Entry| {
         let kind = e.payload.as_ref().and_then(|p| p.get("kind")?.as_str());
         kind.is_some_and(|k| k == "act" || k.ends_with("/act"))
     };
-    let tied = |e: &Entry| {
-        let mine = e.on_behalf_of.as_ref().is_none_or(|n| *n == e.person);
-        mine && e.person_key.is_some() && named(&e.person) == e.person_key.as_ref()
+    let unreadable = |r: &&super::EntryRead| match &r.reading {
+        Read::Uncounted {
+            why: Uncounted::Unreadable,
+        } => entry(&r.id).is_some_and(act),
+        _ => false,
     };
-    let mut unbound = record.spans.iter().any(|s| named(&s.person).is_none());
-    for r in &read.entries {
-        let Some(e) = entry(&r.id) else { continue };
-        match &r.reading {
-            Read::Uncounted {
-                why: Uncounted::Unreadable,
-            } if act(e) => return Some(Reason::Unreadable),
-            Read::Uncounted {
-                why: Uncounted::NoKey | Uncounted::NobodyNamed | Uncounted::SeveralNamed,
-            }
-            | Read::Counted { .. }
-            | Read::Unsure { .. }
-            | Read::Forked => unbound |= !tied(e),
-            Read::Uncounted { .. } => {}
-        }
-    }
-    unbound.then_some(Reason::Unbound)
+    read.entries
+        .iter()
+        .find(unreadable)
+        .map(|_| Reason::Unreadable)
 }
 
 /// The state of a record already read as canon's acts: one reading per way its unsure entries read.

@@ -592,6 +592,51 @@ fn a_proposal_filed_before_its_scope_has_a_procedure_never_counts() {
     );
 }
 
+/// A procedure, once adopted, is changed only by adopting another: no one undoes it alone, its author included, by a
+/// revert or a supersession, as canon's institution reader holds a room's (canon-institution `adopted`).
+#[test]
+fn a_procedure_is_never_undone_by_one_persons_revert_or_supersession() {
+    let unanimous = json!({"op":"ratification","text":"Everyone agrees.","rule":{"rule":"unanimous"},"scope":"house.limits","governs":"all"});
+    let limit = Setting {
+        scope: Some("house.limits".into()),
+        value: Value::Limit(Limit {
+            at_once: core::num::NonZeroU16::new(1),
+            ..Limit::default()
+        }),
+    }
+    .text();
+    for (by, how) in [("kim", "revert"), ("ana", "revert"), ("kim", "supersede")] {
+        let mut g = Group::new(&["ana", "bo", "kim"]);
+        let room = g.put(unanimous.clone(), 1010, "ana");
+        g.yes(&room, 1011, "bo");
+        let undo = match how {
+            "revert" => json!({"op":"revert","targets":[room],"rationale":"out"}),
+            _ => json!({"op":"supersede","old":[room],"text":"Anyone decides."}),
+        };
+        g.put(undo, 1020, by);
+        let p = g.put(json!({"op":"assert","text":limit}), 1030, "ana");
+        g.yes(&p, 1031, "bo");
+        let s = g.state(2000);
+        let scope = Some("house.limits".to_string());
+        assert!(
+            s.procedures.contains(&(scope, group::Procedure::Unanimous)),
+            "{by} {how}: {:?}",
+            s.procedures
+        );
+        let state = s.proposals.iter().find(|x| x.act == p).unwrap().state;
+        assert_eq!(state, State::Proposed, "{by} {how}: still waits on Kim");
+        g.yes(&p, 1032, "kim");
+        let state = g
+            .state(2000)
+            .proposals
+            .iter()
+            .find(|x| x.act == p)
+            .unwrap()
+            .state;
+        assert_eq!(state, State::Agreed, "{by} {how}: everyone agreed");
+    }
+}
+
 #[test]
 fn the_json_wrapper_refuses_anything_not_exactly_a_call() {
     let out: Json = serde_json::from_str(&group::group_json(r#"{"check":{"state":{}}}"#)).unwrap();

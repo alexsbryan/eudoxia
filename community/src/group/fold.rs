@@ -599,10 +599,22 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         _ => false,
     };
     let now = |a: &&Act| a.ts_unix <= at || members.contains(a);
+    // A procedure changes only by adopting another: canon's older reading lets one person undo it alone, its
+    // institution reader never does (canon-institution `adopted`), so neither does this.
+    let procedures: BTreeSet<&ActId> = (all.iter())
+        .filter(|a| matches!(a.kind, ActKind::Ratification { .. }))
+        .map(|a| &a.id)
+        .collect();
+    let undoes_procedure = |a: &Act| match &a.kind {
+        ActKind::Revert { targets: t, .. } | ActKind::Supersede { old: t, .. } => {
+            t.iter().any(|t| procedures.contains(t))
+        }
+        _ => false,
+    };
     let kept: Vec<Act> = all
         .iter()
         .filter(now)
-        .filter(|a| !early(a))
+        .filter(|a| !early(a) && !undoes_procedure(a))
         .cloned()
         .collect();
     let canon = Log::from_acts(kept.clone()).derive_at(at);

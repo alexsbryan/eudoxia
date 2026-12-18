@@ -572,10 +572,10 @@ fn another_computer_recomputes_the_verdict_from_records_alone() {
     assert!(refused.derivation.is_none());
 }
 
-/// Observation for the encoding obligation: the setting reader is serde's, so two spellings of one choice read as one
-/// value, while their acts (and so what a yes is to) differ.
+/// The encoding obligation: two spellings of one choice are two acts a yes could be to, so only the one
+/// `Setting::text` writes is the value; the other is words (group_spelling.rs sweeps it).
 #[test]
-fn two_spellings_of_one_setting_read_as_one_value() {
+fn a_second_spelling_of_one_setting_is_words() {
     let canonical = Setting {
         scope: None,
         value: most(150),
@@ -583,7 +583,8 @@ fn two_spellings_of_one_setting_read_as_one_value() {
     .text();
     let spaced = canonical.replacen("{", "{ ", 1);
     assert_ne!(canonical, spaced);
-    assert_eq!(Setting::read(&canonical), Setting::read(&spaced));
+    assert!(matches!(Setting::read(&canonical), Some(Ok(_))));
+    assert_eq!(Setting::read(&spaced), None);
     let a = act(json!({"op":"assert","text":canonical}), 1, "ana");
     let b = act(json!({"op":"assert","text":spaced}), 1, "ana");
     assert_ne!(a.id, b.id);

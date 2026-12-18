@@ -338,6 +338,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an answer said without its reason", fold, "because: s.position.because.clone(),", "because: String::new(),", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
     ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
+    ("a value spelled otherwise read as the value", settings, "if read.as_ref().is_ok_and(|s| s.text() != text) {", "if false && read.as_ref().is_ok_and(|s| s.text() != text) {", "group_spelling", "any_other_spelling_of_a_value_reads_as_words"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 
@@ -373,7 +374,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "group", "group_rbac") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []

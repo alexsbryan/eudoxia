@@ -147,11 +147,17 @@ impl Setting {
         let json = serde_json::to_string(self).expect("a setting serializes");
         alloc::format!("{SETTING}{json}")
     }
-    /// The setting a proposal's text carries: none for prose; `Err` with what scope and thing can still be read, for
+    /// The setting a proposal's text carries: none for prose, and for a value spelled other than [`Setting::text`]
+    /// writes it (one value, one text, so one act a yes is to); `Err` with what scope and thing can still be read, for
     /// one this build can't read whole (a value is never read in part).
     pub fn read(text: &str) -> Option<Result<Setting, Unread>> {
         let json = text.strip_prefix(SETTING)?;
-        Some(serde_json::from_str(json).map_err(|_| {
+        let read = serde_json::from_str::<Setting>(json);
+        // Words, never enforced: another spelling would be a second act a yes could be to, for the same value.
+        if read.as_ref().is_ok_and(|s| s.text() != text) {
+            return None;
+        }
+        Some(read.map_err(|_| {
             let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
             let thing = (v["value"].as_object().and_then(|o| o.values().next()))
                 .and_then(|x| x.get("thing"))

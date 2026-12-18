@@ -46,3 +46,7 @@ required-features = ["canon"]
 [[test]]
 name = "canon_proof_spike"
 required-features = ["canon"]
+
+[[test]]
+name = "group_spelling"
+required-features = ["canon"]

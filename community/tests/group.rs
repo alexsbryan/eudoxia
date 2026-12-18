@@ -637,6 +637,130 @@ fn a_procedure_is_never_undone_by_one_persons_revert_or_supersession() {
     }
 }
 
+/// A change of procedure is decided once, at the first moment it carries, as a setting is: a yes taken back after
+/// that never reopens it, and a yes dated before it was put never counts.
+#[test]
+fn a_change_of_procedure_is_decided_once_from_when_it_was_put() {
+    let unanimous = json!({"op":"ratification","text":"Everyone agrees.","rule":{"rule":"unanimous"},"scope":"house.limits"});
+    let scope = Some("house.limits".to_string());
+    let adopted = |s: &GroupState| {
+        s.procedures
+            .contains(&(scope.clone(), group::Procedure::Unanimous))
+    };
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let room = g.put(unanimous.clone(), 1010, "ana");
+    let yes = g.put(
+        json!({"op":"position","about":room,"pull":"toward","because":""}),
+        1011,
+        "bo",
+    );
+    g.put(
+        json!({"op":"revert","targets":[yes],"rationale":"Taken back."}),
+        1020,
+        "bo",
+    );
+    let s = g.state(2000);
+    assert!(
+        adopted(&s),
+        "taken back after it carried: {:?}",
+        s.procedures
+    );
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let room = g.put(unanimous, 1010, "ana");
+    g.yes(&room, 1005, "bo");
+    let s = g.state(2000);
+    assert!(
+        !adopted(&s),
+        "a yes dated before it was put: {:?}",
+        s.procedures
+    );
+}
+
+/// A command approval is put to the room by its placing: a wait counts from then, never from the earlier moment its
+/// words were written.
+#[test]
+fn a_command_waits_from_when_it_is_put_to_the_room() {
+    const DAY: i64 = 86_400;
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let room = json!({"op":"ratification","text":"Unless someone objects.","rule":{"rule":"consent","days":2},"scope":"house.commands"});
+    let room = g.put(room, 1010, "ana");
+    g.yes(&room, 1011, "bo");
+    let command = group::Command {
+        key: None,
+        lender: "ana-key".into(),
+        names: vec![],
+        people: vec!["bo-key".into()],
+        resource: "printer".into(),
+        v: 1,
+        verb: "print".into(),
+    };
+    let text = Setting {
+        scope: Some(group::COMMANDS.into()),
+        value: Value::Command(command),
+    }
+    .text();
+    let p = g.put(json!({"op":"assert","text":text}), 2000, "ana");
+    let placed = 2000 + 2 * DAY - 100;
+    g.put(
+        json!({"op":"scoped","commitment":p,"scope":"house.commands"}),
+        placed,
+        "ana",
+    );
+    let state = |t| {
+        g.state(t)
+            .proposals
+            .into_iter()
+            .find(|x| x.act == p)
+            .unwrap()
+    };
+    let early = state(2000 + 2 * DAY + 10);
+    assert_eq!(
+        early.state,
+        State::Proposed,
+        "two days from its writing: {early:?}"
+    );
+    assert_eq!(early.deadline, Some(placed + 2 * DAY));
+    assert_eq!(state(placed + 2 * DAY + 1).state, State::Agreed);
+}
+
+/// Only someone who belongs when they put something to the group puts it: by someone not yet in it, it is never
+/// decided, though silence would carry it.
+#[test]
+fn only_who_belongs_puts_a_proposal() {
+    const DAY: i64 = 86_400;
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let room = json!({"op":"ratification","text":"Unless someone objects.","rule":{"rule":"consent","days":1},"scope":"house.limits"});
+    let room = g.put(room, 1010, "ana");
+    g.yes(&room, 1011, "bo");
+    let limit = Setting {
+        scope: Some("house.limits".into()),
+        value: Value::Limit(Limit {
+            no_guests: true,
+            ..Limit::default()
+        }),
+    }
+    .text();
+    let p = g.put(json!({"op":"assert","text":limit}), 3000, "zed");
+    let mut members = g.members();
+    let grant = json!({"op":"grant","holder":"human:zed-key","scope":"house"});
+    members.push(Act::new(
+        serde_json::from_value(grant).unwrap(),
+        9 * DAY,
+        "house:g1",
+    ));
+    let s = group::fold_slice(
+        &Slice {
+            members,
+            acts: g.acts.clone(),
+            complete: true,
+            unsure: vec![],
+        },
+        3000 + 2 * DAY,
+    );
+    let held = s.views[0].settings.iter().find(|h| h.act == p);
+    assert!(held.is_none(), "{held:?}");
+}
+
 #[test]
 fn the_json_wrapper_refuses_anything_not_exactly_a_call() {
     let out: Json = serde_json::from_str(&group::group_json(r#"{"check":{"state":{}}}"#)).unwrap();

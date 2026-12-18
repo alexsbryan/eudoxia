@@ -616,7 +616,22 @@ fn a_procedure_is_never_undone_by_one_persons_revert_or_supersession() {
         g.put(undo, 1020, by);
         let p = g.put(json!({"op":"assert","text":limit}), 1030, "ana");
         g.yes(&p, 1031, "bo");
+        // A rule in prose put there too, which canon reads by its own procedure for the scope.
+        let prose = g.put(
+            json!({"op":"assert","text":"Quiet after ten."}),
+            1033,
+            "ana",
+        );
+        let scoped = json!({"op":"scoped","commitment":prose,"scope":"house.limits"});
+        g.put(scoped, 1034, "ana");
+        g.yes(&prose, 1035, "bo");
         let s = g.state(2000);
+        let said = s.proposals.iter().find(|x| x.act == prose).unwrap().state;
+        assert_eq!(
+            said,
+            State::Proposed,
+            "{by} {how}: the prose rule still waits on Kim"
+        );
         let scope = Some("house.limits".to_string());
         assert!(
             s.procedures.contains(&(scope, group::Procedure::Unanimous)),

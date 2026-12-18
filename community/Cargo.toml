@@ -42,3 +42,7 @@ required-features = ["canon"]
 [[test]]
 name = "group_rbac"
 required-features = ["canon"]
+
+[[test]]
+name = "canon_proof_spike"
+required-features = ["canon"]

@@ -340,6 +340,11 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("one person's revert undoes a procedure", fold, ".filter(|a| !early(a) && !undoes_procedure(a))", ".filter(|a| !early(a) && (true || !undoes_procedure(a)))", "group", "a_procedure_is_never_undone_by_one_persons_revert_or_supersession"),
     ("a value spelled otherwise read as the value", settings, "if read.as_ref().is_ok_and(|s| s.text() != text) {", "if false && read.as_ref().is_ok_and(|s| s.text() != text) {", "group_spelling", "any_other_spelling_of_a_value_reads_as_words"),
+    ("a command put forward by someone other than its lender", fold, "if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {", "if room.map(Scope::as_str) != Some(super::COMMANDS) || (false && !theirs) {", "group_commands", "every_reader_case_answers_alike"),
+    ("a command counted outside its room", fold, "if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {", "if (false && room.map(Scope::as_str) != Some(super::COMMANDS)) || !theirs {", "group_commands", "every_reader_case_answers_alike"),
+    ("a command spelled otherwise approves", settings, "(approval.command.text() == text).then_some(approval.command)", "Some(approval.command)", "group_commands", "an_approval_is_its_one_spelling_and_names_are_words"),
+    ("an entry tied to no one key leaves the approvals read", fold, "unbound.then_some(Reason::Unbound)", "unbound.then_some(Reason::Unbound).filter(|_| false)", "group_commands", "every_reader_case_answers_alike"),
+    ("an unreadable act of the rules leaves the approvals read", fold, "if act(e) => return Some(Reason::Unreadable),", "if false && act(e) => return Some(Reason::Unreadable),", "group_commands", "every_reader_case_answers_alike"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 

@@ -4,7 +4,7 @@
 use super::{
     ACCEPTS, Adopts, Answer, Entry, Gap, GroupState, Held, Needs, Procedure, Proposal,
     Reading as Read, Reason, Record, RecordGap, Refusal, Setting, Slice, Standing, State, Turned,
-    Unknown, Value, View, Whose, Why, read_entries,
+    Uncounted, Unknown, Value, View, Whose, Why, read_entries,
 };
 use alloc::{
     boxed::Box,
@@ -313,6 +313,13 @@ pub fn fold_kept(
     next.writers
         .extend(record.entries.iter().filter(rules).map(|e| e.actor.clone()));
     let mut state = fold_slice(&read.slice, at);
+    if let Some(reason) = withheld(&record, &read) {
+        state.unknown.push(Unknown {
+            thing: None,
+            reason,
+            commands: true,
+        });
+    }
     let wrote =
         !read.slice.acts.is_empty() || read.between.iter().any(|a| next.writers.contains(a));
     let holds = !read.slice.complete && (caution == Caution::Strict || wrote);
@@ -320,6 +327,7 @@ pub fn fold_kept(
         state.unknown.push(Unknown {
             thing: None,
             reason: Reason::Incomplete,
+            commands: false,
         });
     }
     // Every entry whole, not only its id: the same id saying something else is other evidence.
@@ -382,6 +390,53 @@ pub fn fold_kept(
     (state, next, folded)
 }
 
+/// Why the group's command approvals can't be read, as svrngs's reader withholds them: an act of its rules this build
+/// can't read, or an entry not tied by its writer's name to the one key that name holds. None where no act's words
+/// are an approval's.
+fn withheld(record: &Record, read: &super::Read) -> Option<Reason> {
+    let approves = |e: &&Entry| {
+        let text = e
+            .payload
+            .as_ref()
+            .and_then(|p| p.get("act")?.get("text")?.as_str());
+        super::rules(e, &record.app) && text.is_some_and(|t| super::Command::read(t).is_some())
+    };
+    record.entries.iter().find(approves)?;
+    let entry = |id: &str| record.entries.iter().find(|e| e.id == id);
+    let named = |person: &str| {
+        let mut keys = (record.spans.iter()).filter(|s| s.person == person);
+        let first = keys.next().map(|s| &s.person_key);
+        keys.all(|s| Some(&s.person_key) == first)
+            .then_some(first)
+            .flatten()
+    };
+    let act = |e: &Entry| {
+        let kind = e.payload.as_ref().and_then(|p| p.get("kind")?.as_str());
+        kind.is_some_and(|k| k == "act" || k.ends_with("/act"))
+    };
+    let tied = |e: &Entry| {
+        let mine = e.on_behalf_of.as_ref().is_none_or(|n| *n == e.person);
+        mine && e.person_key.is_some() && named(&e.person) == e.person_key.as_ref()
+    };
+    let mut unbound = record.spans.iter().any(|s| named(&s.person).is_none());
+    for r in &read.entries {
+        let Some(e) = entry(&r.id) else { continue };
+        match &r.reading {
+            Read::Uncounted {
+                why: Uncounted::Unreadable,
+            } if act(e) => return Some(Reason::Unreadable),
+            Read::Uncounted {
+                why: Uncounted::NoKey | Uncounted::NobodyNamed | Uncounted::SeveralNamed,
+            }
+            | Read::Counted { .. }
+            | Read::Unsure { .. }
+            | Read::Forked => unbound |= !tied(e),
+            Read::Uncounted { .. } => {}
+        }
+    }
+    unbound.then_some(Reason::Unbound)
+}
+
 /// The state of a record already read as canon's acts: one reading per way its unsure entries read.
 pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
     let mut readings: Option<Vec<Vec<&Act>>> = Some(alloc::vec![Vec::new()]);
@@ -410,12 +465,14 @@ pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
         unknown.push(Unknown {
             thing: None,
             reason: Reason::Incomplete,
+            commands: false,
         });
     }
     if read.iter().any(|r| r.unread) {
         unknown.push(Unknown {
             thing: None,
             reason: Reason::Unread,
+            commands: false,
         });
     }
     let first = read.first();
@@ -539,6 +596,12 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         .iter()
         .filter(|a| a.ts_unix <= at && !members.contains(a))
         .collect();
+    // Where each commitment was placed, by canon's reading of the placing acts alone: a command counts only in its room.
+    let placing: Vec<Act> = (held.iter())
+        .filter(|a| matches!(a.kind, ActKind::Scoped { .. }))
+        .map(|a| (*a).clone())
+        .collect();
+    let placed = (!placing.is_empty()).then(|| Log::from_acts(placing).derive_at(at));
     // Each setting proposal, then each removal of one.
     let mut puts: Vec<Put> = Vec::new();
     for a in &held {
@@ -552,6 +615,18 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         let Some(setting) = Setting::read(text) else {
             continue;
         };
+        // Only its lender puts a command forward, and only in the room: by another, or elsewhere, it is words.
+        if let Ok(Setting {
+            value: Value::Command(c),
+            ..
+        }) = &setting
+        {
+            let room = (placed.as_ref()).and_then(|l| l.scope_of(&a.id));
+            let theirs = key(&a.actor).as_deref() == Some(c.lender.as_str());
+            if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {
+                continue;
+            }
+        }
         let scope = match &setting {
             Ok(s) => s.scope.clone(),
             Err(u) => u.scope.clone(),

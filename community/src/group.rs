@@ -17,7 +17,7 @@ mod check;
 mod fold;
 mod record;
 pub mod settings;
-pub use check::{check, layers};
+pub use check::{Placed, Status, check, layers, room};
 pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice};
 pub use record::*;
 pub use settings::*;
@@ -75,6 +75,9 @@ pub enum Standing {
 pub struct Unknown {
     pub thing: Option<ThingId>,
     pub reason: Reason,
+    /// It shuts the group's command approvals alone, never a thing's settings.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub commands: bool,
 }
 
 /// One proposal as the record holds it now: a setting, a removal of one, a rule in prose, or a change of how the group
@@ -286,8 +289,10 @@ pub enum Reason {
     Unsure,
     /// More readings than are judged.
     Limit,
-    /// A setting in force for this thing can't be read.
+    /// A setting in force for this thing can't be read; for commands, an entry of the group's rules can't be.
     Unreadable,
+    /// An entry the group's command approvals may rest on can't be tied to one person's key.
+    Unbound,
     Guests,
     Members,
     /// The door's count: as many as a layer lets in already are.

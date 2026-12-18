@@ -3,7 +3,8 @@
 //!
 //! Run: `cargo test --manifest-path community/Cargo.toml --locked --all-features --test group_spelling`.
 use eudoxia_community::group::{
-    Amount, Job, Limit, SETTING, Seat, Setting, Starts, Takes, ThingId, Together, Value,
+    Amount, COMMANDS, Command, Job, Key, Limit, SETTING, Seat, Setting, Starts, Takes, ThingId,
+    Together, Value,
 };
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -106,8 +107,54 @@ fn values() -> Vec<Value> {
     out
 }
 
+/// Commands over small domains: a key or none and its edges, people in either order, names or none, versions.
+fn commands() -> Vec<Command> {
+    let key = |min, max, name: &str| {
+        Some(Key {
+            max,
+            min,
+            name: name.into(),
+            unit: "c".into(),
+        })
+    };
+    let keys = [
+        None,
+        key(0, 0, "t"),
+        key(0, 1, "t"),
+        key(-1, 1, "t"),
+        key(0, 1, "u"),
+    ];
+    let people = [vec![], vec!["p"], vec!["p", "q"], vec!["q", "p"]];
+    let mut out = vec![];
+    for k in &keys {
+        for lender in ["a", "b"] {
+            for p in &people {
+                for names in [vec![], vec!["N".to_string()]] {
+                    for v in [1, 2] {
+                        out.push(Command {
+                            key: k.clone(),
+                            lender: lender.into(),
+                            names: names.clone(),
+                            people: p.iter().map(|x| x.to_string()).collect(),
+                            resource: "r".into(),
+                            v,
+                            verb: "s".into(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Every setting of the domain: each value under three scopes, and each command in its one room.
 fn settings() -> Vec<Setting> {
     let scopes = [None, Some("house".to_string()), Some(String::new())];
+    let room = commands().into_iter().map(|c| Setting {
+        scope: Some(COMMANDS.into()),
+        value: Value::Command(c),
+    });
     (scopes.iter())
         .flat_map(|scope| {
             values().into_iter().map(|value| Setting {
@@ -115,6 +162,7 @@ fn settings() -> Vec<Setting> {
                 value,
             })
         })
+        .chain(room)
         .collect()
 }
 
@@ -124,13 +172,14 @@ fn distinct_choices_give_distinct_bytes_and_reading_inverts_writing() {
     let mut seen: HashMap<String, &Setting> = HashMap::new();
     for s in &all {
         let text = s.text();
-        assert!(text.starts_with(SETTING));
+        let command = matches!(s.value, Value::Command(_));
+        assert!(text.starts_with(SETTING) != command, "{text}");
         if let Some(was) = seen.insert(text.clone(), s) {
             panic!("two choices, one text {text}: {was:?} and {s:?}");
         }
         assert_eq!(Setting::read(&text), Some(Ok(s.clone())), "{text}");
     }
-    assert_eq!(all.len(), 1932, "the domain is the one meant");
+    assert_eq!(all.len(), 1932 + 160, "the domain is the one meant");
 }
 
 /// Other spellings of `json` that a lenient reader would take for the same value: each object's keys reordered,
@@ -162,6 +211,7 @@ fn respellings(json: &str) -> Vec<String> {
         ("\"no_guests\":false,", "\"limit\":{"),
         ("\"members\":null,", "\"limit\":{"),
         ("\"most\":{},", "\"limit\":{"),
+        ("\"names\":[],", "\"lender\":\"a\","),
     ];
     for (field, after) in defaults {
         let Some(i) = json.find(after) else { continue };
@@ -170,7 +220,8 @@ fn respellings(json: &str) -> Vec<String> {
         s.insert_str(at, field);
         out.push(s.replace(",}", "}"));
     }
-    // A job's starts and takes, left to their defaults.
+    // A job's starts and takes, and a command's key, left to their defaults.
+    out.push(json.replacen("\"key\":null,", "", 1));
     for field in ["\"starts\":\"on_decision\"", "\"takes\":\"named\""] {
         out.push(json.replacen(&format!(",{field}"), "", 1));
     }
@@ -185,7 +236,14 @@ fn any_other_spelling_of_a_value_reads_as_words() {
     let (mut words, mut unread) = (0, 0);
     for s in settings() {
         let text = s.text();
-        let json = text.strip_prefix(SETTING).unwrap();
+        let Some(json) = text.strip_prefix(SETTING) else {
+            // A command: any other words approve nothing, so each is words, whatever a lenient reader made of it.
+            for other in respellings(&text) {
+                assert_eq!(Setting::read(&other), None, "{other}");
+                words += 1;
+            }
+            continue;
+        };
         for other in respellings(json) {
             let lenient = serde_json::from_str::<Setting>(&other).ok();
             let other = format!("{SETTING}{other}");

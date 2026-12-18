@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The one answer to a use: [`check`], judged in [`Reason`]'s order, and the layers it counts under ([`layers`]).
 use super::{
-    Active, Amount, Decision, Declared, GroupLayer, GroupState, Held, Job, Layers, Limit, Offer,
-    Reason, Seated, Standing, ThingId, Use, Value, View, Who,
+    Active, Amount, COMMANDS, Command, Decision, Declared, GroupLayer, GroupState, Held, Job,
+    Layers, Limit, Offer, Reason, Seated, Standing, State, ThingId, Use, Value, View, Who, Why,
 };
 use alloc::{string::String, vec::Vec};
+use serde::{Deserialize, Serialize};
 
 /// Whether a value for `of` (none: every thing) sets `thing`.
 fn sets(of: Option<&ThingId>, thing: &ThingId) -> bool {
@@ -73,7 +74,7 @@ pub fn check(state: &GroupState, offer: &Offer, use_: &Use) -> Decision {
         return permit(Vec::new());
     }
     let shut = (state.unknown.iter())
-        .filter(|u| sets(u.thing.as_ref(), &use_.thing))
+        .filter(|u| !u.commands && sets(u.thing.as_ref(), &use_.thing))
         .map(|u| u.reason)
         .min();
     if let Some(reason) = shut {
@@ -335,4 +336,62 @@ fn standing(
         return Err(Reason::NobodyHolds);
     }
     Err(Reason::NotAppointed)
+}
+
+/// One command approval in the group's room, as the record holds it now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placed {
+    pub act: String,
+    pub command: Command,
+    pub status: Status,
+}
+
+/// Where an approval in the room stands: one closed set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Approved,
+    Waiting,
+    /// Agreed once and withdrawn or replaced since, or turned down.
+    Ended,
+    /// The record's readings hold it differently.
+    Unsure,
+}
+
+/// Each command approval placed in the group's room, by its lender: none if the room has no procedure of its own;
+/// why not, where something the approvals may rest on can't be known.
+pub fn room(state: &GroupState) -> Result<Option<Vec<Placed>>, Reason> {
+    let shut = (state.unknown.iter())
+        .filter(|u| u.commands || u.thing.is_none())
+        .map(|u| u.reason)
+        .min();
+    if let Some(reason) = shut {
+        return Err(reason);
+    }
+    let room = Some(COMMANDS);
+    if !(state.procedures.iter()).any(|(s, _)| s.as_deref() == room) {
+        return Ok(None);
+    }
+    let placed = state.proposals.iter().filter_map(|p| {
+        let Value::Command(command) = &p.setting.as_ref()?.value else {
+            return None;
+        };
+        let status = match p.state {
+            State::Agreed => Status::Approved,
+            State::Proposed => Status::Waiting,
+            State::Unsure => Status::Unsure,
+            State::NotInEffect(Why::Withdrawn | Why::Superseded | Why::Refused) => Status::Ended,
+            // Never put before the room, or the same submission again: no approval of the room's.
+            State::NotInEffect(Why::NoProcedure | Why::AlreadyProposed) | State::Unfollowable => {
+                return None;
+            }
+        };
+        let (act, command) = (p.act.clone(), command.clone());
+        Some(Placed {
+            act,
+            command,
+            status,
+        })
+    });
+    Ok(Some(placed.collect()))
 }

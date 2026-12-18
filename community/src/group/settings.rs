@@ -57,6 +57,66 @@ pub enum Value {
     /// The jobs named grant `op` only all together, each taken up by the one asking. Another job keeping `op` still
     /// grants it alone.
     Together(Together),
+    /// One exact command the group approves on a lend that requires it: the only kind that grants, from none. Its
+    /// words are its approval's ([`Command::text`]), never this JSON, and it is decided in the [`COMMANDS`] room.
+    Command(Command),
+}
+
+/// The room a group approves commands in: only a procedure adopted for exactly it decides them.
+pub const COMMANDS: &str = "house.commands";
+
+/// One command a group approves: `people` (first keys) may send `verb` on `lender`'s `resource`, with its key's
+/// amount in range, or with none. Fields in byte order, so serde writes them sorted, as svrngs's pages do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Command {
+    pub key: Option<Key>,
+    /// The lender's first key: only theirs puts it forward.
+    pub lender: String,
+    /// Each of `people`'s name, as its lender gives it: words to read, never what decides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
+    pub people: Vec<String>,
+    pub resource: String,
+    /// Its form's version: a door follows 1 alone.
+    pub v: u8,
+    pub verb: String,
+}
+
+/// The amount a command's key states, and the range approved, both ends in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Key {
+    pub max: i64,
+    pub min: i64,
+    pub name: String,
+    pub unit: String,
+}
+
+/// The words a group votes on to approve a command: `{"svrngs.command": …}`, the bytes svrngs's pages write.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Approval {
+    #[serde(rename = "svrngs.command")]
+    command: Command,
+}
+
+impl Command {
+    /// Its approval's words: the one spelling, keys sorted, `key` always said, `names` only when there are some.
+    pub fn text(&self) -> String {
+        let approval = Approval {
+            command: self.clone(),
+        };
+        serde_json::to_string(&approval).expect("a command serializes")
+    }
+    /// The command `text` approves, only if it is exactly [`Command::text`] of it: any other words approve nothing.
+    pub fn read(text: &str) -> Option<Command> {
+        if !text.starts_with("{\"svrngs.command\":") {
+            return None;
+        }
+        let approval: Approval = serde_json::from_str(text).ok()?;
+        (approval.command.text() == text).then_some(approval.command)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,14 +196,17 @@ impl Value {
             Value::Limit(l) => l.thing.as_ref(),
             Value::Job(j) => j.thing.as_ref(),
             Value::Together(t) => t.thing.as_ref(),
-            Value::Seat(_) => None,
+            Value::Seat(_) | Value::Command(_) => None,
         }
     }
 }
 
 impl Setting {
-    /// The proposal text carrying it.
+    /// The proposal text carrying it; a command's is its approval's, its room set by placing it there.
     pub fn text(&self) -> String {
+        if let Value::Command(c) = &self.value {
+            return c.text();
+        }
         let json = serde_json::to_string(self).expect("a setting serializes");
         alloc::format!("{SETTING}{json}")
     }
@@ -151,6 +214,11 @@ impl Setting {
     /// writes it (one value, one text, so one act a yes is to); `Err` with what scope and thing can still be read, for
     /// one this build can't read whole (a value is never read in part).
     pub fn read(text: &str) -> Option<Result<Setting, Unread>> {
+        if let Some(command) = Command::read(text) {
+            let scope = Some(String::from(COMMANDS));
+            let value = Value::Command(command);
+            return Some(Ok(Setting { scope, value }));
+        }
         let json = text.strip_prefix(SETTING)?;
         let read = serde_json::from_str::<Setting>(json);
         // Words, never enforced: another spelling would be a second act a yes could be to, for the same value.

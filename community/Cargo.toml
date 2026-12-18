@@ -29,6 +29,13 @@ canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "a015c5
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 
+# The sweep folds each generated record twice per ask, thousands of asks; unoptimized it takes 72 s, optimized 8 s.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
 [lints.rust]
 unsafe_code = "forbid"
 

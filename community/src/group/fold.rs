@@ -759,26 +759,42 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             Settled::Waiting => {}
         }
     }
-    // What an agreed removal or replacement ends, from when it was agreed.
-    for i in 0..puts.len() {
-        let Some(since) = fates[i].agreed else {
-            continue;
-        };
-        let p = &puts[i];
-        let ends: Vec<(usize, Why)> = match &p.removes {
-            Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),
-            None => p
-                .replaces
-                .iter()
-                .filter_map(|o| find(o))
-                .map(|o| (o, Why::Superseded))
-                .collect(),
-        };
-        for (t, why) in ends {
-            let by = (why == Why::Superseded).then(|| p.act.id.to_string());
-            if fates[t].ended.as_ref().is_none_or(|(s, ..)| since < *s) {
-                fates[t].ended = Some((since, why, by));
+    // What an agreed removal or replacement ends, from when it was agreed. One ended before it would have carried
+    // never carries, and ends nothing: read again until none is.
+    loop {
+        fates.iter_mut().for_each(|f| f.ended = None);
+        for i in 0..puts.len() {
+            let Some(since) = fates[i].agreed else {
+                continue;
+            };
+            let p = &puts[i];
+            let ends: Vec<(usize, Why)> = match &p.removes {
+                Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),
+                None => p
+                    .replaces
+                    .iter()
+                    .filter_map(|o| find(o))
+                    .map(|o| (o, Why::Superseded))
+                    .collect(),
+            };
+            for (t, why) in ends {
+                let by = (why == Why::Superseded).then(|| p.act.id.to_string());
+                if fates[t].ended.as_ref().is_none_or(|(s, ..)| since < *s) {
+                    fates[t].ended = Some((since, why, by));
+                }
             }
+        }
+        let mut unborn = false;
+        for f in &mut fates {
+            if let (Some(agreed), Some((ended, ..))) = (f.agreed, &f.ended)
+                && *ended < agreed
+            {
+                f.agreed = None;
+                unborn = true;
+            }
+        }
+        if !unborn {
+            break;
         }
     }
     let mut proposals = Vec::new();

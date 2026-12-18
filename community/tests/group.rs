@@ -761,6 +761,45 @@ fn only_who_belongs_puts_a_proposal() {
     assert!(held.is_none(), "{held:?}");
 }
 
+/// A proposal its author withdraws while it waits never carries: its quiet days passing later change nothing, so a
+/// fold before them, which awaits no moment, reads as every fold after.
+#[test]
+fn a_proposal_withdrawn_while_it_waits_never_carries() {
+    const DAY: i64 = 86_400;
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let room = json!({"op":"ratification","text":"Unless someone objects.","rule":{"rule":"consent","days":1},"scope":"house.limits"});
+    let room = g.put(room, 1010, "ana");
+    g.yes(&room, 1011, "bo");
+    let limit = Setting {
+        scope: Some("house.limits".into()),
+        value: Value::Limit(Limit {
+            no_guests: true,
+            ..Limit::default()
+        }),
+    }
+    .text();
+    let p = g.put(json!({"op":"assert","text":limit}), 3000, "ana");
+    g.put(json!({"op":"retract","target":p}), 3100, "ana");
+    let read = |t| {
+        let s = g.state(t);
+        let held = (s.views[0].settings.iter()).find(|h| h.act == p);
+        let standing = held.map(|h| h.standing);
+        let p = (s.proposals.iter()).find(|x| x.act == p).unwrap();
+        (p.state, p.since, standing, s.recheck)
+    };
+    let before = read(3200);
+    assert_eq!(
+        before,
+        (
+            State::NotInEffect(Why::Withdrawn),
+            None,
+            Some(group::Standing::Out),
+            None
+        )
+    );
+    assert_eq!(read(3000 + DAY + 10), before);
+}
+
 #[test]
 fn the_json_wrapper_refuses_anything_not_exactly_a_call() {
     let out: Json = serde_json::from_str(&group::group_json(r#"{"check":{"state":{}}}"#)).unwrap();
@@ -1387,6 +1426,18 @@ fn a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew() {
             push(
                 &record,
                 appended(&record, &writer, (None, Some(id.clone()))),
+                at + 1,
+            );
+        }
+        // The first entry is mostly a procedure, which no correction undoes; a writer's own proposal or answer it does.
+        let undoable = (record.entries.iter().rev()).find(|e| {
+            let op = e.payload.as_ref().and_then(|p| p["act"]["op"].as_str());
+            e.actor == writer && op.is_some_and(|op| op != "ratification")
+        });
+        if let Some(e) = undoable {
+            push(
+                &record,
+                appended(&record, &writer, (None, Some(e.id.clone()))),
                 at + 1,
             );
         }

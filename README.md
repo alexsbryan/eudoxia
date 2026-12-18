@@ -32,9 +32,9 @@ lock can tell the handwriting isn't Ada's.
 until Friday. You can let your friend use it until Wednesday. You can't let them
 keep it till next month, because you never had that to give.
 
-**Some doors need more than one yes.** The shed belongs to Ada and Bo together, so
-the lock wants both their notes. One person saying "it's fine, Bo won't mind"
-doesn't count.
+**[Some doors need more than one yes.](#core-rbac-is-the-one-authority-case)**
+The shed belongs to Ada and Bo together, so the lock wants both their notes.
+One person saying "it's fine, Bo won't mind" doesn't count.
 
 **"Not yet" is an honest answer.** Sometimes the lock doesn't say yes or no. It
 says it's still waiting on Bo's note. That's better than guessing either way.
@@ -71,6 +71,45 @@ This is for **houses run by the people who live in them**: apps where there's no
 company in the middle and no admin with a master key, just people and the rules
 they wrote down together. Canon is the house book. Eudoxia is the lock on every
 door, making sure the house actually runs the way the house agreed.
+
+## Core RBAC is the one-authority case
+
+Kim wants to print a robot arm for the robotics club. The school lets
+lab assistants **or** trained operators use its 3D printer. Club projects
+need approval from the school **and** the club. Kim can hold both school
+roles and still need the club's yes.
+
+**Core role-based access control (RBAC) gives you the union of what your
+active roles allow. Eudoxia takes the intersection of what the
+[required authorities](docs/PROOFS.md#p2-combining-owner-approvals-cannot-manufacture-a-missing-owner)
+allow.** Each decides on its own terms. The club can switch from a majority
+vote to an elected officer's sign-off without changing a single school role.
+
+The resource fixes a nonempty set of authorities for each operation.
+When each uses roles alone, the rule for a valid session $s$ is
+
+$$
+\operatorname{May}(s,o,x) \iff
+\forall a \in \operatorname{Required}(o,x)\; \exists r \in \operatorname{Active}_a(s)
+\;\colon\; (o,x) \in P_a(r).
+$$
+
+For each authority $a$, at least one role $r$ active in the session must
+include the exact operation $o$ on resource $x$ in its permissions $P_a(r)$.
+With one authority the formula reduces to
+[Core RBAC's `CheckAccess`](https://www.cs.purdue.edu/homes/ninghui/readings/AccessControl/ANSI%2BINCITS%2B359-2004.pdf#page=24).
+
+To [express Core RBAC](community/tests/group_rbac.rs) in the community
+profile, create a `Job` for each role on each resource. Put its operations
+in `may`, even when the set is empty. Use `Takes::Named`, give each assigned
+user a `Seat`, and pass the session's active roles to `group::check` in
+`Use.jobs`.
+
+We tested `group::check` against an independent implementation of
+`CheckAccess` across all 4,096 configurations of two users, two roles,
+two operations and two resources. **Of 73,728 valid requests, both
+permitted exactly the same 22,528.** When no job grants the requested pair,
+`group::check` returns `Unknown(Unsupported)`, which never grants access.
 
 ## In technical terms
 
@@ -134,6 +173,14 @@ preserves full native canonical pins, and rejects ambiguous source variants
 rather than selecting authority from them.
 
 ## Verify
+
+### Exhaustive Core RBAC comparison
+
+```sh
+cargo test --release --manifest-path community/Cargo.toml --features canon --test group_rbac -- --ignored --nocapture
+```
+
+### Full gate
 
 ```sh
 python3 scripts/check.py

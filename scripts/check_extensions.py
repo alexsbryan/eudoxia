@@ -383,6 +383,15 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
 occupancy = "people_at_once_and_guests_are_judged_from_the_counts_stated"
 cases += [("group: by hand, a group's unstated count read as none", door, "let Some(&c) = sent.using.ours.get(group) else {", "let Some(&c) = sent.using.ours.get(group).or(Some(&0)) else {", "group_sweep", occupancy)]
 cases += [("group: by hand, a guest let in where the group agreed none", door, "|| (met.no_guests && sent.comes == Comes::Guest)", "|| false", "group_sweep", occupancy)]
+# Replay (community/src/group/replay.rs): a kept decision gives its verdict from the bytes it pins and from nothing else.
+replay = "community/src/group/replay.rs"
+replayed = "a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else"
+cases += [(f"group: {label}", name, needle, replacement, "group_sweep", replayed) for label, name, needle, replacement in [
+    ("replay reads a record other than the head read", replay, "if pin(given) != r.sha256 {", "if false && pin(given) != r.sha256 {"),
+    ("an offer's bytes unpinned", door, "&Sha256::digest(&offer)", "&Sha256::digest(b\"offer\")"),
+    ("a kept command other than the one judged replays", replay, "if d.effect.fingerprint() != kept.decision.exercise_fingerprint {", "if false && d.effect.fingerprint() != kept.decision.exercise_fingerprint {"),
+    ("a refusal replayed as permit", replay, "let replayed = (kept.decision)\n        .replay(&d.basis, &k::Evidence::default())\n        .map_err(Unreplayed::Kernel)?;", "let replayed = kept.decision.clone();"),
+]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 
 integration = sys.argv[1:] == ["--integration"]

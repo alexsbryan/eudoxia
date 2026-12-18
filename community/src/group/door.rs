@@ -31,7 +31,8 @@ pub struct Lend {
 
 /// One exact command a person sends: who, by first key and by the key the door authenticated, whether as a member or
 /// a guest, its verb, the amount its key states, if any, and how many are using the thing with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Sent {
     pub person: String,
     pub principal: k::Principal,
@@ -365,18 +366,4 @@ pub fn door(
         effect,
         answers,
     })
-}
-
-/// The door's decision record for `sent` on `lend` at `at`, with each group's answer.
-pub fn judge(
-    lend: &Lend,
-    states: &BTreeMap<String, GroupState>,
-    sent: &Sent,
-    at: i64,
-) -> Result<(k::DecisionRecord<k::Request>, BTreeMap<String, Answer>), Unbuilt> {
-    let d = door(lend, states, sent, at)?;
-    Ok((
-        k::inspect(&d.basis, &d.effect, &k::Evidence::default()),
-        d.answers,
-    ))
 }

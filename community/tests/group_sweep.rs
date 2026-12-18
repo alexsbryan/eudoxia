@@ -14,7 +14,7 @@ mod story;
 mod write;
 
 use eudoxia as k;
-use eudoxia_community::group::{GroupState, door};
+use eudoxia_community::group::{Caution, Learned, replay};
 use model::Verdict;
 use std::collections::BTreeMap;
 use story::*;
@@ -402,20 +402,41 @@ fn verdict(d: &k::Decision) -> Verdict {
     }
 }
 
-/// The door's verdict for `ask`: the record as it stood folded at its moment, then the one path.
+std::thread_local! {
+    /// Each kind of decision this thread's sweep replayed, by its kernel name.
+    static REPLAYED: std::cell::RefCell<BTreeMap<String, usize>> = Default::default();
+}
+
+/// The door's verdict for `ask`: the record's bytes as they stood folded at its moment, the one path, kept; and that
+/// kept decision, written out and read back, replayed from the bytes it pins alone, to the same verdict.
 fn door_verdict(
     case: &Case,
     record: &eudoxia_community::group::Record,
     ask: &Ask,
 ) -> (Verdict, String) {
-    let mut states: BTreeMap<String, GroupState> = BTreeMap::new();
+    let bytes = serde_json::to_vec(record).unwrap();
+    let mut records = BTreeMap::new();
     if case.held {
-        states.insert(write::GROUP.into(), write::state(record, ask.at));
+        let read = (bytes.clone(), Learned::default(), Caution::Light);
+        records.insert(write::GROUP.to_string(), read);
     }
-    let (r, answers) =
-        door::judge(&write::lend(&case.lent), &states, &write::sent(ask), ask.at).unwrap();
-    let why = format!("{answers:?}");
-    (verdict(&r.decision), why)
+    let (kept, answers) = replay::decide(
+        &write::lend(&case.lent),
+        &records,
+        &write::sent(ask),
+        ask.at,
+    )
+    .unwrap();
+    let back: replay::Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
+    let given = (records.into_iter()).map(|(g, (b, ..))| (g, b)).collect();
+    let decided = kept.decision.decision;
+    assert_eq!(
+        replay::replay(&back, &given),
+        Ok(decided),
+        "{ask:?} replays as decided"
+    );
+    REPLAYED.with(|r| *r.borrow_mut().entry(format!("{decided:?}")).or_default() += 1);
+    (verdict(&decided), format!("{answers:?}"))
 }
 
 /// Every ask of `case`, the door against D; each difference said with what both read.
@@ -509,6 +530,15 @@ fn the_door_answers_every_generated_history_as_the_plain_model_does() {
         .and_then(|n| n.parse().ok())
         .unwrap_or(400);
     let (asked, failed) = sweep(0..n, "set", "celsius");
+    // Every decision was kept and replayed alike (door_verdict): permits, refusals and undetermined answers each.
+    let replayed = REPLAYED.with(|r| r.borrow().clone());
+    eprintln!("replayed alike: {replayed:?}");
+    for kind in ["Permitted", "Refused", "Undetermined"] {
+        assert!(
+            replayed.get(kind) > Some(&100),
+            "{kind} replayed: {replayed:?}"
+        );
+    }
     assert!(
         failed.is_empty(),
         "{} of {n} histories ({asked} asks) differ:\n{}",
@@ -581,72 +611,10 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
         failed.join("\n=====\n")
     );
     let (verb, unit) = ("glow_level".to_string(), "lux".to_string());
-    let propose = |label: &str, at, term| Event::Propose {
-        label: label.into(),
-        by: "ana".into(),
-        writer: Writer::Own,
-        at: FOUNDED + at,
-        term,
-    };
-    let yes = |to: &str, at| Event::Answer {
-        label: format!("{to}/bo"),
-        to: to.into(),
-        by: "bo".into(),
-        writer: Writer::Own,
-        at: FOUNDED + at,
-        yes: true,
-        because: String::new(),
-    };
-    let cmd = Cmd {
-        lender: write::key("ana"),
-        resource: "lamp".into(),
-        verb: verb.clone(),
-        key: Some(("level".into(), unit.clone(), 0, 500)),
-        people: vec![write::key("bo")],
-        v: 1,
-    };
-    let room = Term::Procedure {
-        scope: Some(ROOM.into()),
-        rule: Rule::Majority,
-    };
-    let approval = Term::Command {
-        cmd,
-        spelled: Spelled::One,
-        placed: Some(FOUNDED + 301),
-    };
-    let limit = Term::Limit {
-        scope: ROOM.into(),
-        thing: Some("lamp".into()),
-        members: None,
-        most: Some((verb.clone(), 300, unit.clone())),
-        at_once: None,
-        no_guests: false,
-    };
-    let history = History {
-        people: ["ana", "bo", "cy"].map(person).to_vec(),
-        founding: Rule::Majority,
-        events: vec![
-            propose("room", 100, room),
-            yes("room", 200),
-            propose("glow", 300, approval),
-            yes("glow", 400),
-            propose("limit", 500, limit),
-            yes("limit", 600),
-        ],
-    };
+    let (history, lent) = lamp();
     let case = Case {
         history: history.clone(),
-        lent: Lent {
-            lender: "ana".into(),
-            resource: "lamp".into(),
-            verb: verb.clone(),
-            unit: unit.clone(),
-            most: Some(400),
-            at_once: None,
-            guests: false,
-            requires: true,
-            narrows: false,
-        },
+        lent,
         asks: vec![],
         held: true,
     };
@@ -826,4 +794,168 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
         let (got, why) = door_verdict(&case, &record, &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
     }
+}
+
+/// A lamp Ana lends, whose `glow_level` in `lux` (names no code holds) the group requires and has approved for Bo, 0 to
+/// 500, then limited to 300; Ana offers up to 400.
+fn lamp() -> (History, Lent) {
+    let (verb, unit) = ("glow_level".to_string(), "lux".to_string());
+    let propose = |label: &str, at, term| Event::Propose {
+        label: label.into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        term,
+    };
+    let yes = |to: &str, at| Event::Answer {
+        label: format!("{to}/bo"),
+        to: to.into(),
+        by: "bo".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes: true,
+        because: String::new(),
+    };
+    let cmd = Cmd {
+        lender: write::key("ana"),
+        resource: "lamp".into(),
+        verb: verb.clone(),
+        key: Some(("level".into(), unit.clone(), 0, 500)),
+        people: vec![write::key("bo")],
+        v: 1,
+    };
+    let room = Term::Procedure {
+        scope: Some(ROOM.into()),
+        rule: Rule::Majority,
+    };
+    let approval = Term::Command {
+        cmd,
+        spelled: Spelled::One,
+        placed: Some(FOUNDED + 301),
+    };
+    let limit = Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("lamp".into()),
+        members: None,
+        most: Some((verb.clone(), 300, unit.clone())),
+        at_once: None,
+        no_guests: false,
+    };
+    let history = History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![
+            propose("room", 100, room),
+            yes("room", 200),
+            propose("glow", 300, approval),
+            yes("glow", 400),
+            propose("limit", 500, limit),
+            yes("limit", 600),
+        ],
+    };
+    let lent = Lent {
+        lender: "ana".into(),
+        resource: "lamp".into(),
+        verb: verb.clone(),
+        unit: unit.clone(),
+        most: Some(400),
+        at_once: None,
+        guests: false,
+        requires: true,
+        narrows: false,
+    };
+    (history, lent)
+}
+
+/// Replay: a kept decision, written out and read back, gives its verdict again from the record bytes it pins and from
+/// nothing else, a refusal and an undetermined answer as a permit does. A later record, a kept decision whose head is
+/// gone, an offer byte changed or a refusal rewritten as a permit gives no verdict, never another one.
+#[test]
+fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
+    let (history, lent) = lamp();
+    let (record, _) = write::record(&history);
+    let bytes = serde_json::to_vec(&record).unwrap();
+    let at = FOUNDED + DAY;
+    let ask = |who: &str| Ask {
+        who: who.into(),
+        guest: false,
+        verb: "glow_level".into(),
+        amount: Some(("level".into(), "lux".into(), 250)),
+        at,
+        everyone: Some(1),
+        ours: Some(1),
+    };
+    let held = BTreeMap::from([(
+        write::GROUP.to_string(),
+        (bytes.clone(), Learned::default(), Caution::Light),
+    )]);
+    let keep = |records: &BTreeMap<String, (Vec<u8>, Learned, Caution)>, who| {
+        let (kept, _) =
+            replay::decide(&write::lend(&lent), records, &write::sent(&ask(who)), at).unwrap();
+        serde_json::to_value(&kept).unwrap()
+    };
+    let given = BTreeMap::from([(write::GROUP.to_string(), bytes.clone())]);
+    let replay = |kept: &serde_json::Value, given: &BTreeMap<String, Vec<u8>>| {
+        let kept: replay::Kept = serde_json::from_value(kept.clone()).unwrap();
+        replay::replay(&kept, given)
+    };
+    // Bo permitted, Cy refused, and with no record held, undetermined: each replays as it was decided.
+    let permit = keep(&held, "bo");
+    let refusal = keep(&held, "cy");
+    let unheld = keep(&BTreeMap::new(), "bo");
+    assert_eq!(replay(&permit, &given), Ok(k::Decision::Permitted));
+    assert_eq!(replay(&refusal, &given), Ok(k::Decision::Refused));
+    assert_eq!(
+        replay(&unheld, &BTreeMap::new()),
+        Ok(k::Decision::Undetermined)
+    );
+    // A refusal rewritten as a permit: the kernel's judgment of the same inputs differs.
+    let text = refusal.to_string();
+    assert_eq!(text.matches("\"decision\":\"Refused\"").count(), 1);
+    let rewritten = text.replace("\"decision\":\"Refused\"", "\"decision\":\"Permitted\"");
+    assert_eq!(
+        replay(&serde_json::from_str(&rewritten).unwrap(), &given),
+        Err(replay::Unreplayed::Kernel(k::ReplayError::JudgmentChanged))
+    );
+    // The record as it stands after a later withdrawal of Bo's approval: not the head read, so no verdict.
+    let mut later = history.clone();
+    later.events.push(Event::Withdraw {
+        label: "end glow".into(),
+        of: "glow".into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: at + 60,
+    });
+    let after = serde_json::to_vec(&write::record(&later).0).unwrap();
+    let after = BTreeMap::from([(write::GROUP.to_string(), after)]);
+    let not_pinned = Err(replay::Unreplayed::NotPinned(write::GROUP.into()));
+    assert_eq!(replay(&permit, &after), not_pinned);
+    assert_eq!(replay(&refusal, &after), not_pinned);
+    // A kept decision whose head is gone: unreadable with its digest dropped, another context with its read dropped.
+    let mut headless = permit.clone();
+    headless["read"][write::GROUP]
+        .as_object_mut()
+        .unwrap()
+        .remove("sha256");
+    assert!(serde_json::from_value::<replay::Kept>(headless).is_err());
+    let mut unread = permit.clone();
+    unread["read"] = serde_json::json!({});
+    let changed = Err(replay::Unreplayed::Kernel(k::ReplayError::ContextChanged));
+    assert_eq!(replay(&unread, &given), changed);
+    // One byte of the offer changed, its thing's id, which no ceiling reads: another context.
+    let text = permit.to_string();
+    assert_eq!(text.matches("\"thing\":\"lamp\"").count(), 1);
+    let tampered = text.replace("\"thing\":\"lamp\"", "\"thing\":\"lamq\"");
+    assert_eq!(
+        replay(&serde_json::from_str(&tampered).unwrap(), &given),
+        changed
+    );
+    // The command kept said to have come with another count than the one judged: another context.
+    let text = permit.to_string();
+    assert_eq!(text.matches("\"everyone\":1").count(), 1);
+    let recounted = text.replace("\"everyone\":1", "\"everyone\":5");
+    assert_eq!(
+        replay(&serde_json::from_str(&recounted).unwrap(), &given),
+        changed
+    );
 }

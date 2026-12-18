@@ -17,6 +17,7 @@ mod check;
 pub mod door;
 mod fold;
 mod record;
+pub mod replay;
 pub mod settings;
 pub use check::{Placed, Status, check, layers, room};
 pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice};

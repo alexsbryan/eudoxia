@@ -296,6 +296,8 @@ pub enum Reason {
     Members,
     /// The door's count: as many as a layer lets in already are.
     Full,
+    /// A count a limit needs was not said: never read as none.
+    Uncounted,
     NotActivated,
     StaleActivation,
     MixedRevisions,

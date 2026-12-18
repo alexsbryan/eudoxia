@@ -79,6 +79,8 @@ fn writer(d: &mut Dice, by: &str, people: &[String]) -> Writer {
 /// withdrawals and limits; then asks across the whole span.
 fn generate(seed: u64, verb: &str, unit: &str) -> Case {
     let mut d = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    // Occupancy and guests draw from their own stream, so the histories the sweep has always made stay as they were.
+    let mut o = Dice(seed.wrapping_mul(0xA24B_AED4_963E_E407) | 1);
     let n = 3 + d.below(2) as usize;
     let names: Vec<String> = ["ana", "bo", "cy", "dee"][..n]
         .iter()
@@ -241,8 +243,8 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             most: d
                 .chance(60)
                 .then(|| (verb.to_string(), *d.pick(&[80, 150, 250]), unit.to_string())),
-            at_once: None,
-            no_guests: false,
+            at_once: o.chance(40).then(|| *o.pick(&[1, 2])),
+            no_guests: o.chance(25),
         };
         events.push(Event::Propose {
             label: "limit".into(),
@@ -298,11 +300,48 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
         }
     }
     let end = t.get() + 3 * DAY;
+    // Often a limit on how many at once, or no guests, from the occupancy stream alone, so nothing above moves.
+    if o.chance(50) {
+        let by = o.pick(&names).clone();
+        let at = FOUNDED + HOUR + o.below((end - FOUNDED - DAY) as u64) as i64;
+        let term = Term::Limit {
+            scope: ROOM.into(),
+            thing: Some("oven".to_string()),
+            members: None,
+            most: None,
+            at_once: o.chance(85).then(|| *o.pick(&[1, 2])),
+            no_guests: o.chance(50),
+        };
+        events.push(Event::Propose {
+            label: "seats".into(),
+            by: by.clone(),
+            writer: Writer::Own,
+            at,
+            term,
+        });
+        for who in names.iter().filter(|w| **w != by) {
+            if o.chance(70) {
+                events.push(Event::Answer {
+                    label: format!("seats/{who}"),
+                    to: "seats".into(),
+                    by: who.clone(),
+                    writer: Writer::Own,
+                    at: at + 60 + o.below(30) as i64 * HOUR,
+                    yes: o.chance(85),
+                    because: "Not now.".into(),
+                });
+            }
+        }
+    }
     let mut asks = vec![];
     for _ in 0..6 {
         let at = FOUNDED + d.below((end - FOUNDED) as u64) as i64;
+        let everyone = (!o.chance(10)).then(|| 1 + o.below(4) as u32);
         asks.push(Ask {
             who: d.pick(&names).clone(),
+            guest: false,
+            everyone,
+            ours: (!o.chance(15)).then(|| 1 + o.below(everyone.unwrap_or(4) as u64) as u32),
             verb: if d.chance(90) {
                 verb.into()
             } else {
@@ -320,6 +359,18 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             at,
         });
     }
+    // Two asks more by a guest, by their visit's key, from the occupancy stream.
+    for _ in 0..2 {
+        asks.push(Ask {
+            who: "jo".into(),
+            guest: true,
+            verb: verb.into(),
+            amount: Some(("temperature".into(), unit.into(), *o.pick(&[20, 120, 260]))),
+            at: FOUNDED + o.below((end - FOUNDED) as u64) as i64,
+            everyone: (!o.chance(10)).then(|| 1 + o.below(4) as u32),
+            ours: (!o.chance(15)).then(|| 1 + o.below(3) as u32),
+        });
+    }
     let requires = d.chance(80);
     Case {
         history: History {
@@ -333,6 +384,8 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             verb: verb.into(),
             unit: unit.into(),
             most: *d.pick(&[None, Some(150), Some(250)]),
+            at_once: *o.pick(&[None, None, Some(2), Some(3)]),
+            guests: o.chance(70),
             requires,
             narrows: !requires,
         },
@@ -589,6 +642,8 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
             verb: verb.clone(),
             unit: unit.clone(),
             most: Some(400),
+            at_once: None,
+            guests: false,
             requires: true,
             narrows: false,
         },
@@ -605,9 +660,12 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
     ] {
         let ask = Ask {
             who: who.into(),
+            guest: false,
             verb: verb.clone(),
             amount: Some(("level".into(), unit.clone(), level)),
             at: FOUNDED + DAY,
+            everyone: Some(1),
+            ours: Some(1),
         };
         assert_eq!(
             model::decide(Some(&history), &case.lent, &ask),
@@ -616,5 +674,156 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
         );
         let (got, why) = door_verdict(&case, &record, &ask);
         assert_eq!(got, want, "the door for {who} at {level}: {why}");
+    }
+}
+
+/// Occupancy and guests, by hand: the lender lets 2 at once and welcomes guests only when it says so; the group agreed
+/// 1 of its own at once and no guests. Each count is the embedding's, with this use; one unsaid is never none.
+#[test]
+fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
+    let propose = |label: &str, at, term| Event::Propose {
+        label: label.into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        term,
+    };
+    let yes = |to: &str, at| Event::Answer {
+        label: format!("{to}/bo"),
+        to: to.into(),
+        by: "bo".into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes: true,
+        because: String::new(),
+    };
+    let limit = |at_once, no_guests| Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("films".into()),
+        members: None,
+        most: None,
+        at_once,
+        no_guests,
+    };
+    let history = |term| History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![
+            propose(
+                "room",
+                100,
+                Term::Procedure {
+                    scope: Some(ROOM.into()),
+                    rule: Rule::Majority,
+                },
+            ),
+            yes("room", 200),
+            propose("limit", 300, term),
+            yes("limit", 400),
+        ],
+    };
+    let lent = |guests| Lent {
+        lender: "ana".into(),
+        resource: "films".into(),
+        verb: "use".into(),
+        unit: String::new(),
+        most: None,
+        at_once: Some(2),
+        guests,
+        requires: false,
+        narrows: true,
+    };
+    let ask = |who: &str, guest, everyone, ours| Ask {
+        who: who.into(),
+        guest,
+        verb: "use".into(),
+        amount: None,
+        at: FOUNDED + DAY,
+        everyone,
+        ours,
+    };
+    use Verdict::*;
+    let cases = [
+        // The lender's 2 and the group's 1, each with this use.
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, Some(2), Some(1)),
+            Permit,
+        ),
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, Some(3), Some(1)),
+            Refuse,
+        ),
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, Some(2), Some(2)),
+            Refuse,
+        ),
+        // A count unsaid where a limit needs it: unknown, never none; a refusal still refuses.
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, None, Some(1)),
+            Unknown,
+        ),
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, Some(1), None),
+            Unknown,
+        ),
+        (
+            limit(Some(1), false),
+            true,
+            ask("bo", false, Some(3), None),
+            Refuse,
+        ),
+        // No limit of the group's: its count is never asked for.
+        (
+            limit(None, true),
+            true,
+            ask("bo", false, Some(1), None),
+            Permit,
+        ),
+        // Guests: the lender's welcome and the group's none.
+        (
+            limit(None, false),
+            true,
+            ask("jo", true, Some(1), Some(1)),
+            Permit,
+        ),
+        (
+            limit(None, false),
+            false,
+            ask("jo", true, Some(1), Some(1)),
+            Refuse,
+        ),
+        (
+            limit(None, true),
+            true,
+            ask("jo", true, Some(1), Some(1)),
+            Refuse,
+        ),
+    ];
+    for (i, (term, guests, ask, want)) in cases.into_iter().enumerate() {
+        let history = history(term);
+        let case = Case {
+            history: history.clone(),
+            lent: lent(guests),
+            asks: vec![],
+            held: true,
+        };
+        assert_eq!(
+            model::decide(Some(&history), &case.lent, &ask),
+            want,
+            "D, case {i}"
+        );
+        let (record, _) = write::record(&history);
+        let (got, why) = door_verdict(&case, &record, &ask);
+        assert_eq!(got, want, "the door, case {i}: {why}");
     }
 }

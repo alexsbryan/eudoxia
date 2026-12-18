@@ -4,6 +4,9 @@
 //! A group the lend requires starts from none and lets in what its approvals in force cover; a group that opted in to
 //! narrowing starts from all. Either is then narrowed by its limits in force on the thing. Which groups are on the
 //! path is the lend's own declaration, never the record's, and a group's undetermined answer is missing, never a yes.
+//!
+//! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges
+//! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 use super::{
     Command, Declared, GroupLayer, GroupState, Limit, Offer, Reason, Standing, ThingId, Value,
 };
@@ -26,15 +29,37 @@ pub struct Lend {
     pub narrows: BTreeSet<String>,
 }
 
-/// One exact command a person sends: who, by first key and by the key the door authenticated, its verb, and the
-/// amount its key states, if any.
+/// One exact command a person sends: who, by first key and by the key the door authenticated, whether as a member or
+/// a guest, its verb, the amount its key states, if any, and how many are using the thing with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sent {
     pub person: String,
     pub principal: k::Principal,
+    pub comes: Comes,
     pub verb: String,
     pub amount: Option<Stated>,
+    pub using: Using,
 }
+
+/// How the door let the sender in: as a member of the group the lend reaches, or as a guest, by their visit's key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Comes {
+    Member,
+    Guest,
+}
+
+/// How many people would be using the thing with this command, as the embedding counts its own open uses: everyone it
+/// is lent to, for the lender's `at_once`, and each group's own people, by group id, for that group's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Using {
+    pub everyone: Option<u32>,
+    pub ours: BTreeMap<String, u32>,
+}
+
+/// The kernel's key for the lender's count: no command's key is it, since theirs is always `name/unit`.
+const OCCUPANCY: &str = "occupancy";
 
 /// An amount a command's key states: its name, unit and value, never converted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,8 +103,9 @@ fn covers(c: &Command, lend: &Lend, sent: &Sent) -> bool {
 }
 
 /// One reading's answer: the approvals in force covering `sent` (when `required`), then the limits in force on the
-/// thing. An in-force setting for the thing that can't be read refuses, as [`super::check`] does.
-fn one(v: &super::View, lend: &Lend, sent: &Sent, required: bool) -> Answer {
+/// thing, the group's people at once last, so any refusal comes before a count unsaid. An in-force setting for the
+/// thing that can't be read refuses, as [`super::check`] does.
+fn one(v: &super::View, lend: &Lend, sent: &Sent, group: &str, required: bool) -> Answer {
     let thing = ThingId(lend.resource.clone());
     let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
     let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
@@ -110,6 +136,7 @@ fn one(v: &super::View, lend: &Lend, sent: &Sent, required: bool) -> Answer {
         .as_ref()
         .is_some_and(|m| !m.contains(&sent.person))
         || other.contains(&sent.verb)
+        || (met.no_guests && sent.comes == Comes::Guest)
     {
         return Answer::No;
     }
@@ -125,13 +152,24 @@ fn one(v: &super::View, lend: &Lend, sent: &Sent, required: bool) -> Answer {
     {
         return Answer::No;
     }
+    // The group's own people at once, with this use: a count the embedding left unsaid is unknown, never none.
+    if let Some(n) = met.at_once {
+        let Some(&c) = sent.using.ours.get(group) else {
+            return Answer::Unknown {
+                reason: Reason::Uncounted,
+            };
+        };
+        if c > u32::from(n.get()) {
+            return Answer::No;
+        }
+    }
     by.sort();
     Answer::Yes { by, most }
 }
 
 /// `state`'s answer to `sent` on `lend`: what every reading of its record answers, unknown where they differ or where
 /// something it rests on can't be known.
-pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, required: bool) -> Answer {
+pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str, required: bool) -> Answer {
     let thing = ThingId(lend.resource.clone());
     let shut = (state.unknown.iter())
         .filter(|u| (required && u.commands) || u.thing.as_ref().is_none_or(|t| *t == thing))
@@ -141,16 +179,17 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, required: bool) -> A
         return Answer::Unknown { reason };
     }
     let each: Vec<Answer> = (state.views.iter())
-        .map(|v| one(v, lend, sent, required))
+        .map(|v| one(v, lend, sent, group, required))
         .collect();
     let Some(first) = each.first() else {
         return Answer::Unknown {
             reason: Reason::Limit,
         };
     };
-    // Readings that let this command in, or all keep it out, answer alike, whichever terms each rests on.
-    let yes = |a: &Answer| matches!(a, Answer::Yes { .. });
-    if each.iter().any(|a| yes(a) != yes(first)) {
+    // Readings that all let this command in, all keep it out, or all can't count it answer alike, whichever terms each
+    // rests on; one keeping it out where another can't count it is unsure.
+    let kind = |a: &Answer| core::mem::discriminant(a);
+    if each.iter().any(|a| kind(a) != kind(first)) {
         return Answer::Unknown {
             reason: Reason::Unsure,
         };
@@ -242,6 +281,9 @@ pub fn door(
     let offer = serde_json::to_vec(&lend.offer).expect("an offer serializes");
     let src = source("lender", "sha256-offer", &Sha256::digest(&offer))?;
     let (offered, most) = match (lend.offer.ops.get(&sent.verb), &sent.amount) {
+        (_, _) if sent.comes == Comes::Guest && !lend.offer.guests => {
+            (k::FactState::Refused(k::Reason::NoGrant), None)
+        }
         (Some(Declared::Amount { unit, most }), Some(s)) if *unit == s.unit => {
             (k::FactState::Established, *most)
         }
@@ -249,12 +291,15 @@ pub fn door(
         _ => (k::FactState::Refused(k::Reason::NoGrant), None),
     };
     let lender = k::Owner::new("lender").map_err(|_| Unbuilt::Name("lender".into()))?;
-    let mut policies = vec![k::Policy::standing(
-        lender,
-        src.clone(),
-        scope(None, most),
-        None,
-    )];
+    let occupancy = id(OCCUPANCY)?;
+    let mut offering = scope(None, most);
+    // The lender's people at once, a kernel ceiling on the count stated: unstated, the kernel finds it missing.
+    if let Some(n) = lend.offer.at_once {
+        offering
+            .bounds
+            .insert(occupancy.clone(), i64::from(n.get()));
+    }
+    let mut policies = vec![k::Policy::standing(lender, src.clone(), offering, None)];
     let mut facts = vec![fact(&src, offered)];
     let mut answers = BTreeMap::new();
     for group in lend.requires.iter().chain(&lend.narrows) {
@@ -263,7 +308,7 @@ pub fn door(
         }
         let required = lend.requires.contains(group);
         let answer = match states.get(group) {
-            Some(state) => answer(state, lend, sent, required),
+            Some(state) => answer(state, lend, sent, group, required),
             None => Answer::Unknown {
                 reason: Reason::Incomplete,
             },
@@ -295,9 +340,12 @@ pub fn door(
     let profile = id("eudoxia-group-door-v1")?;
     let basis = k::Basis::interpreted(profile, at, policies, facts, vec![], recheck)
         .map_err(Unbuilt::Kernel)?;
-    let measured: BTreeMap<k::Id, i64> = (amount.into_iter())
+    let mut measured: BTreeMap<k::Id, i64> = (amount.into_iter())
         .zip(sent.amount.iter().map(|s| s.value))
         .collect();
+    if let Some(n) = sent.using.everyone {
+        measured.insert(occupancy, i64::from(n));
+    }
     let effect = k::Ingress::<k::Unclassified>::profile(
         k::Actor::Key {
             key: sent.principal,

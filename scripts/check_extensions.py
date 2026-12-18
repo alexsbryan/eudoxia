@@ -372,8 +372,17 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("a rule's author lifts it alone", fold, "            && decider.open(&puts, &fates, t, filed)\n", ""),
     ("the group left out of the Required set", door, "for group in lend.requires.iter().chain(&lend.narrows) {", "for group in states.keys() {"),
     ("arrival order changes a verdict", fold, "        put.sort_by(|x, y| (x.ts_unix, &x.id).cmp(&(y.ts_unix, &y.id)));\n", ""),
+    ("the lender's stated count of people at once ignored", door, "if let Some(n) = lend.offer.at_once {", "if let Some(n) = lend.offer.at_once.filter(|_| false) {"),
+    ("the lender's unstated count of people at once read as none", door, "if let Some(n) = sent.using.everyone {", "if let n = sent.using.everyone.unwrap_or(0) {"),
+    ("a group's stated count of its people at once ignored", door, "if c > u32::from(n.get()) {", "if false && c > u32::from(n.get()) {"),
+    ("a group's unstated count of its people at once read as none", door, "let Some(&c) = sent.using.ours.get(group) else {", "let Some(&c) = sent.using.ours.get(group).or(Some(&0)) else {"),
+    ("a guest let in where the lender welcomes none", door, "if sent.comes == Comes::Guest && !lend.offer.guests", "if false"),
+    ("a guest let in where the group agreed none", door, "|| (met.no_guests && sent.comes == Comes::Guest)", "|| false"),
     ("a change of procedure put by someone not in the group", fold, "if !holds(a, scope.as_ref(), a.ts_unix) {", "if false && !holds(a, scope.as_ref(), a.ts_unix) {"),
 ]]
+occupancy = "people_at_once_and_guests_are_judged_from_the_counts_stated"
+cases += [("group: by hand, a group's unstated count read as none", door, "let Some(&c) = sent.using.ours.get(group) else {", "let Some(&c) = sent.using.ours.get(group).or(Some(&0)) else {", "group_sweep", occupancy)]
+cases += [("group: by hand, a guest let in where the group agreed none", door, "|| (met.no_guests && sent.comes == Comes::Guest)", "|| false", "group_sweep", occupancy)]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 
 integration = sys.argv[1:] == ["--integration"]

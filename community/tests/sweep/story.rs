@@ -167,9 +167,15 @@ pub struct History {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
     pub who: String,
+    /// A guest, by their visit's key: no member of the group.
+    pub guest: bool,
     pub verb: String,
     pub amount: Option<(String, String, i64)>,
     pub at: i64,
+    /// How many people would be using the thing with this use, as the door counts them: everyone the lender lends it
+    /// to, and the group's own people. None where the door said no count.
+    pub everyone: Option<u32>,
+    pub ours: Option<u32>,
 }
 
 /// A lend as its lender declared it: the verb it offers in a unit up to its most, and whether the group is on its path:
@@ -181,6 +187,10 @@ pub struct Lent {
     pub verb: String,
     pub unit: String,
     pub most: Option<i64>,
+    /// At most this many people at once, counted over everyone it is lent to.
+    pub at_once: Option<u16>,
+    /// Whether guests may use it at all.
+    pub guests: bool,
     pub requires: bool,
     pub narrows: bool,
 }

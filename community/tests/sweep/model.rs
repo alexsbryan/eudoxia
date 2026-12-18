@@ -16,7 +16,10 @@
 //! - a command approval counts only as its lender's, in the words of its one form, from when it is put to the room;
 //! - a person's agent speaks as them, never as one more voter;
 //! - an entry not tied to one key by its own is read both ways: counted as whom it names, and set aside. Where the
-//!   two answer a use differently, the use can't be judged.
+//!   two answer a use differently, the use can't be judged;
+//! - a guest uses a thing only where its lender welcomes guests and no group on its path agreed none;
+//! - at most so many at once: the lender's counts everyone using it, a group's its own people, each with this use;
+//!   a count the door did not say can't be judged, never taken as none.
 use super::story::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -409,26 +412,39 @@ fn covers(cmd: &Cmd, lent: &Lent, ask: &Ask) -> bool {
         && cmd.people.contains(&key(&ask.who))
 }
 
-/// The group's say on `ask`, by one reading: let in, or not.
-fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> bool {
+/// At most `most` at once, by `count`: within, past it, or not counted.
+fn at_once(most: Option<u16>, count: Option<u32>) -> Verdict {
+    match (most, count) {
+        (None, _) => Verdict::Permit,
+        (Some(_), None) => Verdict::Unknown,
+        (Some(n), Some(c)) if c <= u32::from(n) => Verdict::Permit,
+        _ => Verdict::Refuse,
+    }
+}
+
+/// The group's say on `ask`, by one reading: let in, kept out, or not counted.
+fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
     let terms = r.in_force();
     let approved = terms.iter().any(|t| match t {
         Term::Command { cmd, .. } => covers(cmd, lent, ask),
         _ => false,
     });
     if required && !approved {
-        return false;
+        return Verdict::Refuse;
     }
     let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
     // An agreed limit that can't be read keeps everyone out: never followed in part.
     if (terms.iter()).any(|t| matches!(t, Term::Unreadable { thing, .. } if reaches(thing))) {
-        return false;
+        return Verdict::Refuse;
     }
+    let mut fewest: Option<u16> = None;
     for t in &terms {
         let Term::Limit {
             thing,
             members,
             most,
+            at_once,
+            no_guests,
             ..
         } = t
         else {
@@ -437,42 +453,51 @@ fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool) -> bool {
         if !reaches(thing) {
             continue;
         }
-        if members.as_ref().is_some_and(|m| !m.contains(&ask.who)) {
-            return false;
+        if members.as_ref().is_some_and(|m| !m.contains(&ask.who)) || (*no_guests && ask.guest) {
+            return Verdict::Refuse;
         }
         if let Some((verb, n, unit)) = most
             && *verb == ask.verb
         {
             match &ask.amount {
                 Some((_, u, v)) if u == unit && v <= n => {}
-                _ => return false,
+                _ => return Verdict::Refuse,
             }
         }
+        if let Some(n) = at_once {
+            fewest = Some(fewest.map_or(*n, |f| f.min(*n)));
+        }
     }
-    true
+    at_once(fewest, ask.ours)
 }
 
 /// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown.
 pub fn group(h: &History, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
-    let each: BTreeSet<bool> = (asides(h).iter())
+    let each: Vec<Verdict> = (asides(h).iter())
         .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required))
         .collect();
-    match (each.contains(&true), each.contains(&false)) {
-        (true, false) => Verdict::Permit,
-        (false, true) => Verdict::Refuse,
-        _ => Verdict::Unknown,
+    if each.iter().all(|v| *v == each[0]) {
+        each[0]
+    } else {
+        Verdict::Unknown
     }
 }
 
-/// The lender's answer: the verb it offers, in its unit, up to its most.
+/// The lender's answer: guests only if it welcomes them, the verb it offers, in its unit, up to its most, and no more
+/// people at once than it lets in.
 pub fn lender(lent: &Lent, ask: &Ask) -> Verdict {
     // No unit: the verb takes no amount.
     let ok = ask.verb == lent.verb
+        && (lent.guests || !ask.guest)
         && match &ask.amount {
             Some((_, u, v)) => *u == lent.unit && lent.most.is_none_or(|m| *v <= m),
             None => lent.unit.is_empty(),
         };
-    if ok { Verdict::Permit } else { Verdict::Refuse }
+    if ok {
+        at_once(lent.at_once, ask.everyone)
+    } else {
+        Verdict::Refuse
+    }
 }
 
 /// D: the use is permitted where every authority on the lend's path permits it; one refusal refuses; otherwise a

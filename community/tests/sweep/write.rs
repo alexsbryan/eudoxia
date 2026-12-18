@@ -7,7 +7,7 @@ use eudoxia as k;
 use eudoxia_community::group::{
     self, COMMANDS, Caution, Command, Declared, Entry, GroupState, Key, Learned, Limit, Offer,
     Record, Setting, Span, ThingId, Value,
-    door::{Lend, Sent, Stated},
+    door::{Comes, Lend, Sent, Stated, Using},
 };
 use serde_json::{Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -293,8 +293,8 @@ pub fn lend(l: &Lent) -> Lend {
         resource: l.resource.clone(),
         offer: Offer {
             thing: ThingId(l.resource.clone()),
-            at_once: None,
-            guests: false,
+            at_once: l.at_once.and_then(std::num::NonZeroU16::new),
+            guests: l.guests,
             ops,
         },
         requires: on(l.requires),
@@ -306,6 +306,11 @@ pub fn sent(a: &Ask) -> Sent {
     Sent {
         person: key(&a.who),
         principal: principal(&a.who),
+        comes: if a.guest { Comes::Guest } else { Comes::Member },
+        using: Using {
+            everyone: a.everyone,
+            ours: (a.ours.iter()).map(|n| (GROUP.to_string(), *n)).collect(),
+        },
         verb: a.verb.clone(),
         amount: (a.amount.as_ref()).map(|(name, unit, value)| Stated {
             name: name.clone(),

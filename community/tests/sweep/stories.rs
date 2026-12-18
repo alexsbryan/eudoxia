@@ -207,6 +207,8 @@ fn told(s: &Json) -> Told {
                 verb: "use".into(),
                 unit: String::new(),
                 most: None,
+                at_once: l["limit"].as_u64().map(|n| n as u16),
+                guests: l["guests"].as_bool().unwrap_or(true),
                 requires: false,
                 narrows: true,
             };
@@ -214,13 +216,17 @@ fn told(s: &Json) -> Told {
         })
         .collect();
     let asks = (s["requests"].as_array().unwrap().iter())
-        .filter(|r| r["guest"].as_bool() != Some(true))
         .map(|r| {
+            // A story says how many are using it through the house before this one: one house, so everyone too.
+            let with = r["using"].as_u64().map(|n| n as u32 + 1);
             let ask = Ask {
                 who: r["who"].as_str().unwrap().into(),
+                guest: r["guest"].as_bool() == Some(true),
                 verb: "use".into(),
                 amount: None,
                 at: now,
+                everyone: with,
+                ours: with,
             };
             (r["lend"].as_str().unwrap().to_string(), ask)
         })

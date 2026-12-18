@@ -689,7 +689,7 @@ fn a_command_waits_from_when_it_is_put_to_the_room() {
         key: None,
         lender: "ana-key".into(),
         names: vec![],
-        people: vec!["bo-key".into()],
+        people: ["bo-key".into()].into(),
         resource: "printer".into(),
         v: 1,
         verb: "print".into(),

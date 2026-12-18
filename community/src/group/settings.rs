@@ -66,7 +66,8 @@ pub enum Value {
 pub const COMMANDS: &str = "house.commands";
 
 /// One command a group approves: `people` (first keys) may send `verb` on `lender`'s `resource`, with its key's
-/// amount in range, or with none. Fields in byte order, so serde writes them sorted, as svrngs's pages do.
+/// amount in range, or with none. Fields in byte order, so serde writes them sorted, as svrngs's pages do; `people` a
+/// set, so one choice of people is one list, in byte order with none twice, and any other order is words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Command {
@@ -76,7 +77,7 @@ pub struct Command {
     /// Each of `people`'s name, as its lender gives it: words to read, never what decides.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<String>,
-    pub people: Vec<String>,
+    pub people: BTreeSet<String>,
     pub resource: String,
     /// Its form's version: a door follows 1 alone.
     pub v: u8,

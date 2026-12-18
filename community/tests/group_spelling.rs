@@ -107,7 +107,7 @@ fn values() -> Vec<Value> {
     out
 }
 
-/// Commands over small domains: a key or none and its edges, people in either order, names or none, versions.
+/// Commands over small domains: a key or none and its edges, no one, one or two people, names or none, versions.
 fn commands() -> Vec<Command> {
     let key = |min, max, name: &str| {
         Some(Key {
@@ -124,7 +124,7 @@ fn commands() -> Vec<Command> {
         key(-1, 1, "t"),
         key(0, 1, "u"),
     ];
-    let people = [vec![], vec!["p"], vec!["p", "q"], vec!["q", "p"]];
+    let people = [set(&[]), set(&["p"]), set(&["p", "q"])];
     let mut out = vec![];
     for k in &keys {
         for lender in ["a", "b"] {
@@ -135,7 +135,7 @@ fn commands() -> Vec<Command> {
                             key: k.clone(),
                             lender: lender.into(),
                             names: names.clone(),
-                            people: p.iter().map(|x| x.to_string()).collect(),
+                            people: p.iter().cloned().collect(),
                             resource: "r".into(),
                             v,
                             verb: "s".into(),
@@ -179,7 +179,7 @@ fn distinct_choices_give_distinct_bytes_and_reading_inverts_writing() {
         }
         assert_eq!(Setting::read(&text), Some(Ok(s.clone())), "{text}");
     }
-    assert_eq!(all.len(), 1932 + 160, "the domain is the one meant");
+    assert_eq!(all.len(), 1932 + 120, "the domain is the one meant");
 }
 
 /// Other spellings of `json` that a lenient reader would take for the same value: each object's keys reordered,
@@ -227,7 +227,34 @@ fn respellings(json: &str) -> Vec<String> {
     }
     // The same key twice.
     out.push(json.replacen("{\"value\":", "{\"value\":null,\"value\":", 1));
+    out.extend(reordered(json));
     out.retain(|s| s != json);
+    out
+}
+
+/// `json` with each set it holds (people, members, a job's operations, jobs together) in another order or with its
+/// first item twice: the same choice to a lenient reader. A command's names are words in people's order, not a set.
+fn reordered(json: &str) -> Vec<String> {
+    let mut out = vec![];
+    for field in ["\"people\":[", "\"members\":[", "\"may\":[", "\"jobs\":["] {
+        let Some(i) = json.find(field) else { continue };
+        let start = i + field.len() - 1;
+        let end = start + json[start..].find(']').unwrap() + 1;
+        let items: Vec<String> = serde_json::from_str(&json[start..end]).unwrap();
+        let mut variants = vec![];
+        if let Some(first) = items.first() {
+            let mut twice = items.clone();
+            twice.insert(0, first.clone());
+            variants.push(twice);
+        }
+        if items.len() > 1 {
+            variants.push(items.iter().rev().cloned().collect());
+        }
+        for v in variants {
+            let array = serde_json::to_string(&v).unwrap();
+            out.push(format!("{}{array}{}", &json[..start], &json[end..]));
+        }
+    }
     out
 }
 

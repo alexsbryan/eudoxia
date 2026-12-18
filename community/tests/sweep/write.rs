@@ -47,7 +47,7 @@ pub fn command(c: &Cmd) -> Command {
         }),
         lender: c.lender.clone(),
         names: vec![],
-        people: c.people.clone(),
+        people: c.people.iter().cloned().collect(),
         resource: c.resource.clone(),
         v: c.v,
         verb: c.verb.clone(),
@@ -66,6 +66,16 @@ fn text(t: &Term) -> String {
             match spelled {
                 Spelled::One => one,
                 Spelled::Other => one.replacen(':', ": ", 1),
+                Spelled::Reordered => {
+                    let mut people = cmd.people.clone();
+                    match people.len() {
+                        0 => unreachable!("no one to reorder"),
+                        1 => people.push(people[0].clone()),
+                        _ => people.reverse(),
+                    }
+                    let sorted = serde_json::to_string(&command(cmd).people).unwrap();
+                    one.replacen(&sorted, &serde_json::to_string(&people).unwrap(), 1)
+                }
             }
         }
         Term::Limit {

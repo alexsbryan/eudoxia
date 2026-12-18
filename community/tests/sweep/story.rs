@@ -56,6 +56,8 @@ pub struct Cmd {
 pub enum Spelled {
     One,
     Other,
+    /// Its people in another order, or its first one twice: the same people to a lenient reader.
+    Reordered,
 }
 
 /// What a proposal says.

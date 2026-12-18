@@ -75,7 +75,7 @@ fn writer(d: &mut Dice, by: &str, people: &[String]) -> Writer {
 }
 
 /// One generated case: a few people, how they decide, a room procedure (sometimes changed mid-vote), command
-/// approvals put to it (some late, some by another, some spelled otherwise), answers by all kinds of writers, take-backs,
+/// approvals put to it (some late, some by another, some spelled otherwise or reordered), answers by all kinds of writers, take-backs,
 /// withdrawals and limits; then asks across the whole span.
 fn generate(seed: u64, verb: &str, unit: &str) -> Case {
     let mut d = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
@@ -187,10 +187,10 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             people: whom,
             v: 1,
         };
-        let spelled = if d.chance(8) {
-            Spelled::Other
-        } else {
-            Spelled::One
+        let spelled = match d.below(100) {
+            0..=4 => Spelled::Other,
+            5..=11 if !cmd.people.is_empty() => Spelled::Reordered,
+            _ => Spelled::One,
         };
         events.push(Event::Propose {
             label: label.clone(),

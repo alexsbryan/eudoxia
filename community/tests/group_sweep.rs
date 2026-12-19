@@ -855,6 +855,129 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
     }
 }
 
+/// Who a threshold or consent counts is canon's rule: whoever belongs when they answer, yes or no alike, someone who
+/// joined after it was put included; an answer given before its writer belongs is none. Sweep seed 743 of 3,000 found
+/// it: Cy joined after Ana put "seats" and their no refused it under threshold 2/1, though Bo's yes came after.
+#[test]
+fn a_threshold_or_consent_counts_whoever_belongs_when_they_answer() {
+    let joins = FOUNDED + 2 * DAY;
+    let answer = |to: &str, by: &str, at, yes, because: &str| Event::Answer {
+        label: format!("{to}/{by}"),
+        to: to.into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes,
+        because: because.into(),
+    };
+    let seats = Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("films".into()),
+        members: None,
+        most: None,
+        at_once: Some(1),
+        no_guests: false,
+    };
+    // The room decides by `rule` (Ana and Bo, the two who belong, agree it), Ana puts "seats", then `said`.
+    let history = |rule, said: Vec<Event>| {
+        let mut events = vec![
+            Event::Propose {
+                label: "room".into(),
+                by: "ana".into(),
+                writer: Writer::Own,
+                at: FOUNDED + 100,
+                term: Term::Procedure {
+                    scope: Some(ROOM.into()),
+                    rule,
+                },
+            },
+            answer("room", "bo", 200, true, ""),
+            Event::Propose {
+                label: "seats".into(),
+                by: "ana".into(),
+                writer: Writer::Own,
+                at: FOUNDED + DAY,
+                term: seats.clone(),
+            },
+        ];
+        events.extend(said);
+        let mut people = ["ana", "bo", "cy"].map(person).to_vec();
+        people[2].joined = Some(joins);
+        History {
+            people,
+            founding: Rule::Majority,
+            events,
+        }
+    };
+    let after = 3 * DAY;
+    let threshold = |approve| Rule::Threshold { approve, block: 1 };
+    let cases = [
+        // Seed 743's shape: Cy's no, once they belong, refuses it; Bo's yes after it is too late.
+        (
+            history(
+                threshold(2),
+                vec![
+                    answer("seats", "cy", after, false, "Not now."),
+                    answer("seats", "bo", after + 100, true, ""),
+                ],
+            ),
+            false,
+        ),
+        // Cy's yes, once they belong, is the third that carries it.
+        (
+            history(
+                threshold(3),
+                vec![
+                    answer("seats", "bo", after, true, ""),
+                    answer("seats", "cy", after + 100, true, ""),
+                ],
+            ),
+            true,
+        ),
+        // Cy's yes given before they belong is none.
+        (
+            history(
+                threshold(3),
+                vec![
+                    answer("seats", "cy", DAY + 100, true, ""),
+                    answer("seats", "bo", after, true, ""),
+                ],
+            ),
+            false,
+        ),
+        // Under consent, Cy's reasoned no inside the wait, once they belong, refuses it.
+        (
+            history(
+                Rule::Consent { days: 2 },
+                vec![answer(
+                    "seats",
+                    "cy",
+                    joins - FOUNDED + 100,
+                    false,
+                    "Not now.",
+                )],
+            ),
+            false,
+        ),
+    ];
+    let at = FOUNDED + 5 * DAY;
+    for (i, (history, want)) in cases.into_iter().enumerate() {
+        assert_eq!(
+            model::standing(&history, at).get("seats"),
+            Some(&want),
+            "D, case {i}: {:?}",
+            model::fates(&history, at)
+        );
+        let (record, ids) = write::record(&history);
+        let state = write::state(&record, at);
+        let held = (state.views.first().into_iter())
+            .flat_map(|v| &v.settings)
+            .find(|h| h.act == ids["seats"])
+            .map(|h| h.standing == eudoxia_community::group::Standing::In);
+        assert_eq!(held, Some(want), "the fold, case {i}");
+    }
+}
+
 /// svrngs's choice, by hand: on Ana's lend, a limit Bo put binds at the group's door (a guest) and in its turns (the
 /// most one may ask) always, and shrinks what Ana offers the group's own members only on her yes (her own answer, her
 /// own proposal, or the kind handed on the lend's row), never on anyone else's. Each limit part it doesn't bind is said.

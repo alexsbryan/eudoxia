@@ -14,9 +14,9 @@ pub enum Rule {
     Majority,
     /// Every one of them; one no turns it down.
     Unanimous,
-    /// This many yeses carry it; this many noes turn it down.
+    /// This many yeses carry it; this many noes turn it down: of whoever belongs when they answer.
     Threshold { approve: usize, block: usize },
-    /// It holds after this many days unless one of them objects with a reason.
+    /// It holds after this many days unless someone who belongs when they answer objects with a reason.
     Consent { days: i64 },
 }
 

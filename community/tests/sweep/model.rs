@@ -4,9 +4,11 @@
 //! The meaning, as canon states it and the group's rules say it:
 //! - a proposal is decided under the procedure its scope had when it was put (one adopted before that moment);
 //!   a change of procedure is decided under the one in force for its scope, else the group's main one;
-//! - only someone who belongs puts a proposal; those who decide it are the people who belong when it is put, and its
-//!   proposer counts as a yes;
-//! - an answer counts from when it is given, if given after the proposal was put, until its writer takes it back;
+//! - only someone who belongs puts a proposal, and its proposer counts as a yes;
+//! - an answer counts from when it is given, if it comes after the proposal was put and its writer belongs then,
+//!   until its writer takes it back;
+//! - a majority or unanimous is a share of a whole: the people who belong when it is put. A threshold or consent has
+//!   no whole: it counts whoever belongs when they answer, yes or no alike, someone who joined after it was put too;
 //! - majority: more than half say yes; unanimous: all do, one reasoned no refuses; threshold: so many yeses carry
 //!   it, so many noes refuse it; consent: it holds once its days pass with no reasoned no;
 //!   majority and threshold count every no, unanimous and consent only one with a reason; a majority is refused
@@ -214,7 +216,8 @@ impl<'h> Reading<'h> {
             .map(|(_, r, _)| *r)
     }
 
-    /// Every answer to `label` that counts by `t`, latest per person: yes, a no with a reason, or one without.
+    /// Every answer to `label` that counts by `t`, latest per person: yes, a no with a reason, or one without. One given
+    /// by someone who doesn't belong then is none.
     fn says(&self, label: &str, filed: i64, t: i64) -> BTreeMap<String, Say> {
         let mut latest: BTreeMap<String, (i64, Say)> = BTreeMap::new();
         for (i, e) in self.h.events.iter().enumerate() {
@@ -240,6 +243,9 @@ impl<'h> Reading<'h> {
                 continue;
             }
             let (who, _) = whom(by, writer);
+            if !holders(self.h, *at).contains(&who) {
+                continue;
+            }
             let say = match (yes, because.is_empty()) {
                 (true, _) => Say::Yes,
                 (false, false) => Say::Objects,
@@ -282,8 +288,15 @@ impl<'h> Reading<'h> {
                     says.get(w).copied()
                 }
             };
+            // Whom it counts: a share, its whole; a threshold or consent, its proposer and whoever answered.
+            let counted: BTreeSet<&String> = match rule {
+                Rule::Majority | Rule::Unanimous => electorate.iter().collect(),
+                Rule::Threshold { .. } | Rule::Consent { .. } => {
+                    says.keys().chain([&p.by]).collect()
+                }
+            };
             let count = |want: &[Say]| {
-                (electorate.iter())
+                (counted.iter())
                     .filter(|w| say(w).is_some_and(|s| want.contains(&s)))
                     .count()
             };

@@ -855,11 +855,11 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
     }
 }
 
-/// svrngs's choice, by hand: on Ana's lend, a limit Bo put binds a guest at the group's door always, and shrinks what
-/// Ana offers the group's own members only on her yes (her own answer, her own proposal, or the kind handed on the
-/// lend's row), never on anyone else's. Each limit part it doesn't bind is said.
+/// svrngs's choice, by hand: on Ana's lend, a limit Bo put binds at the group's door (a guest) and in its turns (the
+/// most one may ask) always, and shrinks what Ana offers the group's own members only on her yes (her own answer, her
+/// own proposal, or the kind handed on the lend's row), never on anyone else's. Each limit part it doesn't bind is said.
 #[test]
-fn svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes() {
+fn svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes() {
     let propose = |label: &str, by: &str, at, term| Event::Propose {
         label: label.into(),
         by: by.into(),
@@ -932,6 +932,23 @@ fn svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes() {
         },
     };
     let one = limit(Some(1), false, None);
+    let turn = Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("films".into()),
+        members: None,
+        most: Some(("use".into(), 2, "hours".into())),
+        at_once: None,
+        no_guests: false,
+    };
+    // Asking for `n` hours, on Ana's lend of films by the hour: a lend with no unit takes no amount.
+    let asks = |who: &str, guest, n| Ask {
+        amount: Some(("length".into(), "hours".into(), n)),
+        ..ask(who, guest, &[])
+    };
+    let hours = Lent {
+        unit: "hours".into(),
+        ..lent.clone()
+    };
     use Verdict::*;
     let cases = [
         // At once for members: Cy's yes carries it, and it isn't Ana's; Ana's own no; Ana's yes; handed on the row.
@@ -983,8 +1000,20 @@ fn svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes() {
             ask("cy", false, &[]),
             Refuse,
         ),
+        // The most one may ask: the group's turns, binding member and guest alike, without Ana's yes.
+        (
+            history("bo", turn.clone(), &[("cy", true)]),
+            asks("cy", false, 3),
+            Refuse,
+        ),
+        (
+            history("bo", turn.clone(), &[("cy", true)]),
+            asks("jo", true, 3),
+            Refuse,
+        ),
     ];
     for (i, (history, ask, want)) in cases.into_iter().enumerate() {
+        let lent = if ask.amount.is_some() { &hours } else { &lent };
         let case = Case {
             history: history.clone(),
             lent: lent.clone(),
@@ -992,14 +1021,14 @@ fn svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes() {
             held: true,
         };
         assert_eq!(
-            model::decide(Some(&history), &lent, &ask),
+            model::decide(Some(&history), lent, &ask),
             want,
             "D, case {i}"
         );
         let (record, ids) = write::record(&history);
         let (got, why, unbound) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
-        let said: BTreeSet<_> = (model::unbound(&history, &lent, &ask).into_iter())
+        let said: BTreeSet<_> = (model::unbound(&history, lent, &ask).into_iter())
             .map(|(label, k)| (ids[&label].clone(), k.map(write::kind)))
             .collect();
         assert_eq!(unbound, said, "what isn't bound, case {i}");

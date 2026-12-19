@@ -403,11 +403,12 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("a group whose binding is unsaid read as binding none", door, "    let Some(binds) = sent.binds.get(group) else {", "    let none = Binds::default();\n    let Some(binds) = sent.binds.get(group).or(Some(&none)) else {"),
     ("a limit part passed but not bound left unsaid", door, ".filter(|k| !binds.binds(&h.act, *k))", ".filter(|_| false)"),
 ]]
-chosen = "svrngs_binds_a_groups_door_always_and_a_shrink_only_on_the_lenders_yes"
+chosen = "svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
     ("a group shrinks a member's offer without their yes", "    if comes == Comes::Guest {\n", "    if true {\n"),
     ("the lender's yes ignored", "        .filter(yes)\n", "        .filter(|_| false)\n"),
-    ("a door setting dropped for guests", "[Kind::NoGuests].into()", "BTreeSet::new()"),
+    ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
+    ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
     ("someone else's assent counted as the lender's", ".filter(|a| a.by.as_ref() == lender)", ".filter(|_| true)"),
 ]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]

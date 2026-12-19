@@ -24,10 +24,10 @@
 //!   names; a limit that can't be read has no kind, so it binds wherever any kind does. Told nothing, the group's
 //!   say can't be judged;
 //! - svrngs's choice, one way of telling it: a group's door and turns bind always (no guests; how many at once,
-//!   when a guest asks). What makes the lender's offer smaller for the group's own members (at once for members,
-//!   only these members, a most) binds only on the lender's yes: that kind handed to the group on the lend's row,
-//!   or their own yes to that limit, tied to their own key: they put it, or their latest answer to it, given after it
-//!   was put and by the moment asked and not taken back, is yes. Anyone else's yes is not theirs.
+//!   when a guest asks; the most one asking may ask). What makes the lender's offer smaller for the group's own
+//!   members (at once for members, only these members) binds only on the lender's yes: that kind handed to the group
+//!   on the lend's row, or their own yes to that limit, tied to their own key: they put it, or their latest answer to
+//!   it, given after it was put and by the moment asked and not taken back, is yes. Anyone else's yes is not theirs.
 use super::story::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -446,7 +446,7 @@ pub fn bound(h: &History, lent: &Lent, ask: &Ask) -> Option<Bound> {
         Binds::Unsaid => None,
         Binds::Stated { kinds, labels } => Some((kinds.clone(), labels.clone())),
         Binds::Svrngs { handed } => {
-            let mut kinds: BTreeSet<Kind> = [Kind::NoGuests].into();
+            let mut kinds: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
             if ask.guest {
                 kinds.insert(Kind::AtOnce);
             }

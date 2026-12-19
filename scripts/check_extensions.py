@@ -258,7 +258,7 @@ cases += [(f"story: {label}", name, needle, replacement, "scenarios", test) for 
 record = "community/src/group/record.rs"
 read_back = "a_groups_record_reads_as_svrngs_read_it"
 moved = [
-    ("a founder's say begins with the house, not when they began", 'let at = s.joined.unwrap_or(FOUNDED_AT);', 'let at = s.joined.unwrap_or(0);'),
+    ("a founder's say begins with the house, not when they began", 'let span = (s.joined.unwrap_or(FOUNDED_AT), s.left);', 'let span = (s.joined.unwrap_or(0), s.left);'),
     ('a leaver keeps their say', '        acts.extend(left);\n', '        drop(left);\n'),
     ("an entry for a name two people had counted as the first's", '(one, None) => Ok(one),', '(one, _) => Ok(one),'),
     ('an entry dated before the house counted', 'if e.ts_unix <= FOUNDED_AT {', 'if false && e.ts_unix <= FOUNDED_AT {'),

@@ -403,7 +403,14 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("a limit part the embedding leaves unbound applied", door, "|k| self.kinds.contains(&k))", "|_| true)"),
     ("a limit the embedding binds by its act dropped", door, "self.acts.contains(act) || ", ""),
     ("a group whose binding is unsaid read as binding none", door, "    let Some(binds) = sent.binds.get(group) else {", "    let none = Binds::default();\n    let Some(binds) = sent.binds.get(group).or(Some(&none)) else {"),
-    ("a limit part passed but not bound left unsaid", door, ".filter(|k| !binds.binds(&h.act, *k))", ".filter(|_| false)"),
+    ("a limit part passed but not bound left unsaid", door, ".filter(|(_, bound)| !bound)", ".filter(|_| false)"),
+]]
+# Every setting in force on the thing is bound or said: jobs, seats and together the door never enforces.
+said = "every_setting_in_force_is_bound_or_said"
+cases += [(f"group: {label}", door, needle, replacement, "group_sweep", said) for label, needle, replacement in [
+    ("a job in force dropped from the report", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![],"),
+    ("a job the layer names taken as bound, unenforced", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![(Part::Job, binds.binds(&h.act, None))],"),
+    ("a seat said on every thing, not its job's", "Some(Value::Seat(s)) => job(&s.job),", "Some(Value::Seat(_)) => None,"),
 ]]
 chosen = "svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [

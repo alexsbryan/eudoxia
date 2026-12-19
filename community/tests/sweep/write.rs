@@ -312,6 +312,11 @@ pub fn kind(k: Kind) -> door::Kind {
     }
 }
 
+/// The part the door tells apart, for a limit's kind, or none for a limit that can't be read.
+pub fn part(k: Option<Kind>) -> door::Part {
+    k.map_or(door::Part::Unreadable, |k| kind(k).into())
+}
+
 /// What the door is told the group's layer binds on `a`: as stated, its labels by `ids`, or svrngs's choice read from
 /// `record` at its moment.
 pub fn binds(

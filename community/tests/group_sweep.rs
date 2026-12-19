@@ -449,7 +449,7 @@ fn door_verdict(
     case: &Case,
     (record, ids): (&eudoxia_community::group::Record, &BTreeMap<String, String>),
     ask: &Ask,
-) -> (Verdict, String, BTreeSet<(String, Option<door::Kind>)>) {
+) -> (Verdict, String, BTreeSet<(String, door::Part)>) {
     let bytes = serde_json::to_vec(record).unwrap();
     let mut records = BTreeMap::new();
     if case.held {
@@ -474,7 +474,7 @@ fn door_verdict(
         "{ask:?} replays as decided"
     );
     REPLAYED.with(|r| *r.borrow_mut().entry(format!("{decided:?}")).or_default() += 1);
-    let unbound = (unbound.into_iter()).map(|u| (u.act, u.kind)).collect();
+    let unbound = (unbound.into_iter()).map(|u| (u.act, u.part)).collect();
     (verdict(&decided), format!("{answers:?}"), unbound)
 }
 
@@ -490,9 +490,9 @@ fn differences(
         let want = model::decide(held, &case.lent, ask);
         let (got, why, unbound) = door_verdict(case, (record, ids), ask);
         // Every part in force the layer doesn't bind is said, as the model reads what it doesn't bind.
-        let unsaid: BTreeSet<(String, Option<door::Kind>)> = (held.into_iter())
+        let unsaid: BTreeSet<(String, door::Part)> = (held.into_iter())
             .flat_map(|h| model::unbound(h, &case.lent, ask))
-            .map(|(label, k)| (ids[&label].clone(), k.map(write::kind)))
+            .map(|(label, k)| (ids[&label].clone(), write::part(k)))
             .collect();
         if unbound != unsaid {
             out.push(format!(
@@ -867,6 +867,111 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
     }
 }
 
+/// Every setting in force on the thing is either bound or said unbound: a job, a seat (by its job's thing) and a
+/// together, which the door never enforces, are said whatever the layer binds; a limit's parts as the layer binds them.
+/// One on another thing is neither.
+#[test]
+fn every_setting_in_force_is_bound_or_said() {
+    use eudoxia_community::group::{Held, Job, Limit, Seat, Standing, ThingId, Together, Value};
+    let history = History {
+        people: ["ana", "bo"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![],
+    };
+    let (record, _) = write::record(&history);
+    let mut state = write::state(&record, FOUNDED + DAY);
+    let films = || Some(ThingId("films".into()));
+    let job = |thing| Job {
+        thing,
+        name: "projectionist".into(),
+        may: ["use".to_string()].into(),
+        starts: Default::default(),
+        takes: Default::default(),
+    };
+    let held = |act: &str, value| Held {
+        act: act.into(),
+        thing: Value::thing(&value).cloned(),
+        value: Some(value),
+        standing: Standing::In,
+        accepted: None,
+    };
+    let seat = |of: &str| Seat {
+        job: of.into(),
+        member: write::key("bo"),
+    };
+    let limit = Limit {
+        thing: films(),
+        at_once: std::num::NonZeroU16::new(1),
+        no_guests: true,
+        members: None,
+        most: Default::default(),
+    };
+    state.views = vec![eudoxia_community::group::View {
+        settings: vec![
+            held("job", Value::Job(job(films()))),
+            held("seat", Value::Seat(seat("job"))),
+            held(
+                "together",
+                Value::Together(Together {
+                    thing: None,
+                    op: "use".into(),
+                    jobs: ["job".to_string()].into(),
+                }),
+            ),
+            held("limit", Value::Limit(limit)),
+            // On another thing: neither bound nor said.
+            held("lamp job", Value::Job(job(Some(ThingId("lamp".into()))))),
+            held("lamp seat", Value::Seat(seat("lamp job"))),
+        ],
+    }];
+    let lent = Lent {
+        lender: "ana".into(),
+        resource: "films".into(),
+        verb: "use".into(),
+        unit: String::new(),
+        most: None,
+        at_once: None,
+        guests: true,
+        requires: false,
+        narrows: true,
+    };
+    let ask = Ask {
+        who: "bo".into(),
+        guest: false,
+        verb: "use".into(),
+        amount: None,
+        at: FOUNDED + DAY,
+        everyone: Some(1),
+        ours: Some(1),
+        binds: Binds::Unsaid,
+    };
+    // The layer binds no guests: at once is said, and every job, seat and together, though it binds them by act.
+    let binds = door::Binds {
+        kinds: [door::Kind::NoGuests].into(),
+        acts: ["job", "seat", "together"].map(String::from).into(),
+    };
+    let states = [(write::GROUP.to_string(), state)].into();
+    let d = door::door(
+        &write::lend(&lent),
+        &states,
+        &write::sent(&ask, Some(binds)),
+        ask.at,
+    )
+    .unwrap();
+    let said: BTreeSet<(&str, door::Part)> = (d.unbound.iter())
+        .map(|u| (u.act.as_str(), u.part))
+        .collect();
+    use door::Part;
+    let want: BTreeSet<(&str, Part)> = [
+        ("job", Part::Job),
+        ("seat", Part::Seat),
+        ("together", Part::Together),
+        ("limit", Part::AtOnce),
+    ]
+    .into();
+    assert_eq!(said, want);
+}
+
 /// Who a threshold or consent counts is canon's rule: whoever belongs when they answer, yes or no alike, someone who
 /// joined after it was put included; an answer given before its writer belongs is none. Sweep seed 743 of 3,000 found
 /// it: Cy joined after Ana put "seats" and their no refused it under threshold 2/1, though Bo's yes came after.
@@ -1164,7 +1269,7 @@ fn svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_
         let (got, why, unbound) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
         let said: BTreeSet<_> = (model::unbound(&history, lent, &ask).into_iter())
-            .map(|(label, k)| (ids[&label].clone(), k.map(write::kind)))
+            .map(|(label, k)| (ids[&label].clone(), write::part(k)))
             .collect();
         assert_eq!(unbound, said, "what isn't bound, case {i}");
         assert_eq!(unbound.is_empty(), want == Refuse, "case {i}: {unbound:?}");

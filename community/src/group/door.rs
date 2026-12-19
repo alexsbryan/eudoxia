@@ -9,8 +9,9 @@
 //! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 //!
 //! Which of a group's limits its layer binds is the embedding's to say, per group, with each command ([`Binds`]):
-//! this holds no view of whose say a limit is. A limit in force that its layer doesn't bind is said ([`Unbound`]),
-//! never enforced, and a group whose binding is unsaid is unknown, never all or none.
+//! this holds no view of whose say a limit is. A setting in force that its layer doesn't bind is said ([`Unbound`]),
+//! never enforced, and a group whose binding is unsaid is unknown, never all or none. Jobs, seats and together the door
+//! never enforces, so each in force on the thing is said, whatever the layer binds.
 use super::{
     Command, Declared, GroupLayer, GroupState, Limit, Offer, Reason, Standing, ThingId, Value,
 };
@@ -88,42 +89,88 @@ impl Binds {
     }
 }
 
-/// A part of a limit a group has in force on the thing, in some reading of its record, that its layer doesn't bind on
-/// this command: passed, said, never enforced here. `kind` none: a limit that can't be read.
+/// Each part of a setting the door tells apart: a limit's parts by [`Kind`], a limit that can't be read, and the
+/// settings it never enforces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    AtOnce,
+    NoGuests,
+    Members,
+    Most,
+    Unreadable,
+    Job,
+    Seat,
+    Together,
+}
+
+impl From<Kind> for Part {
+    fn from(k: Kind) -> Self {
+        match k {
+            Kind::AtOnce => Part::AtOnce,
+            Kind::NoGuests => Part::NoGuests,
+            Kind::Members => Part::Members,
+            Kind::Most => Part::Most,
+        }
+    }
+}
+
+/// A part of a setting a group has in force on the thing, in some reading of its record, that its layer doesn't bind
+/// on this command: passed, said, never enforced here.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Unbound {
     pub group: String,
     pub act: String,
-    pub kind: Option<Kind>,
+    pub part: Part,
 }
 
-/// Each part of a limit `state` has in force on `lend`'s thing that `binds` leaves unbound.
+/// Each part of a setting `state` has in force on `lend`'s thing that `binds` leaves unbound: a limit's parts it
+/// doesn't bind, and every job, seat (by its job's thing) and together, which the door never enforces. An approval is
+/// read wherever the group is required, and lets in nothing more where it only narrows, so it is never passed.
 fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTreeSet<Unbound> {
     let thing = ThingId(lend.resource.clone());
     let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
     let mut out = BTreeSet::new();
-    let held = (state.views.iter()).flat_map(|v| v.settings.iter());
-    for h in held.filter(|h| h.standing == Standing::In && sets(h.thing.as_ref())) {
-        let parts = match &h.value {
-            None => vec![None],
-            Some(Value::Limit(l)) => [
-                (l.at_once.is_some(), Kind::AtOnce),
-                (l.no_guests, Kind::NoGuests),
-                (l.members.is_some(), Kind::Members),
-                (!l.most.is_empty(), Kind::Most),
-            ]
-            .into_iter()
-            .filter_map(|(set, k)| set.then_some(Some(k)))
-            .collect(),
-            Some(_) => vec![],
+    for v in &state.views {
+        // A seat sets its job's thing; a job this reading doesn't hold names none, so every thing.
+        let job = |id: &str| {
+            (v.settings.iter())
+                .find(|h| h.act == id)
+                .and_then(|h| h.thing.as_ref())
         };
-        for kind in parts.into_iter().filter(|k| !binds.binds(&h.act, *k)) {
-            let act = h.act.clone();
-            out.insert(Unbound {
-                group: group.into(),
-                act,
-                kind,
-            });
+        let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
+        for h in held {
+            let at = match &h.value {
+                Some(Value::Seat(s)) => job(&s.job),
+                _ => h.thing.as_ref(),
+            };
+            if !sets(at) {
+                continue;
+            }
+            let parts: Vec<(Part, bool)> = match &h.value {
+                None => vec![(Part::Unreadable, binds.binds(&h.act, None))],
+                Some(Value::Limit(l)) => [
+                    (l.at_once.is_some(), Kind::AtOnce),
+                    (l.no_guests, Kind::NoGuests),
+                    (l.members.is_some(), Kind::Members),
+                    (!l.most.is_empty(), Kind::Most),
+                ]
+                .into_iter()
+                .filter(|(set, _)| *set)
+                .map(|(_, k)| (k.into(), binds.binds(&h.act, Some(k))))
+                .collect(),
+                Some(Value::Job(_)) => vec![(Part::Job, false)],
+                Some(Value::Seat(_)) => vec![(Part::Seat, false)],
+                Some(Value::Together(_)) => vec![(Part::Together, false)],
+                Some(Value::Command(_)) => vec![],
+            };
+            for (part, _) in parts.into_iter().filter(|(_, bound)| !bound) {
+                out.insert(Unbound {
+                    group: group.into(),
+                    act: h.act.clone(),
+                    part,
+                });
+            }
         }
     }
     out

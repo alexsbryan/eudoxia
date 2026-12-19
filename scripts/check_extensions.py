@@ -433,6 +433,13 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("a setting outside the house read as one by someone not holding it", fold, "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::OutsideHouse),", "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::NotHolder),"),
     ("a setting outside the house on the thing left unsaid", door, "_ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],", "_ if h.standing == Standing::Outside => vec![],"),
 ]]
+# Each person counts once, by their latest word, as canon counts: the model's proposer is a yes only until their own
+# later word, by hand and in the sweep, whose generator makes people speak twice.
+model = "community/tests/sweep/model.rs"
+held_yes = ("(says.get(w).copied()).or_else(|| (*w == p.by).then_some(Say::Yes))",
+            "((*w == p.by).then_some(Say::Yes)).or_else(|| says.get(w).copied())")
+cases += [(f"group: the model holds a proposer a yes whatever they say after ({how})", model, *held_yes, "group_sweep", test)
+          for how, test in [("by hand", "each_person_counts_once_by_their_latest_word"), ("swept", swept)]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 
 integration = sys.argv[1:] == ["--integration"]

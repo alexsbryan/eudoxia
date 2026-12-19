@@ -81,7 +81,7 @@ fn writer(d: &mut Dice, by: &str, people: &[String]) -> Writer {
 
 /// One generated case: a few people, how they decide, a room procedure (sometimes changed mid-vote), command
 /// approvals put to it (some late, some by another, some spelled otherwise or reordered), answers by all kinds of writers, take-backs,
-/// withdrawals and limits; then asks across the whole span.
+/// second words (a proposer's own too), withdrawals and limits; then asks across the whole span.
 fn generate(seed: u64, verb: &str, unit: &str) -> Case {
     let mut d = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     // Occupancy and guests draw from their own stream, so the histories the sweep has always made stay as they were.
@@ -119,7 +119,7 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
                    events: &mut Vec<Event>,
                    to: &str,
                    tick: &mut dyn FnMut(&mut Dice) -> i64| {
-        // Its proposer is a yes already: they never answer it.
+        // Its proposer is a yes already: they never answer it here; a later word of theirs comes from its own stream.
         let by = events
             .iter()
             .rev()
@@ -139,7 +139,7 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
                 label: label.clone(),
                 to: to.into(),
                 by: who.clone(),
-                // Never said for its proposer: what their own no to it means is not modelled.
+                // Never said for its proposer here, so the histories this stream makes stay as they were.
                 writer: match writer(d, who, &names) {
                     Writer::For(n) if Some(&n) == by.as_ref() => Writer::Own,
                     w => w,
@@ -377,6 +377,64 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             at: FOUNDED + HOUR + x.below((end - FOUNDED - DAY) as u64) as i64,
         });
     }
+    // Someone speaks again on what they answered, or a proposer on their own, from a stream of its own: the same word,
+    // yes then no, no then yes. A threshold sometimes takes two noes, so a second no from one person can show.
+    let mut w = Dice(seed.wrapping_mul(0x94D0_49BB_1331_11EB) | 1);
+    for e in &mut events {
+        if let Event::Propose {
+            term: Term::Procedure { rule, .. },
+            ..
+        } = e
+            && let Rule::Threshold { block, .. } = rule
+            && w.chance(40)
+        {
+            *block = 2;
+        }
+    }
+    let mut again = vec![];
+    for e in &events {
+        let (to, by, writer, at, said) = match e {
+            Event::Answer {
+                to,
+                by,
+                writer,
+                at,
+                yes,
+                ..
+            } if w.chance(20) => (to.clone(), by.clone(), writer.clone(), *at, Some(*yes)),
+            Event::Propose { label, by, at, .. } | Event::Withdraw { label, by, at, .. }
+                if w.chance(12) =>
+            {
+                (label.clone(), by.clone(), e.writer(), *at, None)
+            }
+            _ => continue,
+        };
+        // A proposer's word is a no: their yes is already said. Otherwise the same word half the time.
+        let yes = said.is_some_and(|y| if w.chance(50) { y } else { !y });
+        let label = format!("{to}/{by}/again{}", again.len());
+        let at = at + 1 + w.below(2 * DAY as u64) as i64;
+        again.push(Event::Answer {
+            label: label.clone(),
+            to,
+            by: by.clone(),
+            writer,
+            at,
+            yes,
+            because: if yes || w.chance(70) {
+                "Changed my mind.".into()
+            } else {
+                String::new()
+            },
+        });
+        if w.chance(8) {
+            again.push(Event::TakeBack {
+                answer: label,
+                by,
+                at: at + 1 + w.below(DAY as u64) as i64,
+            });
+        }
+    }
+    events.extend(again);
     // What the group's layer binds on each ask, from a stream of its own: every part, svrngs's choice with what the
     // lender handed, any kinds and limits, or nothing said.
     let mut b = Dice(seed.wrapping_mul(0xC2B2_AE3D_27D4_EB4F) | 1);
@@ -1155,6 +1213,138 @@ fn a_threshold_or_consent_counts_whoever_belongs_when_they_answer() {
     ];
     let at = FOUNDED + 5 * DAY;
     for (i, (history, want)) in cases.into_iter().enumerate() {
+        assert_eq!(
+            model::standing(&history, at).get("seats"),
+            Some(&want),
+            "D, case {i}: {:?}",
+            model::fates(&history, at)
+        );
+        let (record, ids) = write::record(&history);
+        let state = write::state(&record, at);
+        let held = (state.views.first().into_iter())
+            .flat_map(|v| &v.settings)
+            .find(|h| h.act == ids["seats"])
+            .map(|h| h.standing == eudoxia_community::group::Standing::In);
+        assert_eq!(held, Some(want), "the fold, case {i}");
+    }
+}
+
+/// Each person counts once, by their latest word, as canon counts: a second no is not a second, a no takes back a yes
+/// (the proposer's own included), a yes takes back a no; and first word wins, so a no after it carried changes nothing.
+#[test]
+fn each_person_counts_once_by_their_latest_word() {
+    let answer = |by: &str, at, yes| Event::Answer {
+        label: format!("seats/{by}/{at}"),
+        to: "seats".into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + DAY + at,
+        yes,
+        because: if yes {
+            String::new()
+        } else {
+            "Not now.".into()
+        },
+    };
+    let seats = Term::Limit {
+        scope: ROOM.into(),
+        thing: Some("films".into()),
+        members: None,
+        most: None,
+        at_once: Some(1),
+        no_guests: false,
+    };
+    // The room decides by threshold `approve`/2 (Ana, Bo and Cy agree it), Ana puts "seats", then `said`.
+    let history = |approve, said: Vec<Event>| {
+        let yes = |by: &str, at| Event::Answer {
+            label: format!("room/{by}"),
+            to: "room".into(),
+            by: by.into(),
+            writer: Writer::Own,
+            at: FOUNDED + at,
+            yes: true,
+            because: String::new(),
+        };
+        let mut events = vec![
+            Event::Propose {
+                label: "room".into(),
+                by: "ana".into(),
+                writer: Writer::Own,
+                at: FOUNDED + 100,
+                term: Term::Procedure {
+                    scope: Some(ROOM.into()),
+                    rule: Rule::Threshold { approve, block: 2 },
+                },
+            },
+            yes("bo", 200),
+            yes("cy", 300),
+            Event::Propose {
+                label: "seats".into(),
+                by: "ana".into(),
+                writer: Writer::Own,
+                at: FOUNDED + DAY,
+                term: seats.clone(),
+            },
+        ];
+        events.extend(said);
+        History {
+            people: ["ana", "bo", "cy", "dee"].map(person).to_vec(),
+            founding: Rule::Majority,
+            events,
+        }
+    };
+    let cases = [
+        // Bo's second no is still one no, so Cy's yes carries it with Ana's.
+        (
+            2,
+            vec![
+                answer("bo", 100, false),
+                answer("bo", 200, false),
+                answer("cy", 300, true),
+            ],
+            true,
+        ),
+        // Bo's no takes back their yes, so Cy's makes two of the three needed.
+        (
+            3,
+            vec![
+                answer("bo", 100, true),
+                answer("bo", 200, false),
+                answer("cy", 300, true),
+            ],
+            false,
+        ),
+        // Bo's yes takes back their no, so Cy's no is one, and Dee's yes is the third.
+        (
+            3,
+            vec![
+                answer("bo", 100, false),
+                answer("bo", 200, true),
+                answer("cy", 300, false),
+                answer("dee", 400, true),
+            ],
+            true,
+        ),
+        // Ana's own no takes back the yes her proposal was, so Bo's is the only one.
+        (
+            2,
+            vec![answer("ana", 100, false), answer("bo", 200, true)],
+            false,
+        ),
+        // First word wins: carried at Bo's yes, it stays carried though Bo and Cy say no after.
+        (
+            2,
+            vec![
+                answer("bo", 100, true),
+                answer("bo", 200, false),
+                answer("cy", 300, false),
+            ],
+            true,
+        ),
+    ];
+    let at = FOUNDED + 3 * DAY;
+    for (i, (approve, said, want)) in cases.into_iter().enumerate() {
+        let history = history(approve, said);
         assert_eq!(
             model::standing(&history, at).get("seats"),
             Some(&want),

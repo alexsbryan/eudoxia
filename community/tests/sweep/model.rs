@@ -7,6 +7,8 @@
 //! - only someone who belongs puts a proposal, and its proposer counts as a yes;
 //! - an answer counts from when it is given, if it comes after the proposal was put and its writer belongs then,
 //!   until its writer takes it back;
+//! - each person counts once, by their latest word: a no takes back their yes, the proposer's own included, a yes
+//!   takes back their no, and the same word again is still one;
 //! - a majority or unanimous is a share of a whole: the people who belong when it is put. A threshold or consent has
 //!   no whole: it counts whoever belongs when they answer, yes or no alike, someone who joined after it was put too;
 //! - majority: more than half say yes; unanimous: all do, one reasoned no refuses; threshold: so many yeses carry
@@ -293,14 +295,9 @@ impl<'h> Reading<'h> {
             .filter(|m| p.filed <= *m && *m <= self.at)
         {
             let says = self.says(&p.label, p.filed, m);
-            // Its proposer is a yes, whatever is said for them.
-            let say = |w: &String| {
-                if *w == p.by {
-                    Some(Say::Yes)
-                } else {
-                    says.get(w).copied()
-                }
-            };
+            // Its proposer is a yes until they say otherwise: their own later word replaces it, as anyone's does.
+            let say =
+                |w: &String| (says.get(w).copied()).or_else(|| (*w == p.by).then_some(Say::Yes));
             // Whom it counts: a share, its whole; a threshold or consent, its proposer and whoever answered.
             let counted: BTreeSet<&String> = match rule {
                 Rule::Majority | Rule::Unanimous => electorate.iter().collect(),

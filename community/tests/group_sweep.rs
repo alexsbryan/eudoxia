@@ -93,6 +93,18 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
     if d.chance(25) {
         people[n - 1].joined = Some(FOUNDED + 2 * DAY + 30 * 60);
     }
+    // Someone leaves and joins again with the same key in the same second, from a stream of its own: canon orders acts
+    // in one second by ids made from keys, so this is where a fold leaning on that order shows.
+    let mut m = Dice(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1);
+    if m.chance(30) {
+        let i = m.below(n as u64) as usize;
+        let at = people[i].joined.unwrap_or(FOUNDED) + 1 + m.below(3 * DAY as u64) as i64;
+        people[i].left = Some(at);
+        people.push(Person {
+            joined: Some(at),
+            ..person(&names[i])
+        });
+    }
     let lender = d.pick(&names).clone();
     let t = std::cell::Cell::new(FOUNDED + HOUR);
     let mut tick = |d: &mut Dice| {

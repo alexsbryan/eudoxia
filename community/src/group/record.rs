@@ -285,13 +285,16 @@ fn speaker<'a>(e: &'a Entry, spans: &'a [Span]) -> Result<&'a str, Uncounted> {
 }
 
 /// The one person named `named` who had joined by `ts`: none, or several as an error; the one place both readers ask.
+/// A person is their key: one who left and joined again is one, however many spans say so.
 fn joined_one<'a>(named: &str, ts: i64, spans: &'a [Span]) -> Result<Option<&'a str>, Uncounted> {
     let joined = |s: &&Span| s.joined.unwrap_or(FOUNDED_AT) <= ts;
-    let mut keys = spans
+    let keys: BTreeSet<&str> = spans
         .iter()
         .filter(|s| name(s) == named)
         .filter(joined)
-        .map(key);
+        .map(key)
+        .collect();
+    let mut keys = keys.into_iter();
     match (keys.next(), keys.next()) {
         (one, None) => Ok(one),
         _ => Err(Uncounted::SeveralNamed),

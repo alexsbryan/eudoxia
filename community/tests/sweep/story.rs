@@ -32,6 +32,7 @@ pub enum Writer {
     Agent,
 }
 
+/// One stretch a person belongs, by their one key: someone who left and joined again is two.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
     pub name: String,

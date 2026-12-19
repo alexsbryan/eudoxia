@@ -103,6 +103,7 @@ pub fn key(name: &str) -> String {
     format!("{name}-key")
 }
 
+/// Who belongs at `t`: anyone with a stretch holding it.
 fn holders(h: &History, t: i64) -> BTreeSet<String> {
     (h.people.iter())
         .filter(|p| p.joined.unwrap_or(i64::MIN) <= t && p.left.is_none_or(|l| l > t))

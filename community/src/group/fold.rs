@@ -1332,7 +1332,8 @@ impl<'a> Decider<'a> {
     }
 
     /// While `out` waits under `rule`: whom of `electorate` it still waits on (`answered` the answers canon counts),
-    /// how many more yeses carry it and whose, and when its wait ends.
+    /// how many more yeses carry it and whose (anyone whose latest word isn't yes, who said no included), and when its
+    /// wait ends.
     fn pending(
         &self,
         out: &mut Proposal,
@@ -1342,8 +1343,8 @@ impl<'a> Decider<'a> {
         answered: &[&Act],
     ) {
         let p = asked.0;
-        let pool = waiting(electorate, &p.actor, &p.id, answered);
-        out.unanswered = keys(&pool);
+        out.unanswered = keys(&waiting(electorate, &p.actor, &p.id, answered));
+        let pool = unswayed(electorate, &p.actor, &p.id, answered);
         out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
         let ends = canon_institution::waits(rule, asked.2, &self.stated);
         out.deadline = ends.into_iter().filter(|t| *t > self.at).min();
@@ -1477,6 +1478,33 @@ fn waiting<'a>(
         .collect();
     let waits = |a: &&&str| **a != writer && !answered.contains(**a) && key(a).is_some();
     electorate.iter().filter(waits).copied().collect()
+}
+
+/// Who of `electorate` could still add a yes to `id`, `writer`'s: people whose latest word canon counts isn't yes, so
+/// who never answered or last said no; `writer` only after their own no, the proposal being their yes until then.
+fn unswayed<'a>(
+    electorate: &BTreeSet<&'a str>,
+    writer: &str,
+    id: &ActId,
+    acts: &[&Act],
+) -> Vec<&'a str> {
+    // Each person's latest word, as canon's tally reads them in time order.
+    let mut latest: BTreeMap<&str, (i64, bool)> = BTreeMap::new();
+    for a in acts {
+        let ActKind::Position { about, pull, .. } = &a.kind else {
+            continue;
+        };
+        let at = a.ts_unix;
+        if about == id.as_str() && latest.get(a.actor.as_str()).is_none_or(|(t, _)| *t <= at) {
+            latest.insert(a.actor.as_str(), (at, *pull == canon_core::Pull::Toward));
+        }
+    }
+    let open = |a: &&&str| match latest.get(**a) {
+        Some((_, yes)) => !yes,
+        None => **a != writer,
+    };
+    let people = electorate.iter().filter(|a| key(a).is_some());
+    people.filter(open).copied().collect()
 }
 
 fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {

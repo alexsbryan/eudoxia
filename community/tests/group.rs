@@ -1023,13 +1023,41 @@ fn a_correction_to_no_counts_the_no_and_never_the_yes() {
     v.undo(&kims, 1250, "kim");
     v.no(1250, "kim");
     v.yes(1300, "sam");
-    // Kim has answered, no: only Leo is waited on, and Leo's yes makes three of four.
+    // Kim has answered, no: only Leo is waited on, and Leo's yes makes three of four, as Kim's turning to yes would.
     let (state, _, unanswered, from) = v.read(1400);
     assert_eq!(state, State::Proposed);
     assert_eq!(unanswered, keys(&["leo"]));
-    assert_eq!(from, keys(&["leo"]));
+    assert_eq!(from, keys(&["kim", "leo"]));
     v.yes(1500, "leo");
     assert_eq!(v.read(1600).1, Some(1500));
+}
+
+/// A no can still turn to yes while it waits, as canon counts each person by their latest word: whose yes could carry
+/// it names whoever said no, the proposer after their own no too, though only those yet to answer are waited on.
+#[test]
+fn whose_yes_could_carry_it_names_who_said_no_and_their_turn_carries_it() {
+    // Kim says no, Sam yes: Mira and Sam are two of four, and Kim's yes is a third as much as Leo's.
+    let mut kim = Vote::new();
+    kim.no(1200, "kim");
+    kim.yes(1300, "sam");
+    let (state, _, unanswered, from) = kim.read(1400);
+    assert_eq!(state, State::Proposed);
+    assert_eq!(unanswered, keys(&["leo"]));
+    assert_eq!(from, keys(&["kim", "leo"]));
+    kim.yes(1500, "kim");
+    assert_eq!(kim.read(1600).1, Some(1500));
+
+    // Mira says no to her own proposal, Kim and Sam yes: Mira's yes again is a third as much as Leo's.
+    let mut mira = Vote::new();
+    mira.no(1200, "mira");
+    mira.yes(1300, "kim");
+    mira.yes(1300, "sam");
+    let (state, _, unanswered, from) = mira.read(1400);
+    assert_eq!(state, State::Proposed);
+    assert_eq!(unanswered, keys(&["leo"]));
+    assert_eq!(from, keys(&["leo", "mira"]));
+    mira.yes(1500, "mira");
+    assert_eq!(mira.read(1600).1, Some(1500));
 }
 
 /// House-review's ruling on the four pre-adoption corrections (entries `a_yes_taken_back_before_adoption`): a yes

@@ -440,6 +440,12 @@ held_yes = ("(says.get(w).copied()).or_else(|| (*w == p.by).then_some(Say::Yes))
             "((*w == p.by).then_some(Say::Yes)).or_else(|| says.get(w).copied())")
 cases += [(f"group: the model holds a proposer a yes whatever they say after ({how})", model, *held_yes, "group_sweep", test)
           for how, test in [("by hand", "each_person_counts_once_by_their_latest_word"), ("swept", swept)]]
+# Whose yes could carry what waits: anyone whose latest word isn't yes, so who said no, the proposer after their own.
+turned = "whose_yes_could_carry_it_names_who_said_no_and_their_turn_carries_it"
+cases += [(f"group: {label}", fold, "Some((_, yes)) => !yes,", replacement, "group", turned) for label, replacement in [
+    ("whose yes could carry it leaves out who said no", "Some(_) => false,"),
+    ("whose yes could carry it leaves out the proposer after their own no", "Some((_, yes)) => !yes && **a != writer,"),
+]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 
 integration = sys.argv[1:] == ["--integration"]

@@ -11,7 +11,8 @@
 //! Which of a group's limits its layer binds is the embedding's to say, per group, with each command ([`Binds`]):
 //! this holds no view of whose say a limit is. A setting in force that its layer doesn't bind is said ([`Unbound`]),
 //! never enforced, and a group whose binding is unsaid is unknown, never all or none. Jobs, seats and together the door
-//! never enforces, so each in force on the thing is said, whatever the layer binds.
+//! never enforces, so each in force on the thing is said, whatever the layer binds; so is a setting put outside the
+//! house, which binds nothing here.
 use super::{Command, Declared, GroupState, Limit, Offer, Reason, Standing, ThingId, Value};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
 use eudoxia as k;
@@ -100,6 +101,8 @@ pub enum Part {
     Job,
     Seat,
     Together,
+    /// A setting put in a scope nobody in the house holds: words here, whatever canon makes of them.
+    OutsideHouse,
 }
 
 impl From<Kind> for Part {
@@ -124,7 +127,8 @@ pub struct Unbound {
 
 /// Each part of a setting `state` has in force on `lend`'s thing that `binds` leaves unbound: a limit's parts it
 /// doesn't bind, and every job, seat (by its job's thing) and together, which the door never enforces. An approval is
-/// read wherever the group is required, and lets in nothing more where it only narrows, so it is never passed.
+/// read wherever the group is required, and lets in nothing more where it only narrows, so it is never passed. A
+/// setting put outside the house binds nothing here, so each on the thing is said as that.
 fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTreeSet<Unbound> {
     let thing = ThingId(lend.resource.clone());
     let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
@@ -136,7 +140,8 @@ fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTree
                 .find(|h| h.act == id)
                 .and_then(|h| h.thing.as_ref())
         };
-        let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
+        let held =
+            (v.settings.iter()).filter(|h| matches!(h.standing, Standing::In | Standing::Outside));
         for h in held {
             let at = match &h.value {
                 Some(Value::Seat(s)) => job(&s.job),
@@ -146,6 +151,7 @@ fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTree
                 continue;
             }
             let parts: Vec<(Part, bool)> = match &h.value {
+                _ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],
                 None => vec![(Part::Unreadable, binds.binds(&h.act, None))],
                 Some(Value::Limit(l)) => [
                     (l.at_once.is_some(), Kind::AtOnce),

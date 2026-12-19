@@ -20,7 +20,7 @@ mod record;
 pub mod replay;
 pub mod settings;
 pub use check::{Placed, Status, check, layers, room};
-pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice};
+pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice, handed};
 pub use record::*;
 pub use settings::*;
 
@@ -41,6 +41,10 @@ pub struct GroupState {
     /// What can't be known, and what it shuts: a thing, or (none) every thing.
     pub unknown: Vec<Unknown>,
     pub whose: Whose,
+    /// Each House rules entry and correction as the fold took it, in the record's order: counted, set aside before
+    /// canon and why, taken as words that bind nothing and why, or as the record reader read it. None from a slice.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<EntryRead>,
 }
 
 /// Every setting a reading holds, in or out of force.
@@ -71,6 +75,8 @@ pub enum Standing {
     Ended,
     /// Never agreed (yet).
     Out,
+    /// Put in a scope nobody in the house holds: canon may agree it (under the house's rule), it binds nothing here.
+    Outside,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +168,10 @@ pub enum Why {
     NoProcedure,
     /// Its writer's same proposal, with the same predecessor, was still open: one submission, counted once.
     AlreadyProposed,
+    /// Put in a scope nobody in the house holds when it was put: canon may hold it, it binds nothing here.
+    OutsideHouse,
+    /// Put by someone not holding its scope when they put it: words, as canon reads a change of procedure by them.
+    NotHolder,
 }
 
 /// How a room decides what is put to it: canon's procedure as a closed description, people by first key.

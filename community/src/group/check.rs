@@ -382,7 +382,10 @@ pub fn room(state: &GroupState) -> Result<Option<Vec<Placed>>, Reason> {
             State::Unsure => Status::Unsure,
             State::NotInEffect(Why::Withdrawn | Why::Superseded | Why::Refused) => Status::Ended,
             // Never put before the room, or the same submission again: no approval of the room's.
-            State::NotInEffect(Why::NoProcedure | Why::AlreadyProposed) | State::Unfollowable => {
+            State::NotInEffect(
+                Why::NoProcedure | Why::AlreadyProposed | Why::OutsideHouse | Why::NotHolder,
+            )
+            | State::Unfollowable => {
                 return None;
             }
         };

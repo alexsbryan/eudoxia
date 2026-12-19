@@ -157,6 +157,32 @@ pub enum Uncounted {
     NothingUndone,
 }
 
+/// Why the fold sets aside an act the record reads as counted, before canon reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Aside {
+    /// Its signature, or the key act it is, doesn't count by canon's own check (canon-core `sign::verify`).
+    Unverified,
+    /// An answer dated at or before what it answers: no answer at all.
+    Early,
+    /// It undoes a procedure, which only adopting another does.
+    UndoesProcedure,
+    /// Dated after the moment read.
+    Ahead,
+    /// Set aside in some readings of the record and not in others.
+    Unsure,
+}
+
+/// Why an act canon reads binds nothing here: words, never put to the group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoEffect {
+    /// A setting put in a scope nobody in the house holds.
+    OutsideHouse,
+    /// A setting, or its removal, put by someone not holding its scope then.
+    NotHolder,
+}
+
 /// How one House rules entry or correction was read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "read", rename_all = "snake_case")]
@@ -181,11 +207,21 @@ pub enum Reading {
     Uncounted {
         why: Uncounted,
     },
+    /// Read as this act, which the fold sets aside before canon: it does nothing ([`super::GroupState::entries`]).
+    SetAside {
+        act: Act,
+        why: Aside,
+    },
+    /// Read as this act, which canon reads and the group takes as words: it binds nothing here.
+    NoEffect {
+        act: Act,
+        why: NoEffect,
+    },
 }
 
 /// One entry as read: the record's id, the first key of whom it speaks for when that can be told, and how it reads.
+// No deny_unknown_fields: serde can't read it back beside a flattened field, and a state carries these back to check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct EntryRead {
     pub id: String,
     pub key: Option<String>,

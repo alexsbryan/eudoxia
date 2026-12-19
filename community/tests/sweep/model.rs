@@ -25,6 +25,10 @@
 //! - a group's limit binds only as the door is told: each part of the kinds it names, every part of the limits it
 //!   names; a limit that can't be read has no kind, so it binds wherever any kind does. Told nothing, the group's
 //!   say can't be judged;
+//! - a limit put in a scope outside the house (not the house or under it) is never put to the group and binds
+//!   nothing, though canon may agree it under the house's rule; so one on the lent thing is always said, where it
+//!   is read as anyone's: tied to its writer's key, or naming someone who belongs when it is written;
+//! - a key act whose signature a carrier dropped counts for nothing and changes nothing;
 //! - a group that keeps a use out says what did: no approval covering it where one is needed, and each part of each
 //!   limit it binds that keeps it out, judged alone; in any reading, where every reading keeps it out;
 //! - svrngs's choice, one way of telling it: a group's door and turns bind always (no guests; how many at once,
@@ -105,6 +109,11 @@ pub fn key(name: &str) -> String {
     format!("{name}-key")
 }
 
+/// Whether `scope` is the house's: the house or under it. Nobody holds any other.
+pub fn inside(scope: &str) -> bool {
+    scope == "house" || scope.starts_with("house.")
+}
+
 /// Who belongs at `t`: anyone with a stretch holding it.
 fn holders(h: &History, t: i64) -> BTreeSet<String> {
     (h.people.iter())
@@ -166,9 +175,10 @@ impl<'h> Reading<'h> {
                             puts.push(put(filed, Some(ROOM.into()), What::Term(term.clone())));
                         }
                     }
-                    Term::Limit { scope, .. } | Term::Unreadable { scope, .. } => {
+                    Term::Limit { scope, .. } | Term::Unreadable { scope, .. } if inside(scope) => {
                         puts.push(put(*t, Some(scope.clone()), What::Term(term.clone())))
                     }
+                    Term::Limit { .. } | Term::Unreadable { .. } => {}
                 },
                 Event::Withdraw { at: t, of, .. } => {
                     puts.push(put(*t, None, What::Withdraw(of.clone())))
@@ -650,7 +660,14 @@ fn judged(h: &History, lent: &Lent, ask: &Ask, required: bool) -> (Verdict, BTre
 
 /// Each part of a limit in force on the lent thing, in any reading, that the group's layer doesn't bind on `ask`, by
 /// label: a part's kind, or none for a limit that can't be read. Told nothing, nothing is said.
-pub fn unbound(h: &History, lent: &Lent, ask: &Ask) -> BTreeSet<(String, Option<Kind>)> {
+/// A part the door leaves unbound: a limit's part (none for one that can't be read), or a whole limit put outside.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Loose {
+    Part(Option<Kind>),
+    Outside,
+}
+
+pub fn unbound(h: &History, lent: &Lent, ask: &Ask) -> BTreeSet<(String, Loose)> {
     let Some((kinds, labels)) = bound(h, lent, ask) else {
         return BTreeSet::new();
     };
@@ -687,8 +704,35 @@ pub fn unbound(h: &History, lent: &Lent, ask: &Ask) -> BTreeSet<(String, Option<
                 parts
                     .into_iter()
                     .filter(|k| !binds(*k))
-                    .map(|k| (label.to_string(), k)),
+                    .map(|k| (label.to_string(), Loose::Part(k))),
             );
+        }
+        // Each limit put outside the house by the moment asked, on the thing, in this reading. One not tied to a key
+        // speaks for whoever of its name belongs then; with nobody, it is read as nobody's act.
+        for (i, e) in h.events.iter().enumerate() {
+            let Event::Propose {
+                label,
+                at,
+                term,
+                by,
+                writer,
+            } = e
+            else {
+                continue;
+            };
+            let (who, tied) = whom(by, writer);
+            if !tied && !holders(h, *at).contains(&who) {
+                continue;
+            }
+            let outside = match term {
+                Term::Limit { scope, thing, .. } | Term::Unreadable { scope, thing, .. } => {
+                    !inside(scope) && reaches(thing)
+                }
+                _ => false,
+            };
+            if outside && *at <= ask.at && !aside.contains(&i) {
+                out.insert((label.clone(), Loose::Outside));
+            }
         }
     }
     out

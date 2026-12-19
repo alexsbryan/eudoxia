@@ -2,9 +2,9 @@
 //! A group's record read once: who belongs, each setting proposal decided by canon under the procedure its scope had
 //! when it was filed, and what to remember so a record that later arrives shorter never reads whole.
 use super::{
-    ACCEPTS, Adopts, Answer, Entry, Gap, GroupState, Held, Needs, Procedure, Proposal,
-    Reading as Read, Reason, Record, RecordGap, Refusal, Setting, Slice, Standing, State, Turned,
-    Uncounted, Unknown, Value, View, Whose, Why, read_entries,
+    ACCEPTS, Adopts, Answer, Aside, Entry, EntryRead, Gap, GroupState, Held, Needs, NoEffect,
+    Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal, Setting, Slice,
+    Standing, State, Turned, Uncounted, Unknown, Value, View, Whose, Why, read_entries,
 };
 use alloc::{
     boxed::Box,
@@ -310,7 +310,8 @@ pub fn fold_kept(
     };
     next.writers
         .extend(record.entries.iter().filter(rules).map(|e| e.actor.clone()));
-    let mut state = fold_slice(&read.slice, at);
+    let (mut state, readings) = fold_read(&read.slice, at);
+    state.entries = taken(&read.entries, &readings);
     if let Some(reason) = withheld(&record, &read) {
         state.unknown.push(Unknown {
             thing: None,
@@ -416,6 +417,50 @@ fn withheld(record: &Record, read: &super::Read) -> Option<Reason> {
 
 /// The state of a record already read as canon's acts: one reading per way its unsure entries read.
 pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
+    fold_read(slice, at).0
+}
+
+/// Each reading of `slice` at `at`: the acts it hands canon's log, by id. What a counted entry is said to be is read
+/// from the same readings ([`GroupState::entries`]), so one reached canon wherever it is said counted.
+pub fn handed(slice: &Slice, at: i64) -> Vec<BTreeSet<String>> {
+    fold_read(slice, at)
+        .1
+        .into_iter()
+        .map(|r| r.handed)
+        .collect()
+}
+
+/// Each entry as `entries` read it, a counted one as every reading took its act: set aside or words where every
+/// reading says so alike, unsure where they differ. One decider: the readings that made the state.
+fn taken(entries: &[EntryRead], readings: &[Reading]) -> Vec<EntryRead> {
+    (entries.iter())
+        .map(|e| {
+            let Read::Counted { act } = &e.reading else {
+                return e.clone();
+            };
+            let each: Vec<Option<Took>> = (readings.iter())
+                .map(|r| r.took.get(act.id.as_str()).copied())
+                .collect();
+            let took = match each.first().copied().flatten() {
+                _ if each.iter().any(|t| *t != each[0]) => Some(Took::Aside(Aside::Unsure)),
+                t => t,
+            };
+            let act = act.clone();
+            let reading = match took {
+                None => Read::Counted { act },
+                Some(Took::Aside(why)) => Read::SetAside { act, why },
+                Some(Took::Words(why)) => Read::NoEffect { act, why },
+            };
+            EntryRead {
+                reading,
+                ..e.clone()
+            }
+        })
+        .collect()
+}
+
+/// [`fold_slice`], with the readings it was made from.
+fn fold_read(slice: &Slice, at: i64) -> (GroupState, Vec<Reading>) {
     let mut readings: Option<Vec<Vec<&Act>>> = Some(alloc::vec![Vec::new()]);
     for each in &slice.unsure {
         readings = readings
@@ -455,7 +500,7 @@ pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
     let first = read.first();
     let alike =
         |f: fn(&Reading) -> &Procedures| first.filter(|x| read.iter().all(|r| f(r) == f(x))).map(f);
-    GroupState {
+    let state = GroupState {
         evidence: evidence(slice),
         at,
         recheck: read.iter().filter_map(|r| r.recheck).min(),
@@ -464,7 +509,9 @@ pub fn fold_slice(slice: &Slice, at: i64) -> GroupState {
         views: read.iter().map(|r| r.view.clone()).collect(),
         unknown,
         whose: Whose::Nobody,
-    }
+        entries: Vec::new(),
+    };
+    (state, read)
 }
 
 /// Each proposal as every reading holds it: as it is where all agree, unsure where they don't.
@@ -526,6 +573,17 @@ struct Reading {
     procedures: Procedures,
     recheck: Option<i64>,
     unread: bool,
+    /// Each act given that did nothing here, by id, and why: the fold's own accounting, read back per entry.
+    took: BTreeMap<String, Took>,
+    /// Each act handed to canon's log, by id.
+    handed: BTreeSet<String>,
+}
+
+/// What became of an act given to a reading that does nothing here: set aside before canon, or words canon reads.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Took {
+    Aside(Aside),
+    Words(NoEffect),
 }
 
 /// One setting proposal or removal, as written.
@@ -571,7 +629,13 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         complete: true,
         unsure: Vec::new(),
     };
-    let all = counted(&slice);
+    let mut took: BTreeMap<String, Took> = BTreeMap::new();
+    let (all, unverified) = counted(&slice);
+    took.extend(
+        unverified
+            .iter()
+            .map(|id| (id.to_string(), Took::Aside(Aside::Unverified))),
+    );
     let unread = !sound(&all);
     let held: Vec<&Act> = all
         .iter()
@@ -678,10 +742,18 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         }
         _ => false,
     };
-    let kept: Vec<Act> = all
-        .iter()
-        .filter(now)
-        .filter(|a| !early(a) && !undoes_procedure(a))
+    // Each act not handed to canon, and why; the rest are.
+    for a in &all {
+        let why = match () {
+            _ if !now(&a) => Aside::Ahead,
+            _ if early(a) => Aside::Early,
+            _ if undoes_procedure(a) => Aside::UndoesProcedure,
+            _ => continue,
+        };
+        took.insert(a.id.to_string(), Took::Aside(why));
+    }
+    let kept: Vec<Act> = (all.iter())
+        .filter(|a| !took.contains_key(a.id.as_str()))
         .cloned()
         .collect();
     let canon = Log::from_acts(kept.clone()).derive_at(at);
@@ -689,11 +761,25 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     // is still waited on and whose yes could carry it are read from these alone.
     let counts: BTreeSet<&canon_core::ActId> = canon.positions().iter().map(|s| &s.act).collect();
     // Only who holds a scope when they put something there puts it: by anyone else it is words, as canon reads a
-    // change of procedure.
+    // change of procedure; in a scope nobody in the house holds, words of nobody's here. Each is said, never dropped.
     let holds = |a: &Act, scope: Option<&Scope>, t: i64| {
         canon.holders_at(scope, t).contains(a.actor.as_str())
     };
-    puts.retain(|p| holds(p.act, p.scope.as_ref(), p.filed));
+    let words_of: Vec<Option<NoEffect>> = (puts.iter())
+        .map(|p| {
+            let (scope, t) = (p.scope.as_ref(), p.filed);
+            match () {
+                _ if holds(p.act, scope, t) => None,
+                _ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::OutsideHouse),
+                _ => Some(NoEffect::NotHolder),
+            }
+        })
+        .collect();
+    for (p, w) in puts.iter().zip(&words_of) {
+        if let Some(w) = w {
+            took.insert(p.act.id.to_string(), Took::Words(*w));
+        }
+    }
     let decider = Decider::new(&kept, members, at, holds);
     // Each answer canon counts, with its words, by what it answers.
     let mut said: BTreeMap<&str, Vec<Answer>> = BTreeMap::new();
@@ -715,7 +801,15 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             .collect()
     };
 
-    let mut fates: Vec<Fate> = alloc::vec![Fate::default(); puts.len()];
+    let mut fates: Vec<Fate> = (words_of.iter())
+        .map(|w| Fate {
+            inert: w.map(|w| match w {
+                NoEffect::OutsideHouse => Why::OutsideHouse,
+                NoEffect::NotHolder => Why::NotHolder,
+            }),
+            ..Fate::default()
+        })
+        .collect();
     let find = |id: &str| {
         puts.iter()
             .position(|p| p.removes.is_none() && p.act.id.as_str() == id)
@@ -723,6 +817,9 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     for i in 0..puts.len() {
         let p = &puts[i];
         let filed = p.filed;
+        if fates[i].inert.is_some() {
+            continue;
+        }
         let Some(rule) = decider.rule(p.scope.as_ref(), filed) else {
             fates[i].inert = Some(Why::NoProcedure);
             continue;
@@ -851,6 +948,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         }
         if p.removes.is_none() {
             let standing = match (&f.ended, agreed && f.inert.is_none()) {
+                _ if f.inert == Some(Why::OutsideHouse) => Standing::Outside,
                 (Some(_), true) => Standing::Ended,
                 (None, true) if f.refused.is_none() => Standing::In,
                 _ => Standing::Out,
@@ -969,12 +1067,15 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         .chain(deadlines)
         .filter(|t| *t > at)
         .min();
+    let handed = kept.iter().map(|a| a.id.to_string()).collect();
     Reading {
         proposals,
         view: View { settings },
         procedures,
         recheck,
         unread,
+        took,
+        handed,
     }
 }
 
@@ -1305,12 +1406,14 @@ fn procedure(r: &Ratify) -> Procedure {
     }
 }
 
-/// The acts of `slice` whose signatures canon counts.
-fn counted(slice: &Slice) -> Vec<Act> {
+/// The acts of `slice` whose signatures canon counts, and the ids of those it doesn't.
+fn counted(slice: &Slice) -> (Vec<Act>, Vec<ActId>) {
     let all: Vec<Act> = slice.members.iter().chain(&slice.acts).cloned().collect();
-    let unverified = canon_core::sign::verify(&all).unverified;
-    let counts = |a: &Act| !unverified.iter().any(|(id, _)| *id == a.id);
-    all.into_iter().filter(counts).collect()
+    let unverified: Vec<ActId> = (canon_core::sign::verify(&all).unverified.into_iter())
+        .map(|(id, _)| id)
+        .collect();
+    let counts = |a: &Act| !unverified.contains(&a.id);
+    (all.into_iter().filter(counts).collect(), unverified)
 }
 
 /// A yes to `id`, as one nobody has written yet would be.

@@ -247,6 +247,17 @@ pub fn record(h: &History) -> (Record, BTreeMap<String, String>) {
                 let act = json!({"op": "supersede", "old": [out.ids[of]], "text": text(term)});
                 out.push(by, &w, *at, act, Some(label));
             }
+            // A real key, its act's envelope (and so its signature) gone as a carrier keeps it.
+            Event::Key { label, by, at } => {
+                let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAhBEC1SeADABEZM6+h800BS4f3kJ9S20Dc+V7nkEB7x";
+                out.push(
+                    by,
+                    &w,
+                    *at,
+                    json!({"op": "key", "keys": [key]}),
+                    Some(label),
+                );
+            }
         }
     }
     let spans = (h.people.iter())
@@ -315,6 +326,14 @@ pub fn kind(k: Kind) -> door::Kind {
 /// The part the door tells apart, for a limit's kind, or none for a limit that can't be read.
 pub fn part(k: Option<Kind>) -> door::Part {
     k.map_or(door::Part::Unreadable, |k| kind(k).into())
+}
+
+/// A part the model leaves unbound, as the door says it.
+pub fn loose(l: super::model::Loose) -> door::Part {
+    match l {
+        super::model::Loose::Part(k) => part(k),
+        super::model::Loose::Outside => door::Part::OutsideHouse,
+    }
 }
 
 /// What keeps a use out of a group, as the door says it, its labels by `ids`.

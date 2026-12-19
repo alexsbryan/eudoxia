@@ -125,6 +125,8 @@ pub enum Event {
         at: i64,
         term: Term,
     },
+    /// canon's own key act, as a carrier keeps it: its signature gone, so it counts for nothing and changes nothing.
+    Key { label: String, by: String, at: i64 },
 }
 
 impl Event {
@@ -133,7 +135,8 @@ impl Event {
             Event::Propose { label, .. }
             | Event::Answer { label, .. }
             | Event::Withdraw { label, .. }
-            | Event::Replace { label, .. } => label,
+            | Event::Replace { label, .. }
+            | Event::Key { label, .. } => label,
             Event::TakeBack { answer, .. } => answer,
         }
     }
@@ -143,7 +146,8 @@ impl Event {
             | Event::Answer { at, .. }
             | Event::TakeBack { at, .. }
             | Event::Withdraw { at, .. }
-            | Event::Replace { at, .. } => *at,
+            | Event::Replace { at, .. }
+            | Event::Key { at, .. } => *at,
         }
     }
     pub fn writer(&self) -> Writer {

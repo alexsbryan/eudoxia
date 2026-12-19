@@ -331,7 +331,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "group", dual),
     ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
     ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
-    ("a yes taken back still counted", fold, "        .filter(|a| !early(a) && !undoes_procedure(a))\n", "        .filter(|a| !early(a) && !undoes_procedure(a))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
+    ("a yes taken back still counted", fold, "        .filter(|a| !took.contains_key(a.id.as_str()))\n", "        .filter(|a| !took.contains_key(a.id.as_str()))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
     ("a proposal's own record left without the undoings of its answers", fold, "            .chain(undoings)\n", "            .chain(Vec::<&Act>::new())\n", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
     ("whose computer wrote a proposal not said", fold, "p.via = via.get(&p.act).cloned();", "p.via = None;", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
     ("a rule in prose said without whom it waits on", fold, "decider.pending(&mut out, (a, scope, a.ts_unix), rule, &electorate, &answers);", "let _ = (rule, &electorate);", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
@@ -340,7 +340,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("answers the readings tell apart make a proposal unsure", fold, "let bare = |p: &Proposal| Proposal {\n            answers: Vec::new(),\n            ..p.clone()\n        };", "let bare = |p: &Proposal| p.clone();", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("an answer one reading alone holds said", fold, ".filter(every)", ".filter(|_| true)", "group", "an_answer_the_readings_tell_apart_leaves_a_proposal_as_all_of_them_hold_it"),
     ("an unsure proposal said without the answers every reading holds", fold, "                replaced_by: None,\n                answers,\n", "                replaced_by: None,\n                answers: Vec::new(),\n", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
-    ("one person's revert undoes a procedure", fold, ".filter(|a| !early(a) && !undoes_procedure(a))", ".filter(|a| !early(a) && (true || !undoes_procedure(a)))", "group", "a_procedure_is_never_undone_by_one_persons_revert_or_supersession"),
+    ("one person's revert undoes a procedure", fold, "_ if undoes_procedure(a) => Aside::UndoesProcedure,", "_ if false && undoes_procedure(a) => Aside::UndoesProcedure,", "group", "a_procedure_is_never_undone_by_one_persons_revert_or_supersession"),
     ("a value spelled otherwise read as the value", settings, "if read.as_ref().is_ok_and(|s| s.text() != text) {", "if false && read.as_ref().is_ok_and(|s| s.text() != text) {", "group_spelling", "any_other_spelling_of_a_value_reads_as_words"),
     ("a command put forward by someone other than its lender", fold, "if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {", "if room.map(Scope::as_str) != Some(super::COMMANDS) || (false && !theirs) {", "group_commands", "every_reader_case_answers_alike"),
     ("a command counted outside its room", fold, "if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {", "if (false && room.map(Scope::as_str) != Some(super::COMMANDS)) || !theirs {", "group_commands", "every_reader_case_answers_alike"),
@@ -354,7 +354,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a change of procedure reopened by a yes taken back after it carried", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a yes dated before a change of procedure counts", fold, ".chain(changes.map(|a| (a.id.to_string(), a.ts_unix)))", ".chain(changes.map(|a| (a.id.to_string(), i64::MIN)))", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a command's wait counted from its writing, not its placing", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),", "group", "a_command_waits_from_when_it_is_put_to_the_room"),
-    ("someone not in the group puts a proposal", fold, "puts.retain(|p| holds(p.act, p.scope.as_ref(), p.filed));", "", "group", "only_who_belongs_puts_a_proposal"),
+    ("someone not in the group puts a proposal", fold, "                _ => Some(NoEffect::NotHolder),", "                _ => None,", "group", "only_who_belongs_puts_a_proposal"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 
@@ -424,6 +424,14 @@ cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep"
     ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
     ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
     ("someone else's assent counted as the lender's", ".filter(|a| a.by.as_ref() == lender)", ".filter(|_| true)"),
+]]
+# One decider for each entry: what the state says an entry came to is the fold's own accounting, so one said counted
+# reached canon's fold, and a setting outside the house is said to bind nothing, never dropped.
+cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
+    ("an act canon doesn't verify said counted", fold, "    took.extend(\n        unverified\n", "    took.extend(\n        Vec::<ActId>::new()\n"),
+    ("each entry said as the record reader read it, not as folded", fold, "state.entries = taken(&read.entries, &readings);", "state.entries = read.entries.clone();"),
+    ("a setting outside the house read as one by someone not holding it", fold, "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::OutsideHouse),", "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::NotHolder),"),
+    ("a setting outside the house on the thing left unsaid", door, "_ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],", "_ if h.standing == Standing::Outside => vec![],"),
 ]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 

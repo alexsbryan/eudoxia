@@ -17,7 +17,9 @@ mod write;
 
 use eudoxia as k;
 use eudoxia_community::group::door;
-use eudoxia_community::group::{Caution, Learned, replay};
+use eudoxia_community::group::{
+    self, Aside, Caution, Learned, NoEffect, Reading, Standing, State, Why, replay,
+};
 use model::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 use story::*;
@@ -348,6 +350,33 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
             }
         }
     }
+    // A limit put outside the house, and a key act its carrier stripped of its signature, from a stream of their own:
+    // each binds nothing, the first said where it is on the thing.
+    let mut x = Dice(seed.wrapping_mul(0x9FB2_1C65_1E98_DF25) | 1);
+    if x.chance(30) {
+        let by = x.pick(&names).clone();
+        events.push(Event::Propose {
+            label: "outside".into(),
+            writer: writer(&mut x, &by, &names),
+            by,
+            at: FOUNDED + HOUR + x.below((end - FOUNDED - DAY) as u64) as i64,
+            term: Term::Limit {
+                scope: (*x.pick(&["lends", "houses.limits"])).into(),
+                thing: x.chance(70).then(|| "oven".to_string()),
+                members: None,
+                most: None,
+                at_once: Some(1),
+                no_guests: x.chance(50),
+            },
+        });
+    }
+    if x.chance(20) {
+        events.push(Event::Key {
+            label: "key".into(),
+            by: x.pick(&names).clone(),
+            at: FOUNDED + HOUR + x.below((end - FOUNDED - DAY) as u64) as i64,
+        });
+    }
     // What the group's layer binds on each ask, from a stream of its own: every part, svrngs's choice with what the
     // lender handed, any kinds and limits, or nothing said.
     let mut b = Dice(seed.wrapping_mul(0xC2B2_AE3D_27D4_EB4F) | 1);
@@ -514,7 +543,7 @@ fn differences(
         // Every part in force the layer doesn't bind is said, as the model reads what it doesn't bind.
         let unsaid: BTreeSet<(String, door::Part)> = (held.into_iter())
             .flat_map(|h| model::unbound(h, &case.lent, ask))
-            .map(|(label, k)| (ids[&label].clone(), write::part(k)))
+            .map(|(label, k)| (ids[&label].clone(), write::loose(k)))
             .collect();
         if unbound != unsaid {
             out.push(format!(
@@ -536,6 +565,30 @@ fn differences(
                 model::fates(&case.history, ask.at),
                 state.unknown
             ));
+        }
+    }
+    out
+}
+
+/// Each entry the state says counted at a moment of `ats` that some reading never handed canon's fold, and each entry
+/// the record reader read that the state doesn't say, in its order.
+fn unreached(record: &group::Record, ats: impl Iterator<Item = i64>) -> Vec<String> {
+    let room = canon_core::Scope::new("house").unwrap();
+    let read = group::read_entries(record, &room);
+    let mut out = vec![];
+    for at in ats {
+        let state = write::state(record, at);
+        let handed = group::handed(&read.slice, at);
+        for e in &state.entries {
+            if let Reading::Counted { act } = &e.reading
+                && handed.iter().any(|h| !h.contains(act.id.as_str()))
+            {
+                out.push(format!("at {at}: {} said counted, never folded", e.id));
+            }
+        }
+        let ids = |es: &[group::EntryRead]| es.iter().map(|e| e.id.clone()).collect::<Vec<_>>();
+        if ids(&state.entries) != ids(&read.entries) {
+            out.push(format!("at {at}: entries said {:?}", ids(&state.entries)));
         }
     }
     out
@@ -577,6 +630,7 @@ fn sweep(seeds: std::ops::Range<u64>, verb: &str, unit: &str) -> (usize, Vec<Str
         let (record, ids) = write::record(&case.history);
         asked += case.asks.len();
         let mut diffs = differences(&case, &record, &ids);
+        diffs.extend(unreached(&record, case.asks.iter().map(|a| a.at)));
         // Delivered in another order, each writer's own entries still in theirs: the same answers.
         let shuffled = arrived(&record, seed);
         diffs.extend(
@@ -1291,7 +1345,7 @@ fn svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_
         let (got, why, unbound, _) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
         let said: BTreeSet<_> = (model::unbound(&history, lent, &ask).into_iter())
-            .map(|(label, k)| (ids[&label].clone(), write::part(k)))
+            .map(|(label, k)| (ids[&label].clone(), write::loose(k)))
             .collect();
         assert_eq!(unbound, said, "what isn't bound, case {i}");
         assert_eq!(unbound.is_empty(), want == Refuse, "case {i}: {unbound:?}");
@@ -1474,4 +1528,133 @@ fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
         replay(&serde_json::from_str(&recounted).unwrap(), &given),
         changed
     );
+}
+
+/// A key act a carrier keeps without its signature counts for nothing in canon (canon-core `sign::verify`): the
+/// fold sets it aside, and the entry says so, never counted. Everything else reads as with no key act at all.
+#[test]
+fn a_key_act_stripped_of_its_signature_is_said_set_aside_never_counted() {
+    let room = Event::Propose {
+        label: "room".into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: FOUNDED + 100,
+        term: Term::Procedure {
+            scope: Some(ROOM.into()),
+            rule: Rule::Majority,
+        },
+    };
+    let key = Event::Key {
+        label: "key".into(),
+        by: "bo".into(),
+        at: FOUNDED + 200,
+    };
+    let history = |events: Vec<Event>| History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events,
+    };
+    let (record, ids) = write::record(&history(vec![room.clone(), key]));
+    let (plain, _) = write::record(&history(vec![room]));
+    let at = FOUNDED + DAY;
+    let state = write::state(&record, at);
+    let said = (state.entries.iter())
+        .map(|e| match &e.reading {
+            Reading::SetAside { act, why } => (act.id.to_string(), Some(*why)),
+            Reading::Counted { act } => (act.id.to_string(), None),
+            r => panic!("{r:?}"),
+        })
+        .find(|(id, _)| *id == ids["key"]);
+    assert_eq!(said, Some((ids["key"].clone(), Some(Aside::Unverified))));
+    let unchanged = write::state(&plain, at);
+    assert_eq!(state.proposals, unchanged.proposals);
+    assert_eq!(state.views, unchanged.views);
+    assert!(unreached(&record, [at].into_iter()).is_empty());
+}
+
+/// A limit put in a scope nobody in the house holds is never put to the group, though canon agrees it under the
+/// house's rule (Ana's yes makes a majority): the state says it took no effect, its entry says so, and on the lent
+/// thing the door says it binds nothing, never dropped. A guest it would keep out is let in.
+#[test]
+fn a_limit_put_outside_the_house_is_said_to_take_no_effect() {
+    let outside = |scope: &str| Event::Propose {
+        label: "outside".into(),
+        by: "bo".into(),
+        writer: Writer::Own,
+        at: FOUNDED + 100,
+        term: Term::Limit {
+            scope: scope.into(),
+            thing: Some("films".into()),
+            members: None,
+            most: None,
+            at_once: None,
+            no_guests: true,
+        },
+    };
+    let history = History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![
+            outside("lends"),
+            Event::Answer {
+                label: "outside/ana".into(),
+                to: "outside".into(),
+                by: "ana".into(),
+                writer: Writer::Own,
+                at: FOUNDED + 200,
+                yes: true,
+                because: String::new(),
+            },
+        ],
+    };
+    let (record, ids) = write::record(&history);
+    let at = FOUNDED + DAY;
+    let state = write::state(&record, at);
+    let id = &ids["outside"];
+    let put = state
+        .proposals
+        .iter()
+        .find(|p| p.act == *id)
+        .map(|p| p.state);
+    assert_eq!(put, Some(State::NotInEffect(Why::OutsideHouse)));
+    let held = (state.views[0].settings.iter()).find(|h| h.act == *id);
+    assert_eq!(held.map(|h| h.standing), Some(Standing::Outside));
+    let entry = state.entries.iter().find_map(|e| match &e.reading {
+        Reading::NoEffect { act, why } if act.id.as_str() == id => Some(*why),
+        _ => None,
+    });
+    assert_eq!(entry, Some(NoEffect::OutsideHouse));
+    let lent = Lent {
+        lender: "ana".into(),
+        resource: "films".into(),
+        verb: "use".into(),
+        unit: String::new(),
+        most: None,
+        at_once: None,
+        guests: true,
+        requires: false,
+        narrows: true,
+    };
+    let ask = Ask {
+        who: "jo".into(),
+        guest: true,
+        verb: "use".into(),
+        amount: None,
+        at,
+        everyone: Some(1),
+        ours: Some(1),
+        binds: Binds::all(),
+    };
+    let case = Case {
+        history: history.clone(),
+        lent: lent.clone(),
+        asks: vec![],
+        held: true,
+    };
+    let (got, why, unbound, _) = door_verdict(&case, (&record, &ids), &ask);
+    assert_eq!(got, Verdict::Permit, "{why}");
+    assert_eq!(unbound, [(id.clone(), door::Part::OutsideHouse)].into());
+    assert_eq!(model::decide(Some(&history), &lent, &ask), Verdict::Permit);
+    let said = model::unbound(&history, &lent, &ask);
+    assert_eq!(said, [("outside".into(), model::Loose::Outside)].into());
 }

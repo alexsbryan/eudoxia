@@ -739,7 +739,7 @@ fn a_command_waits_from_when_it_is_put_to_the_room() {
 }
 
 /// Only someone who belongs when they put something to the group puts it: by someone not yet in it, it is never
-/// decided, though silence would carry it.
+/// decided, though silence would carry it, and it is said so, never dropped.
 #[test]
 fn only_who_belongs_puts_a_proposal() {
     const DAY: i64 = 86_400;
@@ -773,7 +773,13 @@ fn only_who_belongs_puts_a_proposal() {
         3000 + 2 * DAY,
     );
     let held = s.views[0].settings.iter().find(|h| h.act == p);
-    assert!(held.is_none(), "{held:?}");
+    assert_eq!(
+        held.map(|h| h.standing),
+        Some(group::Standing::Out),
+        "{held:?}"
+    );
+    let put = s.proposals.iter().find(|x| x.act == p).map(|x| x.state);
+    assert_eq!(put, Some(State::NotInEffect(Why::NotHolder)));
 }
 
 /// A proposal its author withdraws while it waits never carries: its quiet days passing later change nothing, so a

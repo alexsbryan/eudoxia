@@ -449,7 +449,12 @@ fn door_verdict(
     case: &Case,
     (record, ids): (&eudoxia_community::group::Record, &BTreeMap<String, String>),
     ask: &Ask,
-) -> (Verdict, String, BTreeSet<(String, door::Part)>) {
+) -> (
+    Verdict,
+    String,
+    BTreeSet<(String, door::Part)>,
+    BTreeSet<door::Refused>,
+) {
     let bytes = serde_json::to_vec(record).unwrap();
     let mut records = BTreeMap::new();
     if case.held {
@@ -464,7 +469,8 @@ fn door_verdict(
         ask.at,
     )
     .unwrap();
-    let (kept, answers, unbound) = (decided.kept, decided.answers, decided.unbound);
+    let (kept, unbound) = (decided.kept, decided.unbound);
+    let answers = kept.answers.clone();
     let back: replay::Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
     let given = (records.into_iter()).map(|(g, (b, ..))| (g, b)).collect();
     let decided = kept.decision.decision;
@@ -475,7 +481,12 @@ fn door_verdict(
     );
     REPLAYED.with(|r| *r.borrow_mut().entry(format!("{decided:?}")).or_default() += 1);
     let unbound = (unbound.into_iter()).map(|u| (u.act, u.part)).collect();
-    (verdict(&decided), format!("{answers:?}"), unbound)
+    // What kept it out of the group, where the group kept it out.
+    let refused = match answers.get(write::GROUP) {
+        Some(door::Answer::No { why }) => why.clone(),
+        _ => BTreeSet::new(),
+    };
+    (verdict(&decided), format!("{answers:?}"), unbound, refused)
 }
 
 /// Every ask of `case`, the door against D; each difference said with what both read.
@@ -488,7 +499,18 @@ fn differences(
     let mut out = vec![];
     for ask in &case.asks {
         let want = model::decide(held, &case.lent, ask);
-        let (got, why, unbound) = door_verdict(case, (record, ids), ask);
+        let (got, why, unbound, refused) = door_verdict(case, (record, ids), ask);
+        // What keeps it out of the group is what the model says keeps it out, part by part.
+        let path = case.lent.requires || case.lent.narrows;
+        let said: BTreeSet<door::Refused> = (held.filter(|_| path).into_iter())
+            .flat_map(|h| model::why(h, &case.lent, ask, case.lent.requires))
+            .map(|w| write::refused(w, ids))
+            .collect();
+        if refused != said {
+            out.push(format!(
+                "ask {ask:?}\n  refused by: D {said:?}, door {refused:?}"
+            ));
+        }
         // Every part in force the layer doesn't bind is said, as the model reads what it doesn't bind.
         let unsaid: BTreeSet<(String, door::Part)> = (held.into_iter())
             .flat_map(|h| model::unbound(h, &case.lent, ask))
@@ -654,7 +676,7 @@ fn every_playground_story_reads_at_the_door_as_the_plain_model_does() {
                     held: true,
                 };
                 let want = model::decide(Some(&told.history), &case.lent, &ask);
-                let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
+                let (got, why, ..) = door_verdict(&case, (&record, &ids), &ask);
                 if got != want {
                     out.push(format!(
                         "{} at {at}: {ask:?} on {lend}: D {want:?}, door {got:?} ({why})",
@@ -710,7 +732,7 @@ fn an_operation_and_unit_no_code_names_are_approved_and_narrowed() {
             want,
             "D for {who} at {level}"
         );
-        let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
+        let (got, why, ..) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door for {who} at {level}: {why}");
     }
 }
@@ -862,7 +884,7 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
             "D, case {i}"
         );
         let (record, ids) = write::record(&history);
-        let (got, why, _) = door_verdict(&case, (&record, &ids), &ask);
+        let (got, why, ..) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
     }
 }
@@ -1266,7 +1288,7 @@ fn svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_
             "D, case {i}"
         );
         let (record, ids) = write::record(&history);
-        let (got, why, unbound) = door_verdict(&case, (&record, &ids), &ask);
+        let (got, why, unbound, _) = door_verdict(&case, (&record, &ids), &ask);
         assert_eq!(got, want, "the door, case {i}: {why}");
         let said: BTreeSet<_> = (model::unbound(&history, lent, &ask).into_iter())
             .map(|(label, k)| (ids[&label].clone(), write::part(k)))
@@ -1397,6 +1419,19 @@ fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
     assert_eq!(
         replay(&serde_json::from_str(&rewritten).unwrap(), &given),
         Err(replay::Unreplayed::Kernel(k::ReplayError::JudgmentChanged))
+    );
+    // Why the group kept Cy out, rewritten: the kernel's judgment is the same, the group's answer is not.
+    assert_eq!(text.matches(r#"{"refused":"unapproved"}"#).count(), 1);
+    let blamed = text.replace(
+        r#"{"refused":"unapproved"}"#,
+        &format!(
+            r#"{{"refused":"setting","act":"{}","part":"most"}}"#,
+            ids["glow"]
+        ),
+    );
+    assert_eq!(
+        replay(&serde_json::from_str(&blamed).unwrap(), &given),
+        Err(replay::Unreplayed::Answered(write::GROUP.into()))
     );
     // The record as it stands after a later withdrawal of Bo's approval: not the head read, so no verdict.
     let mut later = history.clone();

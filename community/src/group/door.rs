@@ -12,9 +12,7 @@
 //! this holds no view of whose say a limit is. A setting in force that its layer doesn't bind is said ([`Unbound`]),
 //! never enforced, and a group whose binding is unsaid is unknown, never all or none. Jobs, seats and together the door
 //! never enforces, so each in force on the thing is said, whatever the layer binds.
-use super::{
-    Command, Declared, GroupLayer, GroupState, Limit, Offer, Reason, Standing, ThingId, Value,
-};
+use super::{Command, Declared, GroupState, Limit, Offer, Reason, Standing, ThingId, Value};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
 use eudoxia as k;
 use serde::{Deserialize, Serialize};
@@ -204,7 +202,8 @@ pub struct Stated {
     pub value: i64,
 }
 
-/// A group's answer to one command: let in (up to `most`, if it narrows the amount), not, or why it can't be known.
+/// A group's answer to one command: let in (up to `most`, if it narrows the amount), not and why, or why it can't be
+/// known.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "answer", rename_all = "snake_case")]
 pub enum Answer {
@@ -213,10 +212,22 @@ pub enum Answer {
         by: Vec<String>,
         most: Option<i64>,
     },
-    No,
+    /// Kept out, by each of these, in any reading: never empty.
+    No {
+        why: BTreeSet<Refused>,
+    },
     Unknown {
         reason: Reason,
     },
+}
+
+/// What keeps a command out of a group: no approval in force covers it where the lend requires one, or a part of a
+/// setting in force, by its act, that the layer binds.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "refused", rename_all = "snake_case")]
+pub enum Refused {
+    Unapproved,
+    Setting { act: String, part: Part },
 }
 
 /// Whether approval `c` covers `sent` on `lend`, as svrngs's door judged it: the lend's lender, resource and verb, the
@@ -237,9 +248,9 @@ fn covers(c: &Command, lend: &Lend, sent: &Sent) -> bool {
         && c.people.contains(&sent.person)
 }
 
-/// One reading's answer: the approvals in force covering `sent` (when `required`), then the parts of the limits in
-/// force on the thing that `binds` binds, the group's people at once last, so any refusal comes before a count unsaid.
-/// A bound in-force setting for the thing that can't be read refuses, as [`super::check`] does.
+/// One reading's answer: the approvals in force covering `sent` (when `required`), then each part of each limit in
+/// force on the thing that `binds` binds, each judged alone, so every one that refuses is said; a refusal comes before
+/// a count unsaid. A bound in-force setting for the thing that can't be read refuses, as [`super::check`] does.
 fn one(
     v: &super::View,
     lend: &Lend,
@@ -250,10 +261,15 @@ fn one(
     let thing = ThingId(lend.resource.clone());
     let sets = |t: Option<&ThingId>| t.is_none_or(|t| *t == thing);
     let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
-    if (held.clone())
-        .any(|h| h.value.is_none() && sets(h.thing.as_ref()) && binds.binds(&h.act, None))
-    {
-        return Answer::No;
+    let mut why = BTreeSet::new();
+    let refused = |act: &str, part| Refused::Setting {
+        act: act.into(),
+        part,
+    };
+    for h in held.clone() {
+        if h.value.is_none() && sets(h.thing.as_ref()) && binds.binds(&h.act, None) {
+            why.insert(refused(&h.act, Part::Unreadable));
+        }
     }
     let mut by: Vec<String> = (held.clone())
         .filter_map(|h| match &h.value {
@@ -262,46 +278,52 @@ fn one(
         })
         .collect();
     if required && by.is_empty() {
-        return Answer::No;
+        why.insert(Refused::Unapproved);
     }
-    let limits: Vec<Limit> = (held.filter_map(|h| match &h.value {
-        Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some(binds.of(&h.act, l)),
+    let limits = held.filter_map(|h| match &h.value {
+        Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some((&h.act, binds.of(&h.act, l))),
         _ => None,
-    }))
-    .collect();
-    let mut other = Vec::new();
-    let met = GroupLayer::meet(&limits, &mut other);
-    if met
-        .members
-        .as_ref()
-        .is_some_and(|m| !m.contains(&sent.person))
-        || other.contains(&sent.verb)
-        || (met.no_guests && sent.comes == Comes::Guest)
-    {
-        return Answer::No;
-    }
-    let most = match (met.most.get(&sent.verb), &sent.amount) {
-        (None, _) => None,
-        (Some(m), Some(s)) if m.unit == s.unit => Some(m.value),
-        // A most the command states no amount in, or another unit's, can't be met.
-        (Some(_), _) => return Answer::No,
-    };
-    // Past the group's most, this command is refused here: the kernel holds the same ceiling, so both read alike.
-    if let (Some(m), Some(s)) = (most, &sent.amount)
-        && s.value > m
-    {
-        return Answer::No;
-    }
-    // The group's own people at once, with this use: a count the embedding left unsaid is unknown, never none.
-    if let Some(n) = met.at_once {
-        let Some(&c) = sent.using.ours.get(group) else {
-            return Answer::Unknown {
-                reason: Reason::Uncounted,
-            };
-        };
-        if c > u32::from(n.get()) {
-            return Answer::No;
+    });
+    let (mut most, mut uncounted) = (None::<i64>, false);
+    for (act, l) in limits {
+        if l.members
+            .as_ref()
+            .is_some_and(|m| !m.contains(&sent.person))
+        {
+            why.insert(refused(act, Part::Members));
         }
+        if l.no_guests && sent.comes == Comes::Guest {
+            why.insert(refused(act, Part::NoGuests));
+        }
+        // A most the command states no amount in, another unit's, or less than it asks, refuses; the kernel holds the
+        // least of the rest as its ceiling, so both read alike.
+        match (l.most.get(&sent.verb), &sent.amount) {
+            (None, _) => {}
+            (Some(m), Some(s)) if m.unit == s.unit && s.value <= m.value => {
+                most = Some(most.map_or(m.value, |had| had.min(m.value)));
+            }
+            (Some(_), _) => {
+                why.insert(refused(act, Part::Most));
+            }
+        }
+        // The group's own people at once, with this use: a count the embedding left unsaid is unknown, never none.
+        if let Some(n) = l.at_once {
+            match sent.using.ours.get(group) {
+                None => uncounted = true,
+                Some(&c) if c > u32::from(n.get()) => {
+                    why.insert(refused(act, Part::AtOnce));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    if !why.is_empty() {
+        return Answer::No { why };
+    }
+    if uncounted {
+        return Answer::Unknown {
+            reason: Reason::Uncounted,
+        };
     }
     by.sort();
     Answer::Yes { by, most }
@@ -356,6 +378,16 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str, require
             by.sort();
             by.dedup();
             Answer::Yes { by, most }
+        }
+        // Kept out in every reading: by whatever kept it out in any.
+        Answer::No { .. } => {
+            let why = (each.iter())
+                .flat_map(|a| match a {
+                    Answer::No { why } => why.clone(),
+                    _ => BTreeSet::new(),
+                })
+                .collect();
+            Answer::No { why }
         }
         a => a.clone(),
     }
@@ -471,7 +503,7 @@ pub fn door(
         let src = source(&name, "group-evidence", evidence)?;
         let (state, most) = match &answer {
             Answer::Yes { most, .. } => (k::FactState::Established, *most),
-            Answer::No => (k::FactState::Refused(k::Reason::NoGrant), None),
+            Answer::No { .. } => (k::FactState::Refused(k::Reason::NoGrant), None),
             Answer::Unknown { .. } => (k::FactState::Missing, None),
         };
         let owner = k::Owner::new(&name).map_err(|_| Unbuilt::Name(name.clone()))?;

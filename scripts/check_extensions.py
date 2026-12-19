@@ -378,15 +378,15 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("arrival order changes a verdict", fold, "        put.sort_by(|x, y| (x.ts_unix, &x.id).cmp(&(y.ts_unix, &y.id)));\n", ""),
     ("the lender's stated count of people at once ignored", door, "if let Some(n) = lend.offer.at_once {", "if let Some(n) = lend.offer.at_once.filter(|_| false) {"),
     ("the lender's unstated count of people at once read as none", door, "if let Some(n) = sent.using.everyone {", "if let n = sent.using.everyone.unwrap_or(0) {"),
-    ("a group's stated count of its people at once ignored", door, "if c > u32::from(n.get()) {", "if false && c > u32::from(n.get()) {"),
-    ("a group's unstated count of its people at once read as none", door, "let Some(&c) = sent.using.ours.get(group) else {", "let Some(&c) = sent.using.ours.get(group).or(Some(&0)) else {"),
+    ("a group's stated count of its people at once ignored", door, "Some(&c) if c > u32::from(n.get()) => {", "Some(&c) if false && c > u32::from(n.get()) => {"),
+    ("a group's unstated count of its people at once read as none", door, "match sent.using.ours.get(group) {", "match sent.using.ours.get(group).or(Some(&0)) {"),
     ("a guest let in where the lender welcomes none", door, "if sent.comes == Comes::Guest && !lend.offer.guests", "if false"),
-    ("a guest let in where the group agreed none", door, "|| (met.no_guests && sent.comes == Comes::Guest)", "|| false"),
+    ("a guest let in where the group agreed none", door, "if l.no_guests && sent.comes == Comes::Guest {", "if false && l.no_guests && sent.comes == Comes::Guest {"),
     ("a change of procedure put by someone not in the group", fold, "if !holds(a, scope.as_ref(), a.ts_unix) {", "if false && !holds(a, scope.as_ref(), a.ts_unix) {"),
 ]]
 occupancy = "people_at_once_and_guests_are_judged_from_the_counts_stated"
-cases += [("group: by hand, a group's unstated count read as none", door, "let Some(&c) = sent.using.ours.get(group) else {", "let Some(&c) = sent.using.ours.get(group).or(Some(&0)) else {", "group_sweep", occupancy)]
-cases += [("group: by hand, a guest let in where the group agreed none", door, "|| (met.no_guests && sent.comes == Comes::Guest)", "|| false", "group_sweep", occupancy)]
+cases += [("group: by hand, a group's unstated count read as none", door, "match sent.using.ours.get(group) {", "match sent.using.ours.get(group).or(Some(&0)) {", "group_sweep", occupancy)]
+cases += [("group: by hand, a guest let in where the group agreed none", door, "if l.no_guests && sent.comes == Comes::Guest {", "if false && l.no_guests && sent.comes == Comes::Guest {", "group_sweep", occupancy)]
 # Replay (community/src/group/replay.rs): a kept decision gives its verdict from the bytes it pins and from nothing else.
 replay = "community/src/group/replay.rs"
 replayed = "a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else"
@@ -411,6 +411,11 @@ cases += [(f"group: {label}", door, needle, replacement, "group_sweep", said) fo
     ("a job in force dropped from the report", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![],"),
     ("a job the layer names taken as bound, unenforced", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![(Part::Job, binds.binds(&h.act, None))],"),
     ("a seat said on every thing, not its job's", "Some(Value::Seat(s)) => job(&s.job),", "Some(Value::Seat(_)) => None,"),
+]]
+cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) for label, name, needle, replacement, test in [
+    ("a refusal names a part that didn't refuse", door, "why.insert(refused(act, Part::Members));", "why.insert(refused(act, Part::NoGuests));", swept),
+    ("a refusal says only what one reading kept it out by", door, "        Answer::No { .. } => {", "        Answer::No { .. } if false => {", swept),
+    ("a kept reason replayed unchecked", replay, "if let Some(group) = otherwise {", "if let Some(group) = otherwise.filter(|_| false) {", replayed),
 ]]
 chosen = "svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [

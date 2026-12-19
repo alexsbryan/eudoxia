@@ -25,6 +25,8 @@
 //! - a group's limit binds only as the door is told: each part of the kinds it names, every part of the limits it
 //!   names; a limit that can't be read has no kind, so it binds wherever any kind does. Told nothing, the group's
 //!   say can't be judged;
+//! - a group that keeps a use out says what did: no approval covering it where one is needed, and each part of each
+//!   limit it binds that keeps it out, judged alone; in any reading, where every reading keeps it out;
 //! - svrngs's choice, one way of telling it: a group's door and turns bind always (no guests; how many at once,
 //!   when a guest asks; the most one asking may ask). What makes the lender's offer smaller for the group's own
 //!   members (at once for members, only these members) binds only on the lender's yes: that kind handed to the group
@@ -519,7 +521,7 @@ fn covers(cmd: &Cmd, lent: &Lent, ask: &Ask) -> bool {
 }
 
 /// At most `most` at once, by `count`: within, past it, or not counted.
-fn at_once(most: Option<u16>, count: Option<u32>) -> Verdict {
+fn at_once_of(most: Option<u16>, count: Option<u32>) -> Verdict {
     match (most, count) {
         (None, _) => Verdict::Permit,
         (Some(_), None) => Verdict::Unknown,
@@ -528,30 +530,45 @@ fn at_once(most: Option<u16>, count: Option<u32>) -> Verdict {
     }
 }
 
-/// The group's say on `ask`, by one reading, with only what `bound` binds: let in, kept out, or not counted.
-fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool, bound: &Bound) -> Verdict {
+/// What keeps a use out of a group, in the model's words: no approval covering it where one is needed, or a part of a
+/// limit in force by its label (none: a limit that can't be read).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Why {
+    Unapproved,
+    Part(String, Option<Kind>),
+}
+
+/// The group's say on `ask`, by one reading, with only what `bound` binds: let in, kept out (and by what: each part
+/// that keeps it out, judged alone), or not counted. A refusal comes before a count unsaid.
+fn group_once(
+    r: &Reading,
+    lent: &Lent,
+    ask: &Ask,
+    required: bool,
+    bound: &Bound,
+) -> (Verdict, BTreeSet<Why>) {
     let (kinds, labels) = bound;
     let binds = |label: &str, kind: Kind| kinds.contains(&kind) || labels.contains(label);
     let terms = r.in_force();
+    let mut why = BTreeSet::new();
     let approved = terms.iter().any(|(_, t)| match t {
         Term::Command { cmd, .. } => covers(cmd, lent, ask),
         _ => false,
     });
     if required && !approved {
-        return Verdict::Refuse;
+        why.insert(Why::Unapproved);
     }
     let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
     // An agreed limit that can't be read keeps everyone out wherever it binds: never followed in part.
-    let unreadable = |l: &str, t: &Term| match t {
-        Term::Unreadable { thing, .. } => {
-            reaches(thing) && (!kinds.is_empty() || labels.contains(l))
+    for (label, t) in &terms {
+        if let Term::Unreadable { thing, .. } = t
+            && reaches(thing)
+            && (!kinds.is_empty() || labels.contains(*label))
+        {
+            why.insert(Why::Part(label.to_string(), None));
         }
-        _ => false,
-    };
-    if (terms.iter()).any(|(l, t)| unreadable(l, t)) {
-        return Verdict::Refuse;
     }
-    let mut fewest: Option<u16> = None;
+    let mut uncounted = false;
     for (label, t) in &terms {
         let Term::Limit {
             thing,
@@ -567,11 +584,13 @@ fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool, bound: &Bound
         if !reaches(thing) {
             continue;
         }
+        let part = |k| Why::Part(label.to_string(), Some(k));
         let members = members.as_ref().filter(|_| binds(label, Kind::Members));
-        if members.is_some_and(|m| !m.contains(&ask.who))
-            || (*no_guests && ask.guest && binds(label, Kind::NoGuests))
-        {
-            return Verdict::Refuse;
+        if members.is_some_and(|m| !m.contains(&ask.who)) {
+            why.insert(part(Kind::Members));
+        }
+        if *no_guests && ask.guest && binds(label, Kind::NoGuests) {
+            why.insert(part(Kind::NoGuests));
         }
         if let Some((verb, n, unit)) = most
             && *verb == ask.verb
@@ -579,30 +598,54 @@ fn group_once(r: &Reading, lent: &Lent, ask: &Ask, required: bool, bound: &Bound
         {
             match &ask.amount {
                 Some((_, u, v)) if u == unit && v <= n => {}
-                _ => return Verdict::Refuse,
+                _ => {
+                    why.insert(part(Kind::Most));
+                }
             }
         }
         if let Some(n) = at_once.filter(|_| binds(label, Kind::AtOnce)) {
-            fewest = Some(fewest.map_or(n, |f| f.min(n)));
+            match at_once_of(Some(n), ask.ours) {
+                Verdict::Refuse => {
+                    why.insert(part(Kind::AtOnce));
+                }
+                Verdict::Unknown => uncounted = true,
+                Verdict::Permit => {}
+            }
         }
     }
-    at_once(fewest, ask.ours)
+    let verdict = if !why.is_empty() {
+        Verdict::Refuse
+    } else if uncounted {
+        Verdict::Unknown
+    } else {
+        Verdict::Permit
+    };
+    (verdict, why)
 }
 
 /// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown, as it is where the door
 /// was told nothing of what its layer binds.
 pub fn group(h: &History, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
+    judged(h, lent, ask, required).0
+}
+
+/// What keeps `ask` out of the group, where it does: whatever keeps it out in any reading.
+pub fn why(h: &History, lent: &Lent, ask: &Ask, required: bool) -> BTreeSet<Why> {
+    judged(h, lent, ask, required).1
+}
+
+fn judged(h: &History, lent: &Lent, ask: &Ask, required: bool) -> (Verdict, BTreeSet<Why>) {
     let Some(bound) = bound(h, lent, ask) else {
-        return Verdict::Unknown;
+        return (Verdict::Unknown, BTreeSet::new());
     };
-    let each: Vec<Verdict> = (asides(h).iter())
+    let each: Vec<(Verdict, BTreeSet<Why>)> = (asides(h).iter())
         .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required, &bound))
         .collect();
-    if each.iter().all(|v| *v == each[0]) {
-        each[0]
-    } else {
-        Verdict::Unknown
+    if !each.iter().all(|(v, _)| *v == each[0].0) {
+        return (Verdict::Unknown, BTreeSet::new());
     }
+    let why = (each.iter()).flat_map(|(_, w)| w.iter().cloned()).collect();
+    (each[0].0, why)
 }
 
 /// Each part of a limit in force on the lent thing, in any reading, that the group's layer doesn't bind on `ask`, by
@@ -662,7 +705,7 @@ pub fn lender(lent: &Lent, ask: &Ask) -> Verdict {
             None => lent.unit.is_empty(),
         };
     if ok {
-        at_once(lent.at_once, ask.everyone)
+        at_once_of(lent.at_once, ask.everyone)
     } else {
         Verdict::Refuse
     }

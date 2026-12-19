@@ -317,6 +317,17 @@ pub fn part(k: Option<Kind>) -> door::Part {
     k.map_or(door::Part::Unreadable, |k| kind(k).into())
 }
 
+/// What keeps a use out of a group, as the door says it, its labels by `ids`.
+pub fn refused(w: super::model::Why, ids: &BTreeMap<String, String>) -> door::Refused {
+    match w {
+        super::model::Why::Unapproved => door::Refused::Unapproved,
+        super::model::Why::Part(label, k) => door::Refused::Setting {
+            act: ids[&label].clone(),
+            part: part(k),
+        },
+    }
+}
+
 /// What the door is told the group's layer binds on `a`: as stated, its labels by `ids`, or svrngs's choice read from
 /// `record` at its moment.
 pub fn binds(

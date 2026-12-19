@@ -216,19 +216,54 @@ fn say(op: &str, holder: &str, room: &Scope) -> ActKind {
 }
 
 /// Who stood when, as the house's grants of a say; `who` names each: first key, or the old name.
+///
+/// Each person's spans are joined into the stretches they stood, so no grant and withdrawal of one person ever share a
+/// second: canon orders acts in one second by id, made from keys, and who stood must not hang on how keys sort.
 fn membership(group: &str, spans: &[Span], room: &Scope, who: fn(&Span) -> &str) -> Vec<Act> {
     let house = format!("house:{group}");
     let mut acts = vec![Act::new(say("grant", &house, room), 0, &house)];
-    for s in spans {
-        let who = human(who(s));
-        let at = s.joined.unwrap_or(FOUNDED_AT);
-        acts.push(Act::new(say("grant", &who, room), at, &house));
-        let left = s
-            .left
-            .map(|at| Act::new(say("withdraw", &who, room), at, &house));
-        acts.extend(left);
+    for (who, stood) in stretches(spans, who) {
+        let who = human(who);
+        for (from, until) in stood {
+            acts.push(Act::new(say("grant", &who, room), from, &house));
+            let left = until.map(|at| Act::new(say("withdraw", &who, room), at, &house));
+            acts.extend(left);
+        }
     }
     acts
+}
+
+/// The stretches one person stood: from, until (none: still).
+type Stood = Vec<(i64, Option<i64>)>;
+
+/// Each person `who` names, in the order first spanned, with the stretches they stood, apart and in order. A span
+/// starting when or before another ends continues it; one ending when or before it starts holds nothing.
+fn stretches(spans: &[Span], who: fn(&Span) -> &str) -> Vec<(&str, Stood)> {
+    let mut out: Vec<(&str, Stood)> = Vec::new();
+    for s in spans {
+        let span = (s.joined.unwrap_or(FOUNDED_AT), s.left);
+        if span.1.is_some_and(|until| until <= span.0) {
+            continue;
+        }
+        match out.iter_mut().find(|(w, _)| *w == who(s)) {
+            Some((_, stood)) => stood.push(span),
+            None => out.push((who(s), alloc::vec![span])),
+        }
+    }
+    for (_, stood) in &mut out {
+        stood.sort();
+        let mut joined: Stood = Vec::new();
+        for (from, until) in stood.drain(..) {
+            match joined.last_mut() {
+                Some((_, last)) if last.is_none_or(|l| from <= l) => {
+                    *last = last.zip(until).map(|(l, u)| l.max(u));
+                }
+                _ => joined.push((from, until)),
+            }
+        }
+        *stood = joined;
+    }
+    out
 }
 
 fn key(s: &Span) -> &str {

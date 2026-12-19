@@ -38,7 +38,14 @@ type Labels = Vec<(String, String)>;
 
 /// The file's cases, each entry made the record's: its writer's device signs it, its person's first key as given.
 pub fn cases() -> Vec<Case> {
-    let file: Value = serde_json::from_str(include_str!("conformance/commands.json")).unwrap();
+    cases_of(include_str!("conformance/commands.json"), &|person| {
+        format!("{person}-key")
+    })
+}
+
+/// The cases of a file read as `text`, an entry's person's key `key(person)` unless it gives one.
+fn cases_of(text: &str, key: &dyn Fn(&str) -> String) -> Vec<Case> {
+    let file: Value = serde_json::from_str(text).unwrap();
     let approval = file["approval"].as_str().unwrap();
     let mut done: Vec<(String, Vec<Entry>, Labels, Labels)> = vec![];
     let mut out = vec![];
@@ -65,7 +72,7 @@ pub fn cases() -> Vec<Case> {
                 ids.push((label.into(), id.to_string()));
                 labels.push((label.into(), format!("e{n}")));
             }
-            let key = (e.get("person_key").cloned()).unwrap_or(json!(format!("{person}-key")));
+            let key = (e.get("person_key").cloned()).unwrap_or(json!(key(person)));
             let app = e.get("app").cloned().unwrap_or(json!("canon"));
             entries.push(Entry {
                 id: format!("e{n}"),
@@ -168,18 +175,59 @@ fn differs(name: &str) -> Option<Value> {
     }
 }
 
-#[test]
-fn every_reader_case_answers_alike() {
-    let cases = cases();
-    assert_eq!(cases.len(), 23, "every case read");
+/// Each case answered otherwise than expected, said.
+fn unlike(cases: &[Case]) -> Vec<String> {
     let mut unlike = vec![];
-    for case in &cases {
+    for case in cases {
         let got = answer(case);
         let expect = differs(&case.name).unwrap_or_else(|| case.expect.clone());
         if got != expect {
             unlike.push(format!("{}\n  got    {got}\n  expect {expect}", case.name));
         }
     }
+    unlike
+}
+
+#[test]
+fn every_reader_case_answers_alike() {
+    let cases = cases();
+    assert_eq!(cases.len(), 23, "every case read");
+    let unlike = unlike(&cases);
+    assert!(
+        unlike.is_empty(),
+        "{} unlike:\n{}",
+        unlike.len(),
+        unlike.join("\n")
+    );
+}
+
+/// The same cases with each `<name>-key` a 64-hex key, as svrngs's are: acts at one second are ordered by ids made from
+/// keys, so what a record says must not hang on how its keys sort.
+#[test]
+fn every_reader_case_answers_alike_with_keys_as_long_as_real_ones() {
+    // Longest first, so "cy2-key" is never read as "cy-key" and a 2.
+    let keys = [
+        ("cy2-key", format!("{}32", "63".repeat(31))),
+        ("ada-key", "61".repeat(32)),
+        ("bo-key", "62".repeat(32)),
+        ("cy-key", "63".repeat(32)),
+        ("dee-key", "64".repeat(32)),
+    ];
+    // Made long in the file, so each "@label" names the act its long keys make.
+    let mut text = include_str!("conformance/commands.json").to_string();
+    for (short, long) in &keys {
+        text = text.replace(short, long);
+    }
+    let long = |person: &str| {
+        let short = format!("{person}-key");
+        (keys.iter().find(|(s, _)| *s == short)).map_or(short, |(_, l)| l.clone())
+    };
+    let cases = cases_of(&text, &long);
+    for c in &cases {
+        let record = serde_json::to_string(&c.record).unwrap();
+        assert!(!record.contains("-key"), "{}: a key not made long", c.name);
+    }
+    let unlike = unlike(&cases);
     assert!(
         unlike.is_empty(),
         "{} unlike:\n{}",

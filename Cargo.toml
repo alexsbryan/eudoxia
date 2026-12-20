@@ -26,6 +26,10 @@ name = "canon"
 required-features = ["canon"]
 
 [[test]]
+name = "canon_seats"
+required-features = ["canon"]
+
+[[test]]
 name = "speed"
 required-features = ["canon"]
 

@@ -1848,3 +1848,159 @@ fn a_limit_put_outside_the_house_is_said_to_take_no_effect() {
     let said = model::unbound(&history, &lent, &ask);
     assert_eq!(said, [("outside".into(), model::Loose::Outside)].into());
 }
+
+/// A setting's room is in its words and in its author's placement in the same second, alike. Placed elsewhere, or
+/// unplaced once an earlier setting was placed, it is set aside with its placement; a record placing none reads as it
+/// always did; and a placement written later moves nothing.
+#[test]
+fn a_settings_room_is_its_words_and_its_authors_placement_alike() {
+    let limit = |label: &str, by: &str, at: i64| Event::Propose {
+        label: label.into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        term: Term::Limit {
+            scope: ROOM.into(),
+            thing: Some("oven".into()),
+            members: None,
+            most: None,
+            at_once: Some(1),
+            no_guests: false,
+        },
+    };
+    let yes = |to: &str, by: &str, at: i64| Event::Answer {
+        label: format!("{to}/{by}"),
+        to: to.into(),
+        by: by.into(),
+        writer: Writer::Own,
+        at: FOUNDED + at,
+        yes: true,
+        because: String::new(),
+    };
+    let room = Event::Propose {
+        label: "room".into(),
+        by: "ana".into(),
+        writer: Writer::Own,
+        at: FOUNDED + 100,
+        term: Term::Procedure {
+            scope: Some(ROOM.into()),
+            rule: Rule::Majority,
+        },
+    };
+    let history = |first: i64, second: i64| History {
+        people: ["ana", "bo", "cy"].map(person).to_vec(),
+        founding: Rule::Majority,
+        events: vec![
+            room.clone(),
+            yes("room", "bo", 200),
+            limit("a", "ana", first),
+            yes("a", "bo", first + 100),
+            limit("b", "bo", second),
+            yes("b", "cy", second + 100),
+        ],
+    };
+    let at = FOUNDED + DAY;
+    // Each entry renumbered in its writer's order, as a carrier would hand the record over.
+    let rebuilt = |record: &group::Record, entries: Vec<group::Entry>| {
+        let mut seq: BTreeMap<String, u64> = BTreeMap::new();
+        let entries = (entries.into_iter().enumerate())
+            .map(|(i, e)| {
+                let n = seq.entry(e.actor.clone()).or_default();
+                *n += 1;
+                group::Entry {
+                    id: format!("e{i}"),
+                    seq: *n,
+                    ..e
+                }
+            })
+            .collect();
+        group::Record {
+            entries,
+            ..record.clone()
+        }
+    };
+    let placing = |e: &group::Entry, id: &str| {
+        let act = &e.payload.as_ref().unwrap()["act"];
+        act["op"] == "scoped" && act["commitment"] == id
+    };
+    let read = |record: &group::Record, id: &str| {
+        let state = write::state(record, at);
+        let entry = (state.entries.iter()).find_map(|e| match &e.reading {
+            Reading::SetAside { act, why } if act.id.as_str() == id => Some(Some(*why)),
+            Reading::Counted { act } if act.id.as_str() == id => Some(None),
+            _ => None,
+        });
+        let put = state
+            .proposals
+            .iter()
+            .find(|p| p.act == id)
+            .map(|p| p.state);
+        (entry.flatten(), put)
+    };
+    let (native, ids) = write::record(&history(300, 400));
+    let b = ids["b"].as_str();
+    assert_eq!(read(&native, b), (None, Some(State::Agreed)));
+    // B placed in another room than its words name: set aside, its placement too, and A stands as before.
+    let mut elsewhere = native.entries.clone();
+    for e in elsewhere.iter_mut().filter(|e| placing(e, b)) {
+        e.payload.as_mut().unwrap()["act"]["scope"] = "house.lends".into();
+    }
+    let elsewhere = rebuilt(&native, elsewhere);
+    assert_eq!(read(&elsewhere, b), (Some(Aside::PlacedElsewhere), None));
+    let state = write::state(&elsewhere, at);
+    let aside = |r: &Reading| {
+        matches!(
+            r,
+            Reading::SetAside {
+                why: Aside::PlacedElsewhere,
+                ..
+            }
+        )
+    };
+    assert_eq!(
+        state.entries.iter().filter(|e| aside(&e.reading)).count(),
+        2
+    );
+    assert_eq!(read(&elsewhere, &ids["a"]), read(&native, &ids["a"]));
+    // B unplaced, after A was placed: set aside.
+    let unplaced = (native.entries.iter())
+        .filter(|e| !placing(e, b))
+        .cloned()
+        .collect();
+    let unplaced = rebuilt(&native, unplaced);
+    assert_eq!(read(&unplaced, b), (Some(Aside::Unplaced), None));
+    assert!(unreached(&unplaced, [at].into_iter()).is_empty());
+    // B unplaced and written before A was placed: it reads as before.
+    let (early, ids_early) = write::record(&history(400, 300));
+    let b_early = ids_early["b"].as_str();
+    let early_unplaced = (early.entries.iter())
+        .filter(|e| !placing(e, b_early))
+        .cloned()
+        .collect();
+    assert_eq!(
+        read(&rebuilt(&early, early_unplaced), b_early),
+        (None, Some(State::Agreed))
+    );
+    // A record placing no setting reads exactly as the same record placed.
+    let scoped = |e: &group::Entry| e.payload.as_ref().unwrap()["act"]["op"] == "scoped";
+    let legacy = rebuilt(
+        &native,
+        native
+            .entries
+            .iter()
+            .filter(|e| !scoped(e))
+            .cloned()
+            .collect(),
+    );
+    let (was, is) = (write::state(&native, at), write::state(&legacy, at));
+    assert_eq!(was.proposals, is.proposals);
+    assert_eq!(was.views, is.views);
+    // B's author placing it in another room a day later moves nothing: only the placement written with it counts.
+    let mut later = native.entries.clone();
+    let mut moved = later.iter().find(|e| placing(e, b)).unwrap().clone();
+    moved.ts_unix += DAY / 2;
+    moved.payload.as_mut().unwrap()["act"]["scope"] = "house.lends".into();
+    later.push(moved);
+    let later = rebuilt(&native, later);
+    assert_eq!(read(&later, b), (None, Some(State::Agreed)));
+}

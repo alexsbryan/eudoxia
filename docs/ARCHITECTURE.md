@@ -133,8 +133,13 @@ own door tests handed its door at 052c72d04, with each part the door said).
 
 One proposal carries one typed setting (a limit, a job, a seat, or jobs that
 grant only together) in its own text, so a yes to its id is a yes to exactly
-it. It is decided by canon under the procedure adopted for its own scope before
-it was filed, as the record stood at each moment: settled once, never reopened.
+it. Its writer also places it, in the same second, in the room its words name
+(canon's `scoped`), so canon's own group reader, canon-institution, reads it in
+that room; one placed elsewhere, or unplaced once an earlier setting was placed,
+is set aside with its placement, and a record placing no setting reads as it
+always did. It is decided by canon under the procedure adopted for its own
+scope before it was filed, as the record stood at each moment: settled once,
+never reopened.
 An answer dated at or before its proposal counts for nothing; a writer's same
 proposal filed again while the first is open is one submission. The state holds
 every proposal (each setting, each removal, each rule in prose, each change of

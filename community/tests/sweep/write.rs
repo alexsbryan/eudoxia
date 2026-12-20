@@ -166,6 +166,17 @@ impl Out {
     }
 }
 
+impl Out {
+    /// A setting's room as canon places it: by its writer, in the same second, in the room its words name.
+    fn place(&mut self, by: &str, writer: &Writer, at: i64, label: &str, term: &Term) {
+        let (Term::Limit { scope, .. } | Term::Unreadable { scope, .. }) = term else {
+            unreachable!("only a setting's words name a room")
+        };
+        let act = json!({"op": "scoped", "commitment": self.ids[label], "scope": scope});
+        self.push(by, writer, at, act, None);
+    }
+}
+
 /// The record a story's history makes, each event an entry of its writer's in the history's order, and each act's id
 /// by its label.
 pub fn record(h: &History) -> (Record, BTreeMap<String, String>) {
@@ -205,13 +216,16 @@ pub fn record(h: &History) -> (Record, BTreeMap<String, String>) {
                         out.push(by, &w, *p, act, None);
                     }
                 }
-                Term::Limit { .. } | Term::Unreadable { .. } => out.push(
-                    by,
-                    &w,
-                    *at,
-                    json!({"op": "assert", "text": text(term)}),
-                    Some(label),
-                ),
+                Term::Limit { .. } | Term::Unreadable { .. } => {
+                    out.push(
+                        by,
+                        &w,
+                        *at,
+                        json!({"op": "assert", "text": text(term)}),
+                        Some(label),
+                    );
+                    out.place(by, &w, *at, label, term);
+                }
             },
             Event::Answer {
                 label,
@@ -246,6 +260,7 @@ pub fn record(h: &History) -> (Record, BTreeMap<String, String>) {
             } => {
                 let act = json!({"op": "supersede", "old": [out.ids[of]], "text": text(term)});
                 out.push(by, &w, *at, act, Some(label));
+                out.place(by, &w, *at, label, term);
             }
             // A real key, its act's envelope (and so its signature) gone as a carrier keeps it.
             Event::Key { label, by, at } => {

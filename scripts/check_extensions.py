@@ -459,6 +459,16 @@ cases += [(f"group: {label}", fold, needle, replacement, "group", test) for labe
      "second = canon.holders_at(asked.1, asked.2);", "a_second_vote_after_turnover_asks_the_house_it_opened_to"),
 ]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
+# A setting's room is its words' and its author's placement in the same second, alike (canon's `scoped`).
+placement = "a_settings_room_is_its_words_and_its_authors_placement_alike"
+cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placement) for label, needle, replacement in [
+    ("a setting placed in another room than its words name read by its words",
+     "_ if !at.is_empty() && !agrees(x) => Aside::PlacedElsewhere,", "_ if false && !agrees(x) => Aside::PlacedElsewhere,"),
+    ("a setting unplaced once settings are placed read by its words",
+     "first_placed.is_some_and(|t| t <= p.filed)", "first_placed.is_some_and(|t| false && t <= p.filed)"),
+    ("a placement written later moves a setting",
+     ".filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)", ".filter(|s| s.actor == p.act.actor)"),
+]]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

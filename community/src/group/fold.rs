@@ -695,6 +695,49 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             filed,
         });
     }
+    // A setting's room is its words'. Its author also places it there in the same second, as canon's group reader reads
+    // a room; one placed elsewhere, or unplaced once an earlier setting was placed, is set aside with its placement.
+    let placings = |p: &Put| -> Vec<(&ActId, &Scope)> {
+        (held.iter())
+            .filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)
+            .filter_map(|s| match &s.kind {
+                ActKind::Scoped { commitment, scope } if *commitment == p.act.id => {
+                    Some((&s.id, scope))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let command =
+        |p: &Put| matches!(&p.setting, Some(Ok(s)) if matches!(s.value, Value::Command(_)));
+    let placed: Vec<(&Put, Vec<(&ActId, &Scope)>)> = (puts.iter())
+        .filter(|p| !command(p))
+        .map(|p| (p, placings(p)))
+        .collect();
+    let agrees = |(p, at): &(&Put, Vec<(&ActId, &Scope)>)| {
+        !at.is_empty() && at.iter().all(|(_, s)| p.scope.as_ref() == Some(*s))
+    };
+    let first_placed = placed
+        .iter()
+        .filter(|x| agrees(x))
+        .map(|(p, _)| p.filed)
+        .min();
+    let mut misplaced: BTreeMap<String, Aside> = BTreeMap::new();
+    for x @ (p, at) in &placed {
+        let why = match () {
+            _ if !at.is_empty() && !agrees(x) => Aside::PlacedElsewhere,
+            _ if at.is_empty()
+                && p.scope.is_some()
+                && first_placed.is_some_and(|t| t <= p.filed) =>
+            {
+                Aside::Unplaced
+            }
+            _ => continue,
+        };
+        misplaced.insert(p.act.id.to_string(), why);
+        misplaced.extend(at.iter().map(|(id, _)| (id.to_string(), why)));
+    }
+    puts.retain(|p| !misplaced.contains_key(p.act.id.as_str()));
     let ids: BTreeSet<String> = puts.iter().map(|p| p.act.id.to_string()).collect();
     for a in &held {
         let targets: Vec<String> = match &a.kind {
@@ -748,6 +791,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             _ if !now(&a) => Aside::Ahead,
             _ if early(a) => Aside::Early,
             _ if undoes_procedure(a) => Aside::UndoesProcedure,
+            _ if let Some(why) = misplaced.get(a.id.as_str()) => *why,
             _ => continue,
         };
         took.insert(a.id.to_string(), Took::Aside(why));

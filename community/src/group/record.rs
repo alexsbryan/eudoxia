@@ -171,6 +171,11 @@ pub enum Aside {
     Ahead,
     /// Set aside in some readings of the record and not in others.
     Unsure,
+    /// A setting its author placed, in the same second (canon's `scoped`), in a room its words don't name; or that
+    /// placement.
+    PlacedElsewhere,
+    /// A setting whose words name a room its author didn't place it in, written once the record's settings are placed.
+    Unplaced,
 }
 
 /// Why an act canon reads binds nothing here: words, never put to the group.

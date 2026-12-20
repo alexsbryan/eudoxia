@@ -155,6 +155,11 @@ was learned, so equal digests mean equal states at the same moment.
 stood on (its witness), and is Core RBAC's CheckAccess on every small state
 (`community/tests/group_rbac.rs`). `group_json` is the three over JSON;
 `community/wasm` builds it for a page that may run no WebAssembly.
+Beside the plain model, the sweep reads each room of every generated record and
+playground story with canon-institution's `interpret`, from the starting
+agreement its `adopted` builds, over the record less what the fold set aside;
+where the two part it names a reason from a closed list, each checked on the
+record (`community/tests/sweep/institution.rs`, `Apart`).
 `tests/conformance/group.json` holds the vectors every surface reproduces: the
 418 cases on which the lean engine and the judgment it replaced (removed after
 26c802d) answered alike on frozen inputs, and, in its `provenance`, how many

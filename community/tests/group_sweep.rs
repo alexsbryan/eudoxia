@@ -1,9 +1,13 @@
 //! The proof's sweep: for generated histories of a group composed with a lender's offer, the door's verdict (the
 //! group's record folded, each authority a required owner in one Basis, the kernel's judgment) equals D, a plain model
 //! written from what the procedures mean (sweep/model.rs), never from the fold. The playground's stories run as named
-//! histories, and an operation and unit no code names runs through the same path unchanged.
+//! histories, and an operation and unit no code names runs through the same path unchanged. Beside D, a second oracle:
+//! canon's own group reader, canon-institution, reads each room of the same records as the fold does, but for the
+//! reasons in sweep/institution.rs `Apart`.
 //!
 //! Run: `cargo test --manifest-path community/Cargo.toml --locked --all-features --test group_sweep`.
+#[path = "sweep/institution.rs"]
+mod institution;
 #[path = "sweep/model.rs"]
 mod model;
 #[path = "sweep/stories.rs"]
@@ -1847,6 +1851,43 @@ fn a_limit_put_outside_the_house_is_said_to_take_no_effect() {
     assert_eq!(model::decide(Some(&history), &lent, &ask), Verdict::Permit);
     let said = model::unbound(&history, &lent, &ask);
     assert_eq!(said, [("outside".into(), model::Loose::Outside)].into());
+}
+
+/// canon's group reader, over each generated history and each playground story at every moment read, reads each room
+/// as the fold does but for a closed list of reasons (`institution::Apart`), each checked on the record.
+#[test]
+fn canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps() {
+    let mut failed = vec![];
+    let mut seen: BTreeMap<institution::Apart, usize> = BTreeMap::new();
+    let mut check =
+        |name: String, record: &group::Record, at: i64| match institution::apart(record, at) {
+            Ok(apart) => apart
+                .into_iter()
+                .for_each(|(_, why)| *seen.entry(why).or_default() += 1),
+            Err(e) => failed.push(format!("{name} at {at}:\n{e}")),
+        };
+    for seed in 0..400 {
+        let case = generate(seed, "set", "celsius");
+        let (record, _) = write::record(&case.history);
+        for ask in &case.asks {
+            check(format!("seed {seed}"), &record, ask.at);
+        }
+    }
+    for told in stories::stories() {
+        let (record, _) = write::record(&told.history);
+        for &at in &told.moments {
+            check(told.name.clone(), &record, at);
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "{} differ:\n{}",
+        failed.len(),
+        failed.join("\n=====\n")
+    );
+    // Every reason in the list is met: none is kept for a gap the records no longer show.
+    eprintln!("apart: {seen:?}");
+    assert_eq!(seen.len(), institution::Apart::ALL.len(), "{seen:?}");
 }
 
 /// A setting's room is in its words and in its author's placement in the same second, alike. Placed elsewhere, or

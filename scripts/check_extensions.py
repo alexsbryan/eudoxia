@@ -469,6 +469,13 @@ cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placemen
     ("a placement written later moves a setting",
      ".filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)", ".filter(|s| s.actor == p.act.actor)"),
 ]]
+# canon's group reader beside the plain model: a fold reopening settled votes parts from canon-institution, and a
+# difference its reason doesn't hold for is no difference explained.
+readers = "canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps"
+cases += [("group: a settled proposal reopened, seen by canon's group reader", fold,
+           "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group_sweep", readers),
+          ("group: canon's group reader's taken-back yes explained without its revert refused", "community/tests/sweep/institution.rs",
+           "&& unclassified(&r.id))", "&& false && unclassified(&r.id))", "group_sweep", readers)]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

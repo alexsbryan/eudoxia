@@ -294,7 +294,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.scope == scope && r.since < t)", ".filter(|r| r.scope == scope)", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
     ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
     ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
-    ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group", dual),
+    ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
     ("an agreed removal ends nothing", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),", "group", "two_holders_one_seated_again_while_a_use_is_in_flight"),
     ("a replacement leaves what it replaces in force", fold, ".map(|o| (o, Why::Superseded))", ".map(|o| (o, Why::Superseded)).filter(|_| false)", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
     ("an acceptance from before the seat was agreed counts", fold, "a.actor == actor && since <= a.ts_unix && a.ts_unix <= at", "a.actor == actor && a.ts_unix <= at", "group", "acceptance_starts_a_seat_only_where_the_job_says_so"),
@@ -351,7 +351,6 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a leave and a rejoin in one second ordered by how keys sort", "community/src/group/record.rs", "Some((_, last)) if last.is_none_or(|l| from <= l) => {", "Some((_, last)) if last.is_none_or(|l| from < l) => {", "group_commands", "every_reader_case_answers_alike_with_keys_as_long_as_real_ones"),
     ("one person who joined again read as two of that name", "community/src/group/record.rs", "let keys: BTreeSet<&str> = spans", "let keys: Vec<&str> = spans", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
     ("an unreadable act of the rules leaves the approvals read", fold, "        } => entry(&r.id).is_some_and(act),", "        } => false && entry(&r.id).is_some_and(act),", "group_commands", "every_reader_case_answers_alike"),
-    ("a change of procedure reopened by a yes taken back after it carried", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a yes dated before a change of procedure counts", fold, ".chain(changes.map(|a| (a.id.to_string(), a.ts_unix)))", ".chain(changes.map(|a| (a.id.to_string(), i64::MIN)))", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a command's wait counted from its writing, not its placing", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),", "group", "a_command_waits_from_when_it_is_put_to_the_room"),
     ("someone not in the group puts a proposal", fold, "                _ => Some(NoEffect::NotHolder),", "                _ => None,", "group", "only_who_belongs_puts_a_proposal"),
@@ -470,13 +469,11 @@ cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placemen
     ("a placement written later moves a setting",
      ".filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)", ".filter(|s| s.actor == p.act.actor)"),
 ]]
-# canon's group reader beside the plain model: a fold reopening settled votes parts from canon-institution, and a
-# difference its reason doesn't hold for is no difference explained.
+# canon's group reader beside the plain model: a fold that puts a writer's withdrawal of their own waiting proposal to
+# the room parts from canon-institution, which lets them withdraw it alone, and no reason in the list explains it.
 readers = "canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps"
-cases += [("group: a settled proposal reopened, seen by canon's group reader", fold,
-           "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group_sweep", readers),
-          ("group: canon's group reader's taken-back yes explained without its revert refused", "community/tests/sweep/institution.rs",
-           "&& unclassified(&r.id))", "&& false && unclassified(&r.id))", "group_sweep", readers)]
+cases += [("group: a writer's own waiting proposal withdrawn only by agreement, seen by canon's group reader", fold,
+           "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group_sweep", readers)]
 
 integration = sys.argv[1:] == ["--integration"]
 if sys.argv[1:] and not integration:

@@ -10,13 +10,6 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Why canon's group reader and the fold may part on a proposal: a closed list, each checked on the record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Apart {
-    /// canon gap: canon-institution refuses a writer's revert of their own answer as an object it can't classify, and
-    /// reads on with the answer still counted. The fold counts it for nothing.
-    TakenBackYes,
-    /// canon gap: `adopted` finds a room's start with canon's older fold, where an answer taken back after a vote on a
-    /// way of deciding settled reopens it. The fold, like canon-institution, never reopens a settled vote. What that
-    /// room decides after differs with it.
-    Reopened,
     /// canon gap: `adopted` names no proposal pending at a room's start, so one written before the start that the fold
     /// decides after it is never read: a setting placed in the room after its start, or a way of deciding for the room
     /// that carries after it. What that room decides after the way carries differs with it.
@@ -34,9 +27,7 @@ pub enum Apart {
 }
 
 impl Apart {
-    pub const ALL: [Apart; 6] = [
-        Apart::TakenBackYes,
-        Apart::Reopened,
+    pub const ALL: [Apart; 4] = [
         Apart::PendingAtStart,
         Apart::NotWaitingWithdrawn,
         Apart::UndoesSetAside,
@@ -198,52 +189,6 @@ pub fn theirs(
     }
 }
 
-/// Each revert in `log`, with each act it reverts.
-fn reverts(log: &Log) -> Vec<(&Act, &ActId)> {
-    (log.acts().iter())
-        .flat_map(|a| match &a.kind {
-            ActKind::Revert { targets, .. } => targets.iter().map(|t| (a, t)).collect(),
-            _ => vec![],
-        })
-        .collect()
-}
-
-/// Each answer about `about` in `log`, by id, with its writer.
-fn answers<'a>(log: &'a Log, about: &str) -> BTreeMap<&'a ActId, &'a Act> {
-    (log.acts().iter())
-        .filter(|a| matches!(&a.kind, ActKind::Position { about: x, .. } if x.as_str() == about))
-        .map(|a| (&a.id, a))
-        .collect()
-}
-
-/// [`Apart::TakenBackYes`] for `act`: an answer to it is reverted by its writer, and canon-institution refused that
-/// revert as one it can't classify.
-fn taken_back(log: &Log, read: Option<&Institution>, act: &str) -> bool {
-    let answers = answers(log, act);
-    let unclassified = |id: &ActId| {
-        (read.into_iter().flat_map(|r| r.decisions()))
-            .any(|d| d.source() == id && d.unsupported().is_some())
-    };
-    (reverts(log).into_iter())
-        .any(|(r, t)| answers.get(t).is_some_and(|a| a.actor == r.actor) && unclassified(&r.id))
-}
-
-/// [`Apart::Reopened`] for way `w`: an answer to it is reverted by its writer after the fold settled it, and canon's
-/// fold reads it otherwise.
-fn reopened(log: &Log, w: &Proposal, fold_says: &str) -> bool {
-    let settled = match w.state {
-        State::Agreed => w.since,
-        State::NotInEffect(Why::Refused) => w.refused.as_ref().map(|r| r.at),
-        _ => None,
-    };
-    let answers = answers(log, &w.act);
-    let after = |r: &Act, t: &ActId| {
-        answers.get(t).is_some_and(|a| a.actor == r.actor)
-            && settled.is_some_and(|s| s <= r.ts_unix)
-    };
-    fold_says != ours(&w.state) && reverts(log).into_iter().any(|(r, t)| after(r, t))
-}
-
 /// When `p`'s act is dated in `log`.
 fn written(log: &Log, p: &Proposal) -> Option<i64> {
     log.acts()
@@ -361,16 +306,14 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
     let said: Vec<String> = (all.iter().zip(&puts))
         .map(|(p, x)| theirs(&starts, &read, &fold, (p, x)))
         .collect();
-    // Each room (none: the group's main way) a way of deciding moved for one reader and not the other, and why.
+    // Each room (none: the group's main way) a way of deciding moved for one reader and not the other.
     let start_of = |r: &Option<String>| r.as_ref().and_then(|r| starts.get(r)?.as_ref());
-    let mut moved: BTreeMap<Option<&str>, Apart> = BTreeMap::new();
-    for ((p, x), says) in all.iter().zip(&puts).zip(&said) {
-        if let Put::Way(r) = x {
-            if reopened(&log, p, says) {
-                moved.insert(r.as_deref(), Apart::Reopened);
-            } else if pending_at_start(&log, start_of(r), p) {
-                moved.entry(r.as_deref()).or_insert(Apart::PendingAtStart);
-            }
+    let mut moved: BTreeSet<Option<&str>> = BTreeSet::new();
+    for (p, x) in all.iter().zip(&puts) {
+        if let Put::Way(r) = x
+            && pending_at_start(&log, start_of(r), p)
+        {
+            moved.insert(r.as_deref());
         }
     }
     let mut unexplained = vec![];
@@ -394,9 +337,8 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
         let removal = all.iter().find(|r| not_waiting(inst, p, r));
         let why = match () {
             _ if room.is_some_and(|r| unjudged.contains(r)) => continue,
-            _ if let Some(why) = moved.get(&None).or(moved.get(&room)) => *why,
+            _ if moved.contains(&None) || moved.contains(&room) => Apart::PendingAtStart,
             _ if matches!(x, Put::Setting(_)) && unplaced_setting(&log, p) => Apart::Unplaced,
-            _ if taken_back(&log, inst, &p.act) => Apart::TakenBackYes,
             _ if [Some(p), removed]
                 .into_iter()
                 .flatten()

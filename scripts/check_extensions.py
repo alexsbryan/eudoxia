@@ -292,7 +292,7 @@ settings = "community/src/group/settings.rs"
 dual = "every_group_vector_answers_as_frozen"
 cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
     ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "group", dual),
-    ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.scope == scope && r.since < t)", ".filter(|r| r.scope == scope)", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
+    ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.scope == scope && r.since < t && !self.lapsed(r, t))", ".filter(|r| r.scope == scope && !self.lapsed(r, t))", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
     ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
     ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
     ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
@@ -354,7 +354,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an unreadable act of the rules leaves the approvals read", fold, "        } => entry(&r.id).is_some_and(act),", "        } => false && entry(&r.id).is_some_and(act),", "group_commands", "every_reader_case_answers_alike"),
     ("a yes dated before a change of procedure counts", fold, ".chain(changes.map(|a| (a.id.to_string(), a.ts_unix)))", ".chain(changes.map(|a| (a.id.to_string(), i64::MIN)))", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a command's wait counted from its writing, not its placing", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),", "group", "a_command_waits_from_when_it_is_put_to_the_room"),
-    ("someone not in the group puts a proposal", fold, "                _ => Some(NoEffect::NotHolder),", "                _ => None,", "group", "only_who_belongs_puts_a_proposal"),
+    ("someone not in the group puts a proposal", fold, "                _ if !holds(p.act, scope, t) => Some(NoEffect::NotHolder),", "                _ if !holds(p.act, scope, t) => None,", "group", "only_who_belongs_puts_a_proposal"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
 ]]
 
@@ -430,7 +430,7 @@ cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep"
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
     ("an act canon doesn't verify said counted", fold, "    took.extend(\n        unverified\n", "    took.extend(\n        Vec::<ActId>::new()\n"),
     ("each entry said as the record reader read it, not as folded", fold, "state.entries = taken(&read.entries, &readings);", "state.entries = read.entries.clone();"),
-    ("a setting outside the house read as one by someone not holding it", fold, "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::OutsideHouse),", "_ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::NotHolder),"),
+    ("a setting outside the house read as one by someone not holding it", fold, "Some(NoEffect::OutsideHouse)\n", "Some(NoEffect::NotHolder)\n"),
     ("a setting outside the house on the thing left unsaid", door, "_ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],", "_ if h.standing == Standing::Outside => vec![],"),
 ]]
 # Each person counts once, by their latest word, as canon counts: the model's proposer is a yes only until their own
@@ -468,7 +468,7 @@ cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placemen
      "        if at.is_empty() || agrees(x) {",
      "        if (at.is_empty() && (p.scope.is_none() || !placed.iter().any(|y| agrees(y) && y.0.filed <= p.filed))) || agrees(x) {"),
     ("a placement written later moves a setting",
-     ".filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)", ".filter(|s| s.actor == p.act.actor)"),
+     ".filter(|s| s.ts_unix == a.ts_unix && s.actor == a.actor)", ".filter(|s| s.actor == a.actor)"),
 ]]
 # A room inside the house is given and taken back by the procedures of the rooms covering it, as canon-institution
 # reads each grant and withdrawal (fold.rs `Rooms`), and a room taken back is decided by the room covering it.

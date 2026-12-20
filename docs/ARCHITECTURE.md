@@ -140,6 +140,12 @@ writer voids only their own setting, and an unplaced setting reads by its words,
 as every record before placing did. It is decided by canon under the procedure adopted for its own
 scope before it was filed, as the record stood at each moment: settled once,
 never reopened.
+Who holds a room inside the house is canon-institution's reading of each grant
+and withdrawal of it, put to the procedures of the rooms covering it (never the
+room's own), from who belongs: one member holding the house gives or takes back
+no room alone. A room taken back is decided by the deepest procedure covering
+it until it adopts another, so a procedure its holders adopted never lets any
+one member act alone there (`community/tests/rooms.rs`).
 An answer dated at or before its proposal counts for nothing; a writer's same
 proposal filed again while the first is open is one submission. The state holds
 every proposal (each setting, each removal, each rule in prose, each change of

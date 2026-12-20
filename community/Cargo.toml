@@ -65,3 +65,7 @@ required-features = ["canon"]
 [[test]]
 name = "group_sweep"
 required-features = ["canon"]
+
+[[test]]
+name = "rooms"
+required-features = ["canon"]

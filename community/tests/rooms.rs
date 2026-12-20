@@ -1,0 +1,90 @@
+//! A room inside the house is given and taken back by the house's own procedure, as canon-institution reads a grant or
+//! a withdrawal: one member holding the house never does either alone, and a room taken back is decided by the room
+//! covering it.
+mod house;
+use eudoxia_community::group::{Limit, State, ThingId, Value, Why};
+use house::{House, key, proposal, state_of};
+use serde_json::json;
+
+const ROOM: &str = "house.disputes";
+
+fn no_guests() -> Value {
+    Value::Limit(Limit {
+        thing: Some(ThingId("ana-key/printer".into())),
+        no_guests: true,
+        ..Limit::default()
+    })
+}
+
+/// Ana, Bo, Kim and Mo; the room decides by one holder's yes, as the house agreed at 1500.
+fn house() -> House {
+    let mut h = House::new(&["ana", "bo", "kim", "mo"]);
+    h.adopt(ROOM, json!({"rule":"standing"}), 1500, "ana");
+    h
+}
+
+/// Ana gives Mo the room alone: the house never agreed, so Mo doesn't hold it and Bo, holding the house, still puts a
+/// setting there. With most of the house's yes Mo holds it, and Bo's is words.
+#[test]
+fn a_room_is_given_by_the_houses_procedure_never_by_one_member() {
+    let mut h = house();
+    h.grant(ROOM, "mo", 2000, "ana");
+    let bos = h.propose(Some(ROOM), no_guests(), 3000, "bo");
+    let s = h.state(3100);
+    assert_eq!(
+        state_of(&s, &bos),
+        State::Agreed,
+        "{:?}",
+        proposal(&s, &bos)
+    );
+
+    let mut h = house();
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "kim"]);
+    let bos = h.propose(Some(ROOM), no_guests(), 3000, "bo");
+    let s = h.state(3100);
+    assert_eq!(state_of(&s, &bos), State::NotInEffect(Why::NotHolder));
+    let mos = h.propose(Some(ROOM), no_guests(), 3200, "mo");
+    let s = h.state(3300);
+    assert_eq!(state_of(&s, &mos), State::Agreed);
+    assert_eq!(proposal(&s, &mos).electorate, vec![key("mo")]);
+}
+
+/// Ana takes the room back from Mo alone: the house never agreed, and Mo still holds it. The house's own procedure
+/// decides it, never the room's: under the room's one-yes rule Ana alone would have.
+#[test]
+fn a_room_is_taken_back_by_the_houses_procedure_never_by_one_member() {
+    let mut h = house();
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "kim"]);
+    h.withdraw(ROOM, "mo", 4000, "ana");
+    let bos = h.propose(Some(ROOM), no_guests(), 5000, "bo");
+    let s = h.state(5100);
+    assert_eq!(state_of(&s, &bos), State::NotInEffect(Why::NotHolder));
+}
+
+/// Once the house takes the room back, the room's own one-yes rule no longer lets any one member act there: what is
+/// put in it waits on the house's procedure, as a room with no grant of its own is the covering room's.
+#[test]
+fn a_room_taken_back_is_decided_by_the_room_covering_it() {
+    let mut h = house();
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "kim"]);
+    let back = h.withdraw(ROOM, "mo", 4000, "ana");
+    h.yeses(&back, 4001, &["bo", "kim"]);
+    let bos = h.propose(Some(ROOM), no_guests(), 5000, "bo");
+    let s = h.state(5100);
+    assert_eq!(
+        state_of(&s, &bos),
+        State::Proposed,
+        "{:?}",
+        proposal(&s, &bos)
+    );
+    let need = proposal(&s, &bos).needs.as_ref().map(|n| n.yeses);
+    assert_eq!(need, Some(2), "most of the four: Bo and two more");
+    h.yeses(&bos, 5001, &["kim", "ana"]);
+    assert_eq!(state_of(&h.state(5100), &bos), State::Agreed);
+    // Before the taking back, the room's rule stood: Mo's alone carried.
+    let mos = h.propose(Some(ROOM), no_guests(), 3000, "mo");
+    assert_eq!(state_of(&h.state(5100), &mos), State::Agreed);
+}

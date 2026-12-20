@@ -12,7 +12,9 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use canon_core::{Act, ActId, ActKind, Between, Canon, Effect, Log, Ratify, Scope, Verdict};
+use canon_core::{
+    Act, ActId, ActKind, Between, Canon, Effect, Log, Projection, Ratify, Scope, Verdict,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use sha2::{Digest, Sha256};
@@ -636,7 +638,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             .iter()
             .map(|id| (id.to_string(), Took::Aside(Aside::Unverified))),
     );
-    let unread = !sound(&all);
+    let mut unread = !sound(&all);
     let held: Vec<&Act> = all
         .iter()
         .filter(|a| a.ts_unix <= at && !members.contains(a))
@@ -797,15 +799,17 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     let counts: BTreeSet<&canon_core::ActId> = canon.positions().iter().map(|s| &s.act).collect();
     // Only who holds a scope when they put something there puts it: by anyone else it is words, as canon reads a
     // change of procedure; in a scope nobody in the house holds, words of nobody's here. Each is said, never dropped.
-    let holds = |a: &Act, scope: Option<&Scope>, t: i64| {
-        canon.holders_at(scope, t).contains(a.actor.as_str())
-    };
+    let rooms = Rooms::read(&kept, members, at, &canon);
+    unread |= rooms.unread;
+    let holders = |scope: Option<&Scope>, t: i64| rooms.holders(&canon, scope, t);
+    let holds =
+        |a: &Act, scope: Option<&Scope>, t: i64| holders(scope, t).contains(a.actor.as_str());
     let words_of: Vec<Option<NoEffect>> = (puts.iter())
         .map(|p| {
             let (scope, t) = (p.scope.as_ref(), p.filed);
             match () {
                 _ if holds(p.act, scope, t) => None,
-                _ if canon.holders_at(scope, t).is_empty() => Some(NoEffect::OutsideHouse),
+                _ if holders(scope, t).is_empty() => Some(NoEffect::OutsideHouse),
                 _ => Some(NoEffect::NotHolder),
             }
         })
@@ -815,7 +819,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             took.insert(p.act.id.to_string(), Took::Words(*w));
         }
     }
-    let decider = Decider::new(&kept, members, at, holds);
+    let decider = Decider::new(&kept, members, at, holds, &rooms);
     // Each answer canon counts, with its words, by what it answers.
     let mut said: BTreeMap<&str, Vec<Answer>> = BTreeMap::new();
     for s in canon.positions() {
@@ -966,7 +970,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             answers: said(p.act.id.as_str()),
         };
         if f.inert.is_none() {
-            let electorate = canon.holders_at(p.scope.as_ref(), filed);
+            let electorate = holders(p.scope.as_ref(), filed);
             out.electorate = keys(&electorate);
             let answers = answers(p.act.id.as_str());
             if let Some(r) = &f.refused {
@@ -1069,7 +1073,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             _ => continue,
         };
         let (state, since, refused) = verdict;
-        let electorate = canon.holders_at(scope, a.ts_unix);
+        let electorate = holders(scope, a.ts_unix);
         let answers = answers(a.id.as_str());
         let mut out = Proposal {
             act: a.id.to_string(),
@@ -1112,6 +1116,153 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         took,
         handed,
     }
+}
+
+/// Who holds each room inside the house other than the house's own: each grant and withdrawal of one as
+/// canon-institution admits it, put to the procedures of the rooms covering it, so no one member gives or takes back a
+/// room alone. Who belongs is the carrier's, never read here.
+#[derive(Default)]
+struct Rooms {
+    /// Each grant or withdrawal of a room admitted, and from when.
+    admitted: Vec<(Act, i64)>,
+    /// Who belongs and each room admitted, as canon's projection: none where no room is given, the house's alone.
+    view: Option<Projection>,
+    /// canon-institution couldn't read some room: who holds it can't be known.
+    unread: bool,
+}
+
+/// The room a grant or withdrawal names, where it is one inside the house's own (a member's say is the carrier's).
+fn room_of(a: &Act, members: &[Act]) -> Option<Scope> {
+    match &a.kind {
+        ActKind::Grant { scope, .. } | ActKind::Withdraw { scope, .. }
+            if scope.as_str() != MEMBERS && !members.contains(a) =>
+        {
+            Some(scope.clone())
+        }
+        _ => None,
+    }
+}
+
+impl Rooms {
+    /// Each room given in `kept`, read a level at a time from the house down: a room's grants are put to the
+    /// procedures of the rooms above it, each decided knowing who holds those.
+    fn read(kept: &[Act], members: &[Act], at: i64, canon: &Canon) -> Rooms {
+        let mut rooms = Rooms::default();
+        let scopes: BTreeSet<(usize, Scope)> = (kept.iter())
+            .filter_map(|a| room_of(a, members))
+            .map(|s| (s.depth(), s))
+            .collect();
+        if scopes.is_empty() {
+            return rooms;
+        }
+        let log = Log::from_acts(kept.to_vec());
+        let depths: BTreeSet<usize> = scopes.iter().map(|(d, _)| *d).collect();
+        for d in depths {
+            rooms.view = rooms.project(&log, members, at);
+            let holds = |a: &Act, s: Option<&Scope>, t| {
+                rooms.holders(canon, s, t).contains(a.actor.as_str())
+            };
+            let decider = Decider::new(kept, members, at, holds, &rooms);
+            let (mut found, mut unread) = (Vec::new(), false);
+            for (_, room) in scopes.iter().filter(|(e, _)| *e == d) {
+                let above = |s: Option<&Scope>| s.is_none_or(|s| s.covers(room) && s != room);
+                let procedures = (decider.adopted.iter())
+                    .filter(|r| above(r.scope) && !decider.lapsed(r, at.saturating_add(1)))
+                    .map(|r| (r.act, r.since));
+                let given = (rooms.admitted.iter())
+                    .filter(|(a, _)| room_of(a, members).is_some_and(|s| above(Some(&s))))
+                    .map(|(a, t)| (a, *t));
+                let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
+                match admit(room, kept, members, &stated, at) {
+                    Ok(admitted) => found.extend(admitted),
+                    Err(_) => unread = true,
+                }
+            }
+            drop(decider);
+            rooms.admitted.extend(found);
+            rooms.unread |= unread;
+        }
+        rooms.view = rooms.project(&log, members, at);
+        rooms
+    }
+
+    /// Who belongs, by the carrier, and each room admitted, from when: canon's projection of exactly those.
+    fn project(&mut self, log: &Log, members: &[Act], at: i64) -> Option<Projection> {
+        let stated = (members.iter())
+            .filter(|a| a.ts_unix <= at)
+            .map(|a| (a.id.clone(), a.ts_unix));
+        let admitted = self.admitted.iter().map(|(a, t)| (a.id.clone(), *t));
+        let effects: Vec<Effect> = (stated.chain(admitted))
+            .map(|(source, effective_at)| Effect {
+                source,
+                effective_at,
+            })
+            .collect();
+        let view = Projection::from_effects(log, &effects, at);
+        self.unread |= view.is_err();
+        view.ok()
+    }
+
+    /// Who holds `scope` at `t`, at its narrowest level, as canon reads holders.
+    fn holders<'c>(&'c self, canon: &'c Canon, scope: Option<&Scope>, t: i64) -> BTreeSet<&'c str> {
+        match &self.view {
+            Some(v) => v.holders_at(scope, t),
+            None => canon.holders_at(scope, t),
+        }
+    }
+
+    /// The last moment before `t` that `scope` was taken back: a grant of exactly it ended, and none of it held then.
+    fn back(&self, scope: &Scope, t: i64) -> Option<i64> {
+        let grants: Vec<&canon_core::Grant> = (self.view.iter())
+            .flat_map(|v| v.grants())
+            .filter(|g| g.scope == *scope)
+            .collect();
+        let ends = (grants.iter())
+            .flat_map(|g| g.withdrawn_at.into_iter().chain(g.horizon.map(|h| h + 1)));
+        ends.filter(|e| *e < t && !grants.iter().any(|g| g.held_at(*e)))
+            .max()
+    }
+}
+
+/// The grants and withdrawals of `room` canon-institution admits, and from when: read from who belongs, the procedures
+/// and rooms above it as `stated` (each from when it came into force), the room's own grants and withdrawals, and the
+/// answers to them, so a room's own procedure never decides who holds it.
+fn admit(
+    room: &Scope,
+    kept: &[Act],
+    members: &[Act],
+    stated: &[(&Act, i64)],
+    at: i64,
+) -> Result<Vec<(Act, i64)>, String> {
+    let own: Vec<&Act> = (kept.iter())
+        .filter(|a| room_of(a, members).as_ref() == Some(room))
+        .collect();
+    let ids: BTreeSet<&str> = own.iter().map(|a| a.id.as_str()).collect();
+    let about = |a: &&Act| matches!(&a.kind, ActKind::Position { about, .. } if ids.contains(about.as_str()));
+    let answers: Vec<&Act> = kept.iter().filter(about).collect();
+    let answered: BTreeSet<&str> = answers.iter().map(|a| a.id.as_str()).collect();
+    let undoes = |a: &&Act| matches!(&a.kind, ActKind::Revert { targets, .. } if targets.iter().any(|t| answered.contains(t.as_str())));
+    let undoings = kept.iter().filter(undoes);
+    let mut acts: Vec<Act> = members.to_vec();
+    acts.extend(stated.iter().map(|(a, _)| (*a).clone()));
+    acts.extend(own.iter().chain(&answers).copied().chain(undoings).cloned());
+    let effects = (members.iter().map(|a| (a, a.ts_unix)))
+        .chain(stated.iter().copied())
+        .map(|(a, t)| Effect {
+            source: a.id.clone(),
+            effective_at: t,
+        })
+        .collect();
+    let arrangements = canon_institution::Arrangements {
+        boundary: 0,
+        effects,
+        pending: Vec::new(),
+    };
+    let read = canon_institution::interpret(&Log::from_acts(acts), &arrangements, at)?;
+    let admitted = (read.decisions().iter())
+        .filter(|d| d.status() == canon_institution::AdmissionState::Admitted)
+        .filter_map(|d| Some((own.iter().find(|a| a.id == *d.source())?, d.effective_at()?)));
+    Ok(admitted.map(|(a, t)| ((*a).clone(), t)).collect())
 }
 
 /// The member's own acceptance of `seat`, made once the group agreed it and by `at`: the earliest, by id.
@@ -1164,6 +1315,8 @@ struct Decider<'a> {
     adopted: Vec<Adopted<'a>>,
     /// Each change of procedure: the procedure it was decided under, and where it stands.
     changes: BTreeMap<ActId, (Ratify, Settled)>,
+    /// Who holds each room inside the house, and when each was taken back.
+    rooms: &'a Rooms,
 }
 
 /// A proposal as canon is asked it: its act, scope, and when it was put there.
@@ -1183,6 +1336,7 @@ impl<'a> Decider<'a> {
         members: &'a [Act],
         at: i64,
         holds: impl Fn(&Act, Option<&Scope>, i64) -> bool,
+        rooms: &'a Rooms,
     ) -> Self {
         let (mut answers, mut undoings) =
             (BTreeMap::<_, Vec<_>>::new(), BTreeMap::<_, Vec<_>>::new());
@@ -1213,6 +1367,7 @@ impl<'a> Decider<'a> {
             undoings,
             adopted: Vec::new(),
             changes: BTreeMap::new(),
+            rooms,
         };
         // Each change of procedure in the order put, under the one its scope had then (deepest covering, else canon's
         // default, standing): its own adoption never decides it.
@@ -1249,25 +1404,48 @@ impl<'a> Decider<'a> {
             (Some(s), Some(target)) => s.covers(target),
             (Some(_), None) => false,
         };
+        self.deepest(t, covers)
+            .map_or(Ratify::Standing, |r| r.rule.clone())
+    }
+
+    /// The deepest procedure in force before `t` whose scope `covers` asks for, the latest adopted among equals.
+    fn deepest(&self, t: i64, covers: impl Fn(&&Adopted) -> bool) -> Option<&Adopted<'a>> {
         let depth = |r: &Adopted| r.scope.map_or(0, Scope::depth);
         (self.adopted.iter())
-            .filter(|r| r.since < t)
+            .filter(|r| r.since < t && !self.lapsed(r, t))
             .filter(covers)
             .max_by(|x, y| {
                 let key = |r: &Adopted| (depth(r), r.since, r.act.ts_unix, r.act.id.clone());
                 key(x).cmp(&key(y))
             })
-            .map_or(Ratify::Standing, |r| r.rule.clone())
     }
 
-    /// The procedure adopted for exactly `scope` (none: the group's main one) and in force before `t`.
+    /// Whether `r`, adopted for a room, lapsed by `t`: the room was taken back once it was in force, so the people it
+    /// was adopted for no longer hold the room.
+    fn lapsed(&self, r: &Adopted, t: i64) -> bool {
+        let back = r.scope.and_then(|s| self.rooms.back(s, t));
+        back.is_some_and(|m| r.since <= m)
+    }
+
+    /// The procedure adopted for exactly `scope` (none: the group's main one) and in force before `t`. A room taken
+    /// back is decided by the deepest procedure covering it, as canon decides a room with no procedure of its own.
     fn rule(&self, scope: Option<&Scope>, t: i64) -> Option<&Ratify> {
-        (self.adopted.iter())
-            .filter(|r| r.scope == scope && r.since < t)
+        let own = (self.adopted.iter())
+            .filter(|r| r.scope == scope && r.since < t && !self.lapsed(r, t))
             .max_by(|x, y| {
                 (x.since, x.act.ts_unix, &x.act.id).cmp(&(y.since, y.act.ts_unix, &y.act.id))
-            })
-            .map(|r| r.rule)
+            });
+        let back = scope.and_then(|s| self.rooms.back(s, t));
+        let above = |r: &&Adopted| match (r.scope, scope) {
+            (None, s) => s.is_some(),
+            (Some(a), Some(s)) => a.covers(s) && a != s,
+            (Some(_), None) => false,
+        };
+        match (own, back) {
+            (Some(r), _) => Some(r.rule),
+            (None, Some(_)) => self.deepest(t, above).map(|r| r.rule),
+            (None, None) => None,
+        }
     }
 
     /// Each scope's procedure in force at `at`, the group's main one (none) first.
@@ -1290,9 +1468,9 @@ impl<'a> Decider<'a> {
         }
     }
 
-    /// The record as it bears on `p` alone: who belongs, `p`, each answer to it and each undoing of an answer. Canon's
-    /// verdict on `p` reads nothing else, so it is read from this, not the whole record.
-    fn own(&self, p: &Act) -> Vec<&'a Act> {
+    /// The record as it bears on `p` alone: who belongs and who holds each room when it was put, `p`, each answer to it
+    /// and each undoing of an answer. Canon's verdict on `p` reads nothing else, so it is read from this.
+    fn own(&self, (p, _, filed): Asked) -> Vec<&'a Act> {
         let answers = self
             .answers
             .get(p.id.as_str())
@@ -1308,7 +1486,9 @@ impl<'a> Decider<'a> {
         };
         let answers: Vec<&'a Act> = answers.collect();
         let undoings: Vec<&'a Act> = answers.iter().flat_map(undone).collect();
+        let rooms = (self.rooms.admitted.iter()).filter(|(_, t)| *t <= filed);
         (self.members.iter())
+            .chain(rooms.map(|(a, _)| a))
             .chain(answers)
             .chain(undoings)
             .collect()
@@ -1318,7 +1498,7 @@ impl<'a> Decider<'a> {
     /// its filing.
     fn settled(&self, asked: Asked, rule: &Ratify, until: i64) -> Settled {
         let (act, _, filed) = asked;
-        let own = self.own(act);
+        let own = self.own(asked);
         let mut times: BTreeSet<i64> = own.iter().map(|a| a.ts_unix).collect();
         times.extend(canon_institution::waits(rule, filed, &self.stated));
         times.insert(until);
@@ -1355,9 +1535,9 @@ impl<'a> Decider<'a> {
     }
 
     /// The record as it bears on `p` alone, `p` with it, as canon reads it now.
-    fn canon_of(&self, p: &Act) -> Canon {
-        let mut acts: Vec<Act> = self.own(p).into_iter().cloned().collect();
-        acts.push(p.clone());
+    fn canon_of(&self, asked: Asked) -> Canon {
+        let mut acts: Vec<Act> = self.own(asked).into_iter().cloned().collect();
+        acts.push(asked.0.clone());
         Log::from_acts(acts).derive_at(self.at)
     }
 
@@ -1388,7 +1568,7 @@ impl<'a> Decider<'a> {
 
     /// Whether yeses now from `yes` would carry `p`, in `scope`, under `rule`.
     fn carries(&self, (p, scope, filed): Asked, rule: &Ratify, yes: &[&str]) -> bool {
-        let mut acts: Vec<Act> = self.own(p).into_iter().cloned().collect();
+        let mut acts: Vec<Act> = self.own((p, scope, filed)).into_iter().cloned().collect();
         acts.push(p.clone());
         acts.extend(yes.iter().map(|w| Act::new(toward(&p.id), self.at, *w)));
         let canon = Log::from_acts(acts).derive_at(self.at);
@@ -1410,7 +1590,7 @@ impl<'a> Decider<'a> {
         answered: &[&Act],
     ) {
         let p = asked.0;
-        let canon = self.canon_of(p);
+        let canon = self.canon_of(asked);
         let ends = canon_institution::waits(rule, asked.2, &self.stated);
         let (since, first) = match self.vote(&canon, asked, rule) {
             Vote::Open { since, first } => (since, first),

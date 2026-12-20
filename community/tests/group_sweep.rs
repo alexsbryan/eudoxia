@@ -1871,12 +1871,22 @@ fn canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps(
         let (record, _) = write::record(&case.history);
         for ask in &case.asks {
             check(format!("seed {seed}"), &record, ask.at);
+            check(
+                format!("seed {seed}, unplaced"),
+                &institution::unplaced(&record),
+                ask.at,
+            );
         }
     }
     for told in stories::stories() {
         let (record, _) = write::record(&told.history);
         for &at in &told.moments {
             check(told.name.clone(), &record, at);
+            check(
+                format!("{}, unplaced", told.name),
+                &institution::unplaced(&record),
+                at,
+            );
         }
     }
     assert!(
@@ -1890,9 +1900,9 @@ fn canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps(
     assert_eq!(seen.len(), institution::Apart::ALL.len(), "{seen:?}");
 }
 
-/// A setting's room is in its words and in its author's placement in the same second, alike. Placed elsewhere, or
-/// unplaced once an earlier setting was placed, it is set aside with its placement; a record placing none reads as it
-/// always did; and a placement written later moves nothing.
+/// A setting's room is in its words and in its author's placement in the same second, alike. Placed elsewhere, it is
+/// set aside with its placement; unplaced, it reads by its words, whatever others placed; a record placing none reads
+/// as it always did; and a placement written later moves nothing.
 #[test]
 fn a_settings_room_is_its_words_and_its_authors_placement_alike() {
     let limit = |label: &str, by: &str, at: i64| Event::Propose {
@@ -2003,25 +2013,16 @@ fn a_settings_room_is_its_words_and_its_authors_placement_alike() {
         2
     );
     assert_eq!(read(&elsewhere, &ids["a"]), read(&native, &ids["a"]));
-    // B unplaced, after A was placed: set aside.
+    // Ana's A placed, then Bo's B unplaced: B still counts by its words. Placing one's own setting never sets aside
+    // another's; a writer can void only their own, as with a retraction.
     let unplaced = (native.entries.iter())
         .filter(|e| !placing(e, b))
         .cloned()
         .collect();
     let unplaced = rebuilt(&native, unplaced);
-    assert_eq!(read(&unplaced, b), (Some(Aside::Unplaced), None));
+    assert_eq!(read(&unplaced, b), (None, Some(State::Agreed)));
+    assert_eq!(read(&unplaced, &ids["a"]), read(&native, &ids["a"]));
     assert!(unreached(&unplaced, [at].into_iter()).is_empty());
-    // B unplaced and written before A was placed: it reads as before.
-    let (early, ids_early) = write::record(&history(400, 300));
-    let b_early = ids_early["b"].as_str();
-    let early_unplaced = (early.entries.iter())
-        .filter(|e| !placing(e, b_early))
-        .cloned()
-        .collect();
-    assert_eq!(
-        read(&rebuilt(&early, early_unplaced), b_early),
-        (None, Some(State::Agreed))
-    );
     // A record placing no setting reads exactly as the same record placed.
     let scoped = |e: &group::Entry| e.payload.as_ref().unwrap()["act"]["op"] == "scoped";
     let legacy = rebuilt(

@@ -133,11 +133,11 @@ own door tests handed its door at 052c72d04, with each part the door said).
 
 One proposal carries one typed setting (a limit, a job, a seat, or jobs that
 grant only together) in its own text, so a yes to its id is a yes to exactly
-it. Its writer also places it, in the same second, in the room its words name
-(canon's `scoped`), so canon's own group reader, canon-institution, reads it in
-that room; one placed elsewhere, or unplaced once an earlier setting was placed,
-is set aside with its placement, and a record placing no setting reads as it
-always did. It is decided by canon under the procedure adopted for its own
+it. Its writer may also place it, in the same second, in the room its words
+name (canon's `scoped`), so canon's own group reader, canon-institution, reads
+it in that room; one placed elsewhere is set aside with its placement, so a
+writer voids only their own setting, and an unplaced setting reads by its words,
+as every record before placing did. It is decided by canon under the procedure adopted for its own
 scope before it was filed, as the record stood at each moment: settled once,
 never reopened.
 An answer dated at or before its proposal counts for nothing; a writer's same
@@ -157,7 +157,8 @@ stood on (its witness), and is Core RBAC's CheckAccess on every small state
 `community/wasm` builds it for a page that may run no WebAssembly.
 Beside the plain model, the sweep reads each room of every generated record and
 playground story with canon-institution's `interpret`, from the starting
-agreement its `adopted` builds, over the record less what the fold set aside;
+agreement its `adopted` builds, over the record less what the fold set aside,
+and again with every setting's placement gone, as older records hold it;
 where the two part it names a reason from a closed list, each checked on the
 record (`community/tests/sweep/institution.rs`, `Apart`).
 `tests/conformance/group.json` holds the vectors every surface reproduces: the

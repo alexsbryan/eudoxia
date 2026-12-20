@@ -28,15 +28,19 @@ pub enum Apart {
     /// canon-institution can't read a record that undoes an act it doesn't hold, and the fold set that act aside (a
     /// take-back of an answer dated before its proposal, say): that room's whole reading is could-not-judge.
     UndoesSetAside,
+    /// canon-institution can't place an old-format setting, its room in its words alone with no `scoped` placement:
+    /// it refuses it ("jurisdiction has no established electorate"). The fold reads it by its words.
+    Unplaced,
 }
 
 impl Apart {
-    pub const ALL: [Apart; 5] = [
+    pub const ALL: [Apart; 6] = [
         Apart::TakenBackYes,
         Apart::Reopened,
         Apart::PendingAtStart,
         Apart::NotWaitingWithdrawn,
         Apart::UndoesSetAside,
+        Apart::Unplaced,
     ];
 }
 
@@ -260,6 +264,38 @@ fn pending_at_start(log: &Log, start: Option<&Arrangements>, p: &Proposal) -> bo
     written(log, p).is_some_and(|w| w <= s.boundary) && after.is_some_and(|t| s.boundary < t)
 }
 
+/// `record` in the old format: every setting's room in its words alone, its placement (canon's `scoped`, any but a
+/// command's) gone, each writer's entries numbered again in order.
+pub fn unplaced(record: &Record) -> Record {
+    let placing = |e: &group::Entry| {
+        let act = e.payload.as_ref().map(|p| &p["act"]);
+        act.is_some_and(|a| a["op"] == "scoped" && a["scope"] != group::COMMANDS)
+    };
+    let mut seq: BTreeMap<String, u64> = BTreeMap::new();
+    let entries = (record.entries.iter().filter(|e| !placing(e)))
+        .map(|e| {
+            let n = seq.entry(e.actor.clone()).or_default();
+            *n += 1;
+            group::Entry {
+                seq: *n,
+                ..e.clone()
+            }
+        })
+        .collect();
+    Record {
+        entries,
+        ..record.clone()
+    }
+}
+
+/// [`Apart::Unplaced`] for setting `p`, or the setting it removes: no act in `log` places it.
+fn unplaced_setting(log: &Log, p: &Proposal) -> bool {
+    let act = p.removes.as_deref().unwrap_or(&p.act);
+    !(log.acts().iter()).any(
+        |a| matches!(&a.kind, ActKind::Scoped { commitment, .. } if commitment.as_str() == act),
+    )
+}
+
 /// [`Apart::NotWaitingWithdrawn`] for `t` and its removal `r`: by its author, of a proposal the fold turned down or
 /// never counts, that canon-institution never admitted.
 fn not_waiting(read: Option<&Institution>, t: &Proposal, r: &Proposal) -> bool {
@@ -359,6 +395,7 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
         let why = match () {
             _ if room.is_some_and(|r| unjudged.contains(r)) => continue,
             _ if let Some(why) = moved.get(&None).or(moved.get(&room)) => *why,
+            _ if matches!(x, Put::Setting(_)) && unplaced_setting(&log, p) => Apart::Unplaced,
             _ if taken_back(&log, inst, &p.act) => Apart::TakenBackYes,
             _ if [Some(p), removed]
                 .into_iter()

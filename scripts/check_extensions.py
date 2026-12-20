@@ -463,9 +463,10 @@ cases += [("group: an approval covers only the verb the code knows", door, "&& c
 placement = "a_settings_room_is_its_words_and_its_authors_placement_alike"
 cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placement) for label, needle, replacement in [
     ("a setting placed in another room than its words name read by its words",
-     "_ if !at.is_empty() && !agrees(x) => Aside::PlacedElsewhere,", "_ if false && !agrees(x) => Aside::PlacedElsewhere,"),
-    ("a setting unplaced once settings are placed read by its words",
-     "first_placed.is_some_and(|t| t <= p.filed)", "first_placed.is_some_and(|t| false && t <= p.filed)"),
+     "        if at.is_empty() || agrees(x) {", "        if true || at.is_empty() || agrees(x) {"),
+    ("one placed setting sets aside others' unplaced ones",
+     "        if at.is_empty() || agrees(x) {",
+     "        if (at.is_empty() && (p.scope.is_none() || !placed.iter().any(|y| agrees(y) && y.0.filed <= p.filed))) || agrees(x) {"),
     ("a placement written later moves a setting",
      ".filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)", ".filter(|s| s.actor == p.act.actor)"),
 ]]

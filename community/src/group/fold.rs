@@ -695,8 +695,8 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             filed,
         });
     }
-    // A setting's room is its words'. Its author also places it there in the same second, as canon's group reader reads
-    // a room; one placed elsewhere, or unplaced once an earlier setting was placed, is set aside with its placement.
+    // A setting's room is its words'. Its author may also place it there in the same second, as canon's group reader
+    // reads a room; one placed elsewhere is set aside with its placement. Unplaced reads by its words, as old records do.
     let placings = |p: &Put| -> Vec<(&ActId, &Scope)> {
         (held.iter())
             .filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)
@@ -717,25 +717,16 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     let agrees = |(p, at): &(&Put, Vec<(&ActId, &Scope)>)| {
         !at.is_empty() && at.iter().all(|(_, s)| p.scope.as_ref() == Some(*s))
     };
-    let first_placed = placed
-        .iter()
-        .filter(|x| agrees(x))
-        .map(|(p, _)| p.filed)
-        .min();
     let mut misplaced: BTreeMap<String, Aside> = BTreeMap::new();
     for x @ (p, at) in &placed {
-        let why = match () {
-            _ if !at.is_empty() && !agrees(x) => Aside::PlacedElsewhere,
-            _ if at.is_empty()
-                && p.scope.is_some()
-                && first_placed.is_some_and(|t| t <= p.filed) =>
-            {
-                Aside::Unplaced
-            }
-            _ => continue,
-        };
-        misplaced.insert(p.act.id.to_string(), why);
-        misplaced.extend(at.iter().map(|(id, _)| (id.to_string(), why)));
+        if at.is_empty() || agrees(x) {
+            continue;
+        }
+        misplaced.insert(p.act.id.to_string(), Aside::PlacedElsewhere);
+        misplaced.extend(
+            at.iter()
+                .map(|(id, _)| (id.to_string(), Aside::PlacedElsewhere)),
+        );
     }
     puts.retain(|p| !misplaced.contains_key(p.act.id.as_str()));
     let ids: BTreeSet<String> = puts.iter().map(|p| p.act.id.to_string()).collect();

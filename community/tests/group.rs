@@ -653,7 +653,7 @@ fn a_procedure_is_never_undone_by_one_persons_revert_or_supersession() {
 }
 
 /// A change of procedure is decided once, at the first moment it carries, as a setting is: a yes taken back after
-/// that never reopens it, and a yes dated before it was put never counts.
+/// that never reopens it, and a yes dated at or before the second it was put never counts.
 #[test]
 fn a_change_of_procedure_is_decided_once_from_when_it_was_put() {
     let unanimous = json!({"op":"ratification","text":"Everyone agrees.","rule":{"rule":"unanimous"},"scope":"house.limits"});
@@ -680,15 +680,18 @@ fn a_change_of_procedure_is_decided_once_from_when_it_was_put() {
         "taken back after it carried: {:?}",
         s.procedures
     );
-    let mut g = Group::new(&["ana", "bo", "kim"]);
-    let room = g.put(unanimous, 1010, "ana");
-    g.yes(&room, 1005, "bo");
-    let s = g.state(2000);
-    assert!(
-        !adopted(&s),
-        "a yes dated before it was put: {:?}",
-        s.procedures
-    );
+    // canon counts no word dated before what it answers; the fold counts none dated its second either.
+    for early in [1005, 1010] {
+        let mut g = Group::new(&["ana", "bo", "kim"]);
+        let room = g.put(unanimous.clone(), 1010, "ana");
+        g.yes(&room, early, "bo");
+        let s = g.state(2000);
+        assert!(
+            !adopted(&s),
+            "a yes dated {early}, by when it was put: {:?}",
+            s.procedures
+        );
+    }
 }
 
 /// A command approval is put to the room by its placing: a wait counts from then, never from the earlier moment its

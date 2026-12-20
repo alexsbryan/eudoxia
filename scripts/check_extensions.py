@@ -444,7 +444,19 @@ cases += [(f"group: the model holds a proposer a yes whatever they say after ({h
 turned = "whose_yes_could_carry_it_names_who_said_no_and_their_turn_carries_it"
 cases += [(f"group: {label}", fold, "Some((_, yes)) => !yes,", replacement, "group", turned) for label, replacement in [
     ("whose yes could carry it leaves out who said no", "Some(_) => false,"),
-    ("whose yes could carry it leaves out the proposer after their own no", "Some((_, yes)) => !yes && **a != writer,"),
+    ("whose yes could carry it leaves out the proposer after their own no", "Some((_, yes)) => !yes && Some(**a) != writer,"),
+]]
+# Who a waiting proposal waits on, and whose yes could carry it, are of the vote canon counts now: under a rule that
+# asks twice, the second counts only answers after its opening, from the house then, the proposer's act no yes there.
+second = "a_second_vote_waits_on_those_yet_to_answer_it_not_on_who_answered_the_first"
+cases += [(f"group: {label}", fold, needle, replacement, "group", test) for label, needle, replacement, test in [
+    ("a second vote counts answers from before it opened", ".filter(|a| a.ts_unix > since)", ".filter(|_| true)", second),
+    ("a proposal its writer's yes in a second vote", "let writer = first.then_some(p.actor.as_str());",
+     "let writer = Some(p.actor.as_str());", second),
+    ("a second vote waits on people before it opens", "Some(since) if since <= self.at => Vote::Open {",
+     "Some(since) => Vote::Open {", second),
+    ("a second vote put to the house of the first", "second = canon.holders_at(asked.1, since);",
+     "second = canon.holders_at(asked.1, asked.2);", "a_second_vote_after_turnover_asks_the_house_it_opened_to"),
 ]]
 cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 

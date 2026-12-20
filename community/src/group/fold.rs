@@ -12,7 +12,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use canon_core::{Act, ActId, ActKind, Between, Effect, Log, Ratify, Scope, Verdict};
+use canon_core::{Act, ActId, ActKind, Between, Canon, Effect, Log, Ratify, Scope, Verdict};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use sha2::{Digest, Sha256};
@@ -1319,6 +1319,54 @@ impl<'a> Decider<'a> {
         !decided && !taken
     }
 
+    /// The record as it bears on `p` alone, `p` with it, as canon reads it now.
+    fn canon_of(&self, p: &Act) -> Canon {
+        let mut acts: Vec<Act> = self.own(p).into_iter().cloned().collect();
+        acts.push(p.clone());
+        Log::from_acts(acts).derive_at(self.at)
+    }
+
+    /// The vote on `p` canon counts now under `rule`, read from `canon`, the record as it bears on `p`.
+    fn vote(&self, canon: &Canon, asked: Asked, rule: &Ratify) -> Vote {
+        let (_, scope, filed) = asked;
+        let first = Vote::Open {
+            since: filed,
+            first: true,
+        };
+        let Ratify::Twice { each, between } = rule else {
+            return first;
+        };
+        // Canon's first vote is `each` alone from the filing, as ratify_under judges it: still open, it is the one.
+        let carried = match canon.ratify_under(each, &Self::asked(asked), self.at) {
+            Verdict::Ratified { since, .. } if since <= self.at => since,
+            _ => return first,
+        };
+        // Canon keeps its gap private (ratify.rs judge_twice): its Days, or the first grant to someone new.
+        let opens = match between {
+            Between::Days { days } => carried.checked_add(i64::from(*days) * DAY),
+            Between::Turnover => {
+                let then = canon.holders_at(scope, carried);
+                let new = |a: &&Act| match &a.kind {
+                    ActKind::Grant { holder, .. } => {
+                        a.ts_unix > carried
+                            && key(holder).is_some()
+                            && !then.contains(holder.as_str())
+                            && canon.holders_at(scope, a.ts_unix).contains(holder.as_str())
+                    }
+                    _ => false,
+                };
+                self.members.iter().filter(new).map(|a| a.ts_unix).min()
+            }
+        };
+        match opens {
+            Some(since) if since <= self.at => Vote::Open {
+                since,
+                first: false,
+            },
+            opens => Vote::Between(opens),
+        }
+    }
+
     /// Whether yeses now from `yes` would carry `p`, in `scope`, under `rule`.
     fn carries(&self, (p, scope, filed): Asked, rule: &Ratify, yes: &[&str]) -> bool {
         let mut acts: Vec<Act> = self.own(p).into_iter().cloned().collect();
@@ -1331,9 +1379,9 @@ impl<'a> Decider<'a> {
         )
     }
 
-    /// While `out` waits under `rule`: whom of `electorate` it still waits on (`answered` the answers canon counts),
-    /// how many more yeses carry it and whose (anyone whose latest word isn't yes, who said no included), and when its
-    /// wait ends.
+    /// While `out` waits under `rule`, of the vote canon counts now (`electorate` its first one's people, `answered`
+    /// the answers canon counts): whom it still waits on, how many more yeses carry it and whose (anyone whose latest
+    /// word in it isn't yes, who said no included), and when its wait ends. Between two votes it waits on nobody.
     fn pending(
         &self,
         out: &mut Proposal,
@@ -1343,10 +1391,34 @@ impl<'a> Decider<'a> {
         answered: &[&Act],
     ) {
         let p = asked.0;
-        out.unanswered = keys(&waiting(electorate, &p.actor, &p.id, answered));
-        let pool = unswayed(electorate, &p.actor, &p.id, answered);
-        out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
+        let canon = self.canon_of(p);
         let ends = canon_institution::waits(rule, asked.2, &self.stated);
+        let (since, first) = match self.vote(&canon, asked, rule) {
+            Vote::Open { since, first } => (since, first),
+            Vote::Between(opens) => {
+                out.deadline = ends.into_iter().chain(opens).filter(|t| *t > self.at).min();
+                return;
+            }
+        };
+        // A second vote is put to whoever holds the scope when it opens, and counts only what is said after then.
+        let second;
+        let electorate = match first {
+            true => electorate,
+            false => {
+                second = canon.holders_at(asked.1, since);
+                out.electorate = keys(&second);
+                &second
+            }
+        };
+        let answered: Vec<&Act> = answered
+            .iter()
+            .copied()
+            .filter(|a| a.ts_unix > since)
+            .collect();
+        let writer = first.then_some(p.actor.as_str());
+        out.unanswered = keys(&waiting(electorate, writer, &p.id, &answered));
+        let pool = unswayed(electorate, writer, &p.id, &answered);
+        out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
         out.deadline = ends.into_iter().filter(|t| *t > self.at).min();
     }
 }
@@ -1427,6 +1499,17 @@ fn toward(id: &ActId) -> ActKind {
     }
 }
 
+/// The vote canon counts on a proposal now.
+enum Vote {
+    /// Open since a moment: an answer after it counts, and in a first vote the proposal is its writer's yes.
+    Open { since: i64, first: bool },
+    /// Between a twice rule's votes: the second opens then, once anyone knows when.
+    Between(Option<i64>),
+}
+
+/// A day of canon's `Between::Days`, in seconds.
+const DAY: i64 = 86_400;
+
 /// Most people whose yeses are asked after: past it, how many more yeses carry something isn't said.
 const ASKED: usize = 32;
 
@@ -1463,10 +1546,10 @@ fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
     })
 }
 
-/// Who of `electorate` hasn't answered `id`, `writer`'s: people only, by actor.
+/// Who of `electorate` hasn't answered `id`, whose `writer` (if their proposal is their yes) never waits: people only.
 fn waiting<'a>(
     electorate: &BTreeSet<&'a str>,
-    writer: &str,
+    writer: Option<&str>,
     id: &ActId,
     acts: &[&Act],
 ) -> Vec<&'a str> {
@@ -1476,15 +1559,15 @@ fn waiting<'a>(
             _ => None,
         })
         .collect();
-    let waits = |a: &&&str| **a != writer && !answered.contains(**a) && key(a).is_some();
+    let waits = |a: &&&str| Some(**a) != writer && !answered.contains(**a) && key(a).is_some();
     electorate.iter().filter(waits).copied().collect()
 }
 
-/// Who of `electorate` could still add a yes to `id`, `writer`'s: people whose latest word canon counts isn't yes, so
-/// who never answered or last said no; `writer` only after their own no, the proposal being their yes until then.
+/// Who of `electorate` could still add a yes to `id`: people whose latest word canon counts isn't yes, so who never
+/// answered or last said no; `writer`, whose proposal is their yes, only after their own no.
 fn unswayed<'a>(
     electorate: &BTreeSet<&'a str>,
-    writer: &str,
+    writer: Option<&str>,
     id: &ActId,
     acts: &[&Act],
 ) -> Vec<&'a str> {
@@ -1501,7 +1584,7 @@ fn unswayed<'a>(
     }
     let open = |a: &&&str| match latest.get(**a) {
         Some((_, yes)) => !yes,
-        None => **a != writer,
+        None => Some(**a) != writer,
     };
     let people = electorate.iter().filter(|a| key(a).is_some());
     people.filter(open).copied().collect()

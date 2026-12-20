@@ -1060,6 +1060,132 @@ fn whose_yes_could_carry_it_names_who_said_no_and_their_turn_carries_it() {
     assert_eq!(mira.read(1600).1, Some(1500));
 }
 
+/// Mira's proposal under a rule that asks twice, most of them each time, `between` apart: Kim and Sam carry it once.
+fn twice(people: &[&'static str], between: Json) -> Vote {
+    let mut g = Group {
+        people: people.to_vec(),
+        acts: vec![],
+    };
+    let rule = json!({"rule":"twice","each":{"rule":"majority"},"between":between});
+    g.put(
+        json!({"op":"ratification","text":"Most of you, twice.","rule":rule}),
+        1000,
+        "mira",
+    );
+    let two = Value::Limit(Limit {
+        thing: Some(films()),
+        at_once: core::num::NonZeroU16::new(2),
+        ..Limit::default()
+    });
+    let id = g.propose(two, 1100, "mira");
+    let mut v = Vote { g, id };
+    v.yes(1200, "kim");
+    v.yes(1300, "sam");
+    v
+}
+
+/// The one proposal of `s`: its state, who it waits on, how many more yeses carry it and whose, its electorate and
+/// when its wait ends.
+type Waits = (
+    State,
+    Vec<String>,
+    Option<(u32, Vec<String>)>,
+    Vec<String>,
+    Option<i64>,
+);
+fn waits(s: &GroupState, id: &str) -> Waits {
+    let p = s.proposals.iter().find(|p| p.act == id).unwrap();
+    let needs = p.needs.clone().map(|n| (n.yeses, n.from));
+    (
+        p.state,
+        p.unanswered.clone(),
+        needs,
+        p.electorate.clone(),
+        p.deadline,
+    )
+}
+
+/// Canon's second vote counts only yeses after the first one plus its gap, the proposer's own act none of them: who
+/// it waits on and whose yes could carry it are read from that vote alone, and between the votes it waits on nobody.
+#[test]
+fn a_second_vote_waits_on_those_yet_to_answer_it_not_on_who_answered_the_first() {
+    let mut v = twice(
+        &["mira", "kim", "sam", "leo"],
+        json!({"between":"days","days":1}),
+    );
+    // Mira, Kim and Sam carry it once at 1300; the second vote opens a day on, and counts answers after then.
+    let opens = 1300 + 86_400;
+    let all = keys(&["kim", "leo", "mira", "sam"]);
+    // Between the votes nobody's answer counts, so it waits on nobody, and its wait ends when the second opens.
+    let gap = waits(&v.g.state(50_000), &v.id);
+    assert_eq!(
+        gap,
+        (State::Proposed, vec![], None, all.clone(), Some(opens))
+    );
+    // Leo's yes in the gap and Kim's at the very second it opens count for nothing; Sam's after it is one of three.
+    v.yes(50_000, "leo");
+    v.yes(opens, "kim");
+    v.yes(opens + 300, "sam");
+    v.yes(opens + 500, "mira");
+    let one = waits(&v.g.state(opens + 400), &v.id);
+    let rest = keys(&["kim", "leo", "mira"]);
+    assert_eq!(
+        one,
+        (
+            State::Proposed,
+            rest.clone(),
+            Some((2, rest)),
+            all.clone(),
+            None
+        )
+    );
+    // Mira's yes is her second-vote answer: her proposal is no yes here. Kim at the opening second still waits.
+    let two = waits(&v.g.state(opens + 600), &v.id);
+    let rest = keys(&["kim", "leo"]);
+    assert_eq!(
+        two,
+        (State::Proposed, rest.clone(), Some((1, rest)), all, None)
+    );
+    v.yes(opens + 700, "kim");
+    let s = v.g.state(opens + 800);
+    let p = s.proposals.iter().find(|p| p.act == v.id).unwrap();
+    assert_eq!((p.state, p.since), (State::Agreed, Some(opens + 700)));
+}
+
+/// Under a rule that asks again once someone new holds the house, the second vote is the house as it stands then:
+/// Dee, let in after the first, is asked, and a yes before Dee joined counts for nothing.
+#[test]
+fn a_second_vote_after_turnover_asks_the_house_it_opened_to() {
+    let mut v = twice(&["mira", "kim", "sam"], json!({"between":"turnover"}));
+    v.yes(45_000, "sam");
+    let slice = |dee: bool, v: &Vote| {
+        let mut members = v.g.members();
+        let grant = json!({"op":"grant","holder":"human:dee-key","scope":"house"});
+        members.extend(
+            dee.then(|| Act::new(serde_json::from_value(grant).unwrap(), 50_000, "house:g1")),
+        );
+        Slice {
+            members,
+            acts: v.g.acts.clone(),
+            complete: true,
+            unsure: vec![],
+        }
+    };
+    // Carried once by Mira and Kim at 1200; until someone new holds the house, it waits on nobody.
+    let gap = waits(&group::fold_slice(&slice(false, &v), 48_000), &v.id);
+    let three = keys(&["kim", "mira", "sam"]);
+    assert_eq!(gap, (State::Proposed, vec![], None, three.clone(), None));
+    // Dee holds it from 50,000: the second vote is the four who hold it then, three of them carry it, and Sam's yes
+    // in the gap is none of them.
+    v.yes(51_000, "dee");
+    let open = waits(&group::fold_slice(&slice(true, &v), 52_000), &v.id);
+    let four = keys(&["dee", "kim", "mira", "sam"]);
+    assert_eq!(
+        open,
+        (State::Proposed, three.clone(), Some((2, three)), four, None)
+    );
+}
+
 /// House-review's ruling on the four pre-adoption corrections (entries `a_yes_taken_back_before_adoption`): a yes
 /// corrected before the decisive instant is removed, Mira and Sam are two of four and it waits, and a later third
 /// yes agrees it then; once agreed, taking a yes back reverses nothing.

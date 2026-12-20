@@ -1376,23 +1376,7 @@ impl<'a> Decider<'a> {
             Verdict::Ratified { since, .. } if since <= self.at => since,
             _ => return first,
         };
-        // Canon keeps its gap private (ratify.rs judge_twice): its Days, or the first grant to someone new.
-        let opens = match between {
-            Between::Days { days } => carried.checked_add(i64::from(*days) * DAY),
-            Between::Turnover => {
-                let then = canon.holders_at(scope, carried);
-                let new = |a: &&Act| match &a.kind {
-                    ActKind::Grant { holder, .. } => {
-                        a.ts_unix > carried
-                            && key(holder).is_some()
-                            && !then.contains(holder.as_str())
-                            && canon.holders_at(scope, a.ts_unix).contains(holder.as_str())
-                    }
-                    _ => false,
-                };
-                self.members.iter().filter(new).map(|a| a.ts_unix).min()
-            }
-        };
+        let opens = canon.second_vote_opens(between, scope, carried);
         match opens {
             Some(since) if since <= self.at => Vote::Open {
                 since,
@@ -1541,9 +1525,6 @@ enum Vote {
     /// Between a twice rule's votes: the second opens then, once anyone knows when.
     Between(Option<i64>),
 }
-
-/// A day of canon's `Between::Days`, in seconds.
-const DAY: i64 = 86_400;
 
 /// Most people whose yeses are asked after: past it, how many more yeses carry something isn't said.
 const ASKED: usize = 32;

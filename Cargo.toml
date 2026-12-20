@@ -15,8 +15,8 @@ serde = { version = "1", default-features = false, features = ["derive", "alloc"
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 sha2 = { version = "0.10", default-features = false }
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "8a687a0a53ea251b82ba46f8b551fca406d7e3de", optional = true }
-canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "8a687a0a53ea251b82ba46f8b551fca406d7e3de", optional = true }
+canon-core = { git = "https://github.com/alexsbryan/canon", rev = "80fca45d3e2dd122e01b97a6dfd9024ff1db4eaf", optional = true }
+canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "80fca45d3e2dd122e01b97a6dfd9024ff1db4eaf", optional = true }
 
 [dev-dependencies]
 trybuild = "1"

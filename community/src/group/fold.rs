@@ -13,7 +13,7 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind, Between, Canon, Effect, Log, Projection, Ratify, Scope, Verdict,
+    Act, ActId, ActKind, Between, Canon, Decides, Effect, Log, Projection, Ratify, Scope, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
@@ -593,7 +593,11 @@ struct Put<'a> {
     act: &'a Act,
     /// Its setting (a removal's: none), or what can be read of one this build can't read.
     setting: Option<Result<Setting, super::Unread>>,
+    /// The room it is put in: who holds it puts it.
     scope: Option<Scope>,
+    /// The room that decides it, by canon's nested rooms: its own, but for a removal placed above what it ends (put
+    /// there), or a replacement put below what it replaces (that room's).
+    room: Option<Scope>,
     replaces: Vec<String>,
     removes: Option<String>,
     /// When it was put to its scope: a command when placed in the room, if later than written; else when written.
@@ -693,6 +697,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         puts.push(Put {
             act: a,
             setting: Some(setting),
+            room: scope.clone(),
             scope,
             replaces,
             removes: None,
@@ -701,17 +706,18 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     }
     // A setting's room is its words'. Its author may also place it there in the same second, as canon's group reader
     // reads a room; one placed elsewhere is set aside with its placement. Unplaced reads by its words, as old records do.
-    let placings = |p: &Put| -> Vec<(&ActId, &Scope)> {
+    let placings_of = |a: &Act| -> Vec<(&ActId, &Scope)> {
         (held.iter())
-            .filter(|s| s.ts_unix == p.act.ts_unix && s.actor == p.act.actor)
+            .filter(|s| s.ts_unix == a.ts_unix && s.actor == a.actor)
             .filter_map(|s| match &s.kind {
-                ActKind::Scoped { commitment, scope } if *commitment == p.act.id => {
+                ActKind::Scoped { commitment, scope } if *commitment == a.id => {
                     Some((&s.id, scope))
                 }
                 _ => None,
             })
             .collect()
     };
+    let placings = |p: &Put| placings_of(p.act);
     let command =
         |p: &Put| matches!(&p.setting, Some(Ok(s)) if matches!(s.value, Value::Command(_)));
     let placed: Vec<(&Put, Vec<(&ActId, &Scope)>)> = (puts.iter())
@@ -740,19 +746,57 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             ActKind::Revert { targets, .. } => targets.iter().map(ToString::to_string).collect(),
             _ => continue,
         };
+        // Placed by its author in the same second, it is put to the room canon's nested rooms say decides it.
+        let at = placings_of(a);
         for t in targets.into_iter().filter(|t| ids.contains(t)) {
-            let scope = puts
+            let target = puts
                 .iter()
                 .find(|p| p.act.id.as_str() == t)
                 .and_then(|p| p.scope.clone());
+            let rooms: BTreeSet<Option<Option<Scope>>> = (at.iter())
+                .map(|(_, placed)| removal_room(placed, target.as_ref()))
+                .collect();
+            let scope = match rooms.into_iter().collect::<Vec<_>>().as_slice() {
+                [] => target,
+                [Some(room)] => room.clone(),
+                _ => {
+                    misplaced.insert(a.id.to_string(), Aside::PlacedElsewhere);
+                    let placing = at
+                        .iter()
+                        .map(|(id, _)| (id.to_string(), Aside::PlacedElsewhere));
+                    misplaced.extend(placing);
+                    continue;
+                }
+            };
             puts.push(Put {
                 act: a,
                 setting: None,
+                room: scope.clone(),
                 scope,
                 replaces: Vec::new(),
                 removes: Some(t),
                 filed: a.ts_unix,
             });
+        }
+    }
+    puts.retain(|p| !misplaced.contains_key(p.act.id.as_str()));
+    // A replacement put below a setting it replaces is that setting's room's to decide, the highest such room's.
+    let below: Vec<Option<Option<Scope>>> = (puts.iter())
+        .map(|p| {
+            let room = p.scope.as_ref()?;
+            let theirs = |o: &String| {
+                puts.iter()
+                    .find(|q| q.removes.is_none() && q.act.id.as_str() == o)
+            };
+            let above = |q: &&Put| room.over(q.scope.as_ref(), false) == Ok(Decides::Target);
+            let highest = (p.replaces.iter().filter_map(theirs).filter(above))
+                .min_by_key(|q| q.scope.as_ref().map_or(0, Scope::depth));
+            highest.map(|q| q.scope.clone())
+        })
+        .collect();
+    for (p, room) in puts.iter_mut().zip(below) {
+        if let Some(room) = room {
+            p.room = room;
         }
     }
     puts.sort_by(|x, y| (x.filed, &x.act.id).cmp(&(y.filed, &y.act.id)));
@@ -876,7 +920,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         if fates[i].inert.is_some() {
             continue;
         }
-        let Some(rule) = decider.rule(p.scope.as_ref(), filed) else {
+        let Some(rule) = decider.rule(p.room.as_ref(), filed) else {
             fates[i].inert = Some(Why::NoProcedure);
             continue;
         };
@@ -908,7 +952,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             fates[i].agreed = Some(filed);
             continue;
         }
-        match decider.settled((p.act, p.scope.as_ref(), filed), rule, at) {
+        match decider.settled((p.act, p.room.as_ref(), filed), rule, at) {
             Settled::Agreed(since) => fates[i].agreed = Some(since),
             Settled::Refused(at, by) => fates[i].refused = Some((at, by)),
             Settled::Waiting => {}
@@ -999,7 +1043,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             allows,
         };
         if f.inert.is_none() {
-            let electorate = holders(p.scope.as_ref(), filed);
+            let electorate = holders(p.room.as_ref(), filed);
             out.electorate = keys(&electorate);
             let answers = answers(p.act.id.as_str());
             if let Some(r) = &f.refused {
@@ -1007,9 +1051,9 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             }
             if state == State::Proposed {
                 let rule = decider
-                    .rule(p.scope.as_ref(), filed)
+                    .rule(p.room.as_ref(), filed)
                     .expect("decided under it");
-                let asked = (p.act, p.scope.as_ref(), filed);
+                let asked = (p.act, p.room.as_ref(), filed);
                 decider.pending(&mut out, asked, rule, &electorate, &answers);
                 deadlines.extend(out.deadline);
             }
@@ -1298,11 +1342,26 @@ fn admit(
     Ok(admitted.map(|(a, t)| ((*a).clone(), t)).collect())
 }
 
-/// When a value ends of itself: a sanction's step past a word.
+/// When a value ends of itself: a sanction's step past a word, a limit that says so.
 fn until(v: &Value) -> Option<i64> {
     match v {
         Value::Sanction(s) => s.step.until(),
+        Value::Limit(l) => l.until,
         _ => None,
+    }
+}
+
+/// The room that decides a removal its author placed in `placed`, of a setting in `target` (none: the main room), as
+/// canon's `Scope::over` says; the house's own room is the group's main one, above every other. None: canon refuses
+/// it, placed below or beside what it ends.
+fn removal_room(placed: &Scope, target: Option<&Scope>) -> Option<Option<Scope>> {
+    if placed.as_str() == MEMBERS {
+        return Some(None);
+    }
+    match placed.over(target, true) {
+        Ok(Decides::Placed) => Some(Some(placed.clone())),
+        Ok(Decides::Target | Decides::Each) => Some(target.cloned()),
+        Err(_) => None,
     }
 }
 
@@ -1688,7 +1747,7 @@ impl<'a> Decider<'a> {
     /// already decided of it (`fates[i]`, settled once and never reopened), so it derives nothing.
     fn open(&self, puts: &[Put], fates: &[Fate], i: usize, t: i64) -> bool {
         let p = &puts[i];
-        if self.rule(p.scope.as_ref(), p.filed).is_none() {
+        if self.rule(p.room.as_ref(), p.filed).is_none() {
             return false;
         }
         let id = p.act.id.as_str();

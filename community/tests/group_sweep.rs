@@ -1043,6 +1043,7 @@ fn every_setting_in_force_is_bound_or_said() {
         no_guests: true,
         members: None,
         most: Default::default(),
+        until: None,
     };
     state.views = vec![eudoxia_community::group::View {
         settings: vec![

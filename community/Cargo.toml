@@ -73,3 +73,7 @@ required-features = ["canon"]
 [[test]]
 name = "sanctions"
 required-features = ["canon"]
+
+[[test]]
+name = "disputes"
+required-features = ["canon"]

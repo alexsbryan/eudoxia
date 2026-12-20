@@ -101,6 +101,7 @@ fn text(t: &Term) -> String {
                         (verb.clone(), amount)
                     })
                     .collect(),
+                until: None,
             }),
         }
         .text(),

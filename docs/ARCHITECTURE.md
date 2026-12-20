@@ -159,6 +159,16 @@ its `until` has lapsed, and its end feeds `recheck`. A repair resets the count
 and ends nothing. The door refuses with `Part::Sanction` only where the lend's
 `Binds` names `Kind::Sanction` or the act, and `check` refuses the same use
 with `Reason::Sanctioned` (`community/tests/sanctions.rs`).
+Of the room a change is placed in and the room of what it ends, the higher
+decides, as canon's `Scope::over` says. A removal its author places, in the
+same second, in a room above its target's is decided there alone; the house's
+own room, `house`, is the group's main one, above every other. One placed below
+or beside what it ends is set aside with its placement, as canon refuses it. A
+replacement put below a setting it replaces is decided by that setting's room,
+so a room never ends the main room's rule on its own say; the main room has an
+electorate here (who belongs), so it decides as canon-core does, where
+canon-institution, lacking one, refuses. A limit may state its own `until`, a
+ruling's, and lapses there as a sanction does (`community/tests/disputes.rs`).
 An answer dated at or before its proposal counts for nothing; a writer's same
 proposal filed again while the first is open is one submission. The state holds
 every proposal (each setting, each removal, each rule in prose, each change of

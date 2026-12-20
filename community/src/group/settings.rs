@@ -231,6 +231,9 @@ pub struct Limit {
     /// The most one asking of each operation may ask, in the unit the owner declares it in.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub most: BTreeMap<String, Amount>,
+    /// When it ends of itself, if its words say: a ruling's, say. None: until the group ends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

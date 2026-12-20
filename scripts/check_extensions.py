@@ -509,6 +509,20 @@ cases += [(f"group: sanctions: {label}", name, needle, replacement, "sanctions",
      "            Step::Pause { .. } => {\n                why.insert(refused(act, Part::Sanction));\n            }",
      "            Step::Pause { .. } => {}", story),
 ]]
+# Nested rooms (community/tests/disputes.rs): of the room a change is placed in and the room of what it ends, the
+# higher decides, as canon's Scope::over says; a ruling in a room ends on its own `until`.
+cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", test) for label, needle, replacement, test in [
+    ("a room ends the house's rule on its own say", "            p.room = room;", "            let _ = room;",
+     "a_room_never_ends_the_houses_rule_on_its_own_say"),
+    ("an appeal placed in the house's room left to the room it appeals", "        return Some(None);",
+     "        return Some(target.cloned());", "ana_appeals_mos_ruling_and_the_house_takes_the_room_back"),
+    ("an appeal decided by the house wherever it is placed", "                [] => target,", "                [] => None,",
+     "an_appeal_left_in_mos_room_is_his_to_decide"),
+    ("a ruling never lapses", "        Value::Limit(l) => l.until,", "        Value::Limit(_) => None,",
+     "a_ruling_lapses_at_its_end_by_the_recheck_alone"),
+    ("a removal placed below what it ends read as unplaced", "        Err(_) => None,\n    }",
+     "        Err(_) => Some(target.cloned()),\n    }", "a_removal_placed_below_what_it_ends_is_set_aside"),
+]]
 # canon's group reader beside the plain model: a fold that puts a writer's withdrawal of their own waiting proposal to
 # the room parts from canon-institution, which lets them withdraw it alone, and no reason in the list explains it.
 readers = "canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps"
@@ -547,7 +561,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []

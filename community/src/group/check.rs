@@ -2,7 +2,8 @@
 //! The one answer to a use: [`check`], judged in [`Reason`]'s order, and the layers it counts under ([`layers`]).
 use super::{
     Active, Amount, COMMANDS, Command, Decision, Declared, GroupLayer, GroupState, Held, Job,
-    Layers, Limit, Offer, Reason, Seated, Standing, State, ThingId, Use, Value, View, Who, Why,
+    Layers, Limit, Offer, Reason, Seated, Standing, State, Step, ThingId, Use, Value, View, Who,
+    Why,
 };
 use alloc::{string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
@@ -119,6 +120,11 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
         Who::Guest if !offer.guests || group.no_guests => return refused(Reason::Guests),
         Who::Member(k) if group.members.as_ref().is_some_and(|m| !m.contains(k)) => {
             return refused(Reason::Members);
+        }
+        Who::Member(k) => {
+            if let Some(d) = sanctioned(v, thing, k, use_.op.as_ref()) {
+                return d;
+            }
         }
         _ => {}
     }
@@ -260,6 +266,46 @@ fn decide(v: &View, offer: &Offer, use_: &Use) -> Decision {
     }
 }
 
+/// A sanction in force on member `k` for `thing` that refuses `asked`, as the door judges it: a pause refuses, a lower
+/// most refuses an amount over it, in another unit, or unstated.
+fn sanctioned(
+    v: &View,
+    thing: &ThingId,
+    k: &str,
+    asked: Option<&super::Asked>,
+) -> Option<Decision> {
+    let mine = v.held().filter_map(|(h, val)| match val {
+        Value::Sanction(s) if h.standing == Standing::In && s.thing == *thing && s.person == k => {
+            Some(&s.step)
+        }
+        _ => None,
+    });
+    for step in mine {
+        let most = match (step, asked) {
+            (Step::Pause { .. }, _) => return Some(refused(Reason::Sanctioned)),
+            (Step::Lower { most, .. }, Some(a)) => most.get(&a.op).map(|m| (m, a)),
+            _ => None,
+        };
+        let Some((m, a)) = most else { continue };
+        let over = a
+            .amount
+            .as_ref()
+            .is_none_or(|x| x.unit != m.unit || x.value > m.value);
+        if over {
+            let instead = a
+                .amount
+                .as_ref()
+                .filter(|x| x.unit == m.unit)
+                .map(|_| m.clone());
+            return Some(Decision::Refused {
+                reason: Reason::Sanctioned,
+                instead,
+            });
+        }
+    }
+    None
+}
+
 fn layers_of(offer: &Offer, group: GroupLayer) -> Layers {
     Layers {
         owner: offer.clone(),
@@ -380,10 +426,18 @@ pub fn room(state: &GroupState) -> Result<Option<Vec<Placed>>, Reason> {
             State::Agreed => Status::Approved,
             State::Proposed => Status::Waiting,
             State::Unsure => Status::Unsure,
-            State::NotInEffect(Why::Withdrawn | Why::Superseded | Why::Refused) => Status::Ended,
+            State::NotInEffect(Why::Withdrawn | Why::Superseded | Why::Refused | Why::Lapsed) => {
+                Status::Ended
+            }
             // Never put before the room, or the same submission again: no approval of the room's.
             State::NotInEffect(
-                Why::NoProcedure | Why::AlreadyProposed | Why::OutsideHouse | Why::NotHolder,
+                Why::NoProcedure
+                | Why::AlreadyProposed
+                | Why::OutsideHouse
+                | Why::NotHolder
+                | Why::Harsher
+                | Why::NoLadder
+                | Why::NotMember,
             )
             | State::Unfollowable => {
                 return None;

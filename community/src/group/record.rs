@@ -184,6 +184,8 @@ pub enum NoEffect {
     OutsideHouse,
     /// A setting, or its removal, put by someone not holding its scope then.
     NotHolder,
+    /// A sanction on someone not a member when it was put.
+    NotMember,
 }
 
 /// How one House rules entry or correction was read.

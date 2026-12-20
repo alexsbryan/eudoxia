@@ -44,7 +44,8 @@ pub struct Setting {
     pub value: Value,
 }
 
-/// What a group can agree. Every field can only take away.
+/// What a group can agree. Each takes away, or says what its mild-first ladder counts (a sanction's word, a repair) or
+/// how it climbs (a ladder); only an approved [`Command`] grants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Value {
@@ -60,6 +61,100 @@ pub enum Value {
     /// One exact command the group approves on a lend that requires it: the only kind that grants, from none. Its
     /// words are its approval's ([`Command::text`]), never this JSON, and it is decided in the [`COMMANDS`] room.
     Command(Command),
+    /// A step taken on one member over one adopted rule, on one thing: held to the ladder in force ([`Ladder`]).
+    Sanction(Sanction),
+    /// A member's repair of a breach of one adopted rule: the ladder on that rule counts from it again.
+    Repair(Repair),
+    /// How mild a sanction must be: by how many came before it on the same member and rule since their last repair.
+    Ladder(Ladder),
+}
+
+/// A step on one member (by first key), for a breach of one adopted rule (`cites`, by act id), on one thing. Its
+/// ladder counts that rule and every wording it replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sanction {
+    pub person: String,
+    pub cites: String,
+    pub thing: ThingId,
+    pub step: Step,
+}
+
+/// What a sanction does, mildest first; every step past a word ends on its own `until`, which its words must state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Step {
+    /// A recorded ask: nothing at the door.
+    Word,
+    /// The most this member may ask of each operation, until then.
+    Lower {
+        most: BTreeMap<String, Amount>,
+        until: i64,
+    },
+    /// This member can't use the thing until then.
+    Pause { until: i64 },
+}
+
+/// How hard a step is, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Word,
+    Lower,
+    Pause,
+}
+
+impl Step {
+    pub fn severity(&self) -> Severity {
+        match self {
+            Step::Word => Severity::Word,
+            Step::Lower { .. } => Severity::Lower,
+            Step::Pause { .. } => Severity::Pause,
+        }
+    }
+    /// When it ends; none for a word, which never does anything to end.
+    pub fn until(&self) -> Option<i64> {
+        match self {
+            Step::Word => None,
+            Step::Lower { until, .. } | Step::Pause { until } => Some(*until),
+        }
+    }
+}
+
+/// A member's repair of a breach of one adopted rule, by act id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repair {
+    pub person: String,
+    pub cites: String,
+}
+
+/// The rungs a sanction climbs: the first with no sanction before it on the same member and rule since their last
+/// repair, the next with one, and so on; past the last, the last.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ladder {
+    pub rungs: Vec<Rung>,
+}
+
+/// The hardest step a rung allows, and the most days it may last (none: as long as the group says).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rung {
+    pub step: Severity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<u32>,
+}
+
+impl Rung {
+    /// Whether `step`, in force from `since`, is within this rung: no harder, and no longer.
+    pub fn allows(&self, step: &Step, since: i64) -> bool {
+        let long = |until: i64| {
+            self.days
+                .is_some_and(|d| until.saturating_sub(since) > i64::from(d) * 86_400)
+        };
+        step.severity() <= self.step && !step.until().is_some_and(long)
+    }
 }
 
 /// The room a group approves commands in: only a procedure adopted for exactly it decides them.
@@ -197,7 +292,8 @@ impl Value {
             Value::Limit(l) => l.thing.as_ref(),
             Value::Job(j) => j.thing.as_ref(),
             Value::Together(t) => t.thing.as_ref(),
-            Value::Seat(_) | Value::Command(_) => None,
+            Value::Sanction(s) => Some(&s.thing),
+            Value::Seat(_) | Value::Command(_) | Value::Repair(_) | Value::Ladder(_) => None,
         }
     }
 }

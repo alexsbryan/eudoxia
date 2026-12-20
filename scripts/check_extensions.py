@@ -480,6 +480,35 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", test) for labe
     ("a room taken back keeps the procedure its holders had", "back.is_some_and(|m| r.since <= m)",
      "false && back.is_some_and(|m| r.since <= m)", "a_room_taken_back_is_decided_by_the_room_covering_it"),
 ]]
+# Mild first (community/tests/sanctions.rs): a sanction is held to the ladder its group adopted, counted by canon's
+# ladder on the member and the rule's every wording since their last repair; it lapses at its own end and the door and
+# the rules page give one answer on it.
+story = "dana_leaves_the_printer_hot"
+cases += [(f"group: sanctions: {label}", name, needle, replacement, "sanctions", test) for label, name, needle, replacement, test in [
+    ("a sanction harder than its rung comes into force", fold, "if !rung.is_some_and(|r| r.allows(&s.step, since))",
+     "if false && !rung.is_some_and(|r| r.allows(&s.step, since))", story),
+    ("a rung bounds no length", settings, "!step.until().is_some_and(long)", "true", story),
+    ("a sanction never lapses", fold, "let lapsed = live && until.is_some_and(|u| u <= at);",
+     "let lapsed = false && until.is_some_and(|u| u <= at);", story),
+    ("a sanction's end never read again", fold, "deadlines.extend(until.filter(|u| live && *u > at));", "let _ = live;", story),
+    ("a repair resets no count", fold, "canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, true)",
+     "canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, false)", story),
+    ("a reworded rule starts a new ladder", fold, "while let Some(id) = ids.get(i).cloned() {",
+     "while let Some(id) = None::<ActId> {", "a_reworded_rule_keeps_its_ladder"),
+    ("a sanction on a guest key decided", fold, "_ if stranger(p) => Some(NoEffect::NotMember),",
+     "_ if false && stranger(p) => Some(NoEffect::NotMember),", "a_sanction_on_a_guest_key_is_words"),
+    ("no ladder read as any", fold, "fates[i].held = Some(Why::NoLadder);", "",
+     "with_no_ladder_a_sanction_is_said_never_enforced"),
+    ("the page lets in whom a pause keeps out", check, "(Step::Pause { .. }, _) => return Some(refused(Reason::Sanctioned)),",
+     "(Step::Pause { .. }, _) => None,", story),
+    ("the page lets in an amount over a lower most", check, ".is_none_or(|x| x.unit != m.unit || x.value > m.value);",
+     ".is_none_or(|x| false && x.unit != m.unit);", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
+    ("a sanction binds where the layer doesn't", door, "binds.binds(act, Some(Kind::Sanction)))",
+     "true || binds.binds(act, Some(Kind::Sanction)))", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
+    ("the door lets in whom a pause keeps out", door,
+     "            Step::Pause { .. } => {\n                why.insert(refused(act, Part::Sanction));\n            }",
+     "            Step::Pause { .. } => {}", story),
+]]
 # canon's group reader beside the plain model: a fold that puts a writer's withdrawal of their own waiting proposal to
 # the room parts from canon-institution, which lets them withdraw it alone, and no reason in the list explains it.
 readers = "canon_s_group_reader_reads_each_room_as_the_fold_does_but_for_its_known_gaps"
@@ -518,7 +547,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []

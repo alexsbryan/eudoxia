@@ -131,8 +131,8 @@ undoing at its time; a fork told whole is two readings, any other makes each act
 from it on maybe absent (`tests/conformance/record.json`: 142 records svrngs's
 own door tests handed its door at 052c72d04, with each part the door said).
 
-One proposal carries one typed setting (a limit, a job, a seat, or jobs that
-grant only together) in its own text, so a yes to its id is a yes to exactly
+One proposal carries one typed setting (a limit, a job, a seat, jobs that
+grant only together, a command, a sanction, a repair or a ladder) in its own text, so a yes to its id is a yes to exactly
 it. Its writer may also place it, in the same second, in the room its words
 name (canon's `scoped`), so canon's own group reader, canon-institution, reads
 it in that room; one placed elsewhere is set aside with its placement, so a
@@ -146,6 +146,19 @@ room's own), from who belongs: one member holding the house gives or takes back
 no room alone. A room taken back is decided by the deepest procedure covering
 it until it adopts another, so a procedure its holders adopted never lets any
 one member act alone there (`community/tests/rooms.rs`).
+A sanction is a setting on one member for one adopted rule, on one thing: a
+word, a lower most or a pause, every step past a word ending on its own
+`until`. A repair and a ladder are settings too; the engine holds no ladder of
+its own. A sanction agreed is held to the ladder in force before it was filed:
+canon's own `ladder` counts that member's sanctions in force (conflicts) and
+repairs (support) on the cited rule and every wording it replaced, agreed
+strictly before. One harder or longer than the rung that count reaches never
+comes into force (`Harsher`, with the rung it allowed for a page); with no
+ladder in force it is said, never enforced (`Standing::Said`). A setting past
+its `until` has lapsed, and its end feeds `recheck`. A repair resets the count
+and ends nothing. The door refuses with `Part::Sanction` only where the lend's
+`Binds` names `Kind::Sanction` or the act, and `check` refuses the same use
+with `Reason::Sanctioned` (`community/tests/sanctions.rs`).
 An answer dated at or before its proposal counts for nothing; a writer's same
 proposal filed again while the first is open is one submission. The state holds
 every proposal (each setting, each removal, each rule in prose, each change of

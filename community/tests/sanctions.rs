@@ -1,0 +1,400 @@
+//! Mild first: a sanction is a setting the group decided, held to the ladder it adopted, counted by canon's own ladder
+//! on the member and the rule's every wording since their last repair; the door and the rules page give one answer.
+mod house;
+use eudoxia::Principal;
+use eudoxia_community::group::{
+    self, Active, Amount, Asked, Decision, Declared, GroupState, Job, Ladder, Offer, Reason,
+    Repair, Rung, Sanction, Severity, Standing, Starts, State, Step, Takes, ThingId, Use, Value,
+    Who, Why,
+    door::{self, Answer, Binds, Comes, Kind, Lend, Part, Refused, Sent, Stated, Using},
+};
+use house::{DAY, House, key, proposal, state_of};
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+
+const PEOPLE: [&str; 4] = ["ana", "bo", "dana", "kim"];
+const VERB: &str = "print";
+
+fn printer() -> ThingId {
+    ThingId("ana-key/printer".into())
+}
+
+/// The house's rule, carried by Kim and Ana's yeses and Bo's at 1100.
+fn rule(h: &mut House) -> String {
+    let id = h.put(
+        json!({"op":"assert","text":"Leave the printer cool and clean."}),
+        1100,
+        "kim",
+    );
+    h.yeses(&id, 1101, &["ana", "bo"]);
+    id
+}
+
+/// The ladder the house adopts at 1200: a word, then up to a week paused, then up to thirty days.
+fn ladder(h: &mut House) -> String {
+    let rungs = vec![
+        Rung {
+            step: Severity::Word,
+            days: None,
+        },
+        Rung {
+            step: Severity::Pause,
+            days: Some(7),
+        },
+        Rung {
+            step: Severity::Pause,
+            days: Some(30),
+        },
+    ];
+    let id = h.propose(None, Value::Ladder(Ladder { rungs }), 1200, "kim");
+    h.yeses(&id, 1201, &["ana", "bo"]);
+    id
+}
+
+fn sanction(cites: &str, who: &str, step: Step) -> Value {
+    Value::Sanction(Sanction {
+        person: key(who),
+        cites: cites.into(),
+        thing: printer(),
+        step,
+    })
+}
+
+/// `value` put by Kim at `at` and carried by Ana's and Bo's yeses a second later.
+fn agree(h: &mut House, value: Value, at: i64) -> String {
+    let id = h.propose(None, value, at, "kim");
+    h.yeses(&id, at + 1, &["ana", "bo"]);
+    id
+}
+
+fn lend() -> Lend {
+    let ops = BTreeMap::from([(
+        VERB.to_string(),
+        Declared::Amount {
+            unit: "celsius".into(),
+            most: Some(300),
+        },
+    )]);
+    Lend {
+        lender: key("ana"),
+        resource: printer().0,
+        offer: Offer {
+            thing: printer(),
+            at_once: None,
+            guests: true,
+            ops,
+        },
+        requires: BTreeSet::new(),
+        narrows: ["g1".to_string()].into(),
+    }
+}
+
+fn principal() -> Principal {
+    let seed = [7u8; 32];
+    let key = ed25519_dalek::SigningKey::from_bytes(&seed).verifying_key();
+    Principal::new(key.to_bytes()).unwrap()
+}
+
+/// `who`'s print at `celsius`, the group's layer binding `kinds`.
+fn sent(who: &str, celsius: i64, kinds: &[Kind]) -> Sent {
+    Sent {
+        person: key(who),
+        principal: principal(),
+        comes: Comes::Member,
+        verb: VERB.into(),
+        amount: Some(Stated {
+            name: "temperature".into(),
+            unit: "celsius".into(),
+            value: celsius,
+        }),
+        using: Using::default(),
+        binds: [(
+            "g1".to_string(),
+            Binds {
+                kinds: kinds.iter().copied().collect(),
+                acts: BTreeSet::new(),
+            },
+        )]
+        .into(),
+    }
+}
+
+fn at_door(s: &GroupState, who: &str, celsius: i64, kinds: &[Kind]) -> Answer {
+    door::answer(s, &lend(), &sent(who, celsius, kinds), "g1", false)
+}
+
+/// What a page asks of the same print: under the printing job every member holds, agreed at 1300.
+fn on_page(s: &GroupState, who: &str, celsius: i64) -> Decision {
+    let use_ = Use {
+        who: Who::Member(key(who)),
+        thing: printer(),
+        jobs: vec![Active {
+            job: "printing".into(),
+            seat: None,
+            accepted: None,
+        }],
+        op: Some(Asked {
+            op: VERB.into(),
+            amount: Some(Amount {
+                value: celsius,
+                unit: "celsius".into(),
+            }),
+        }),
+    };
+    group::check(s, &lend().offer, &use_)
+}
+
+/// Printing, a job taken up by holding it, and a seat in it for every member.
+fn printing(h: &mut House) {
+    let job = Value::Job(Job {
+        thing: Some(printer()),
+        name: "printing".into(),
+        may: [VERB.to_string()].into(),
+        starts: Starts::OnDecision,
+        takes: Takes::Held,
+    });
+    let job = agree(h, job, 1300);
+    for (i, p) in PEOPLE.iter().enumerate() {
+        let seat = Value::Seat(group::Seat {
+            job: job.clone(),
+            member: key(p),
+        });
+        agree(h, seat, 1310 + 10 * i as i64);
+    }
+}
+
+fn refused_by(a: &Answer) -> Vec<(String, Part)> {
+    match a {
+        Answer::No { why } => why
+            .iter()
+            .filter_map(|r| match r {
+                Refused::Setting { act, part } => Some((act.clone(), *part)),
+                Refused::Unapproved => None,
+            })
+            .collect(),
+        _ => vec![],
+    }
+}
+
+fn denied(d: &Decision) -> Option<Reason> {
+    match d {
+        Decision::Refused { reason, .. } => Some(*reason),
+        _ => None,
+    }
+}
+
+const PAUSE: Kind = Kind::Sanction;
+
+/// Dana leaves the printer hot. The house agrees a word; three days on, thirty days paused is agreed but never comes
+/// into force, its ladder allowing the second time a week; a week is; the door refuses Dana's print citing it, and the
+/// rules page says the same; on day 12 she is let in by the recheck alone; her repair is agreed, and the next sanction
+/// starts at a word again.
+#[test]
+fn dana_leaves_the_printer_hot() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    printing(&mut h);
+    let word = agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
+    let month = Step::Pause { until: 34 * DAY };
+    let month = agree(&mut h, sanction(&rule, "dana", month), 4 * DAY);
+    let week = agree(
+        &mut h,
+        sanction(&rule, "dana", Step::Pause { until: 12 * DAY }),
+        5 * DAY,
+    );
+
+    let s = h.state(6 * DAY);
+    assert_eq!(state_of(&s, &word), State::Agreed);
+    assert_eq!(state_of(&s, &month), State::NotInEffect(Why::Harsher));
+    let second = Rung {
+        step: Severity::Pause,
+        days: Some(7),
+    };
+    let allows = proposal(&s, &month)
+        .allows
+        .clone()
+        .map(|a| (a.prior, a.rung));
+    assert_eq!(
+        allows,
+        Some((1, second.clone())),
+        "the second time allows a week"
+    );
+    assert_eq!(state_of(&s, &week), State::Agreed);
+    assert_eq!(s.recheck, Some(12 * DAY), "read again when the week ends");
+
+    assert_eq!(
+        refused_by(&at_door(&s, "dana", 200, &[PAUSE])),
+        vec![(week.clone(), Part::Sanction)]
+    );
+    assert_eq!(denied(&on_page(&s, "dana", 200)), Some(Reason::Sanctioned));
+    assert!(matches!(
+        at_door(&s, "bo", 200, &[PAUSE]),
+        Answer::Yes { .. }
+    ));
+    assert_eq!(denied(&on_page(&s, "bo", 200)), None);
+
+    // The same record read on day 12: the week is over, nothing more written.
+    let s = h.state(12 * DAY);
+    assert_eq!(state_of(&s, &week), State::NotInEffect(Why::Lapsed));
+    assert!(matches!(
+        at_door(&s, "dana", 200, &[PAUSE]),
+        Answer::Yes { .. }
+    ));
+    assert_eq!(denied(&on_page(&s, "dana", 200)), None);
+
+    let repair = Value::Repair(Repair {
+        person: key("dana"),
+        cites: rule.clone(),
+    });
+    let repair = h.propose(None, repair, 14 * DAY, "dana");
+    h.yeses(&repair, 14 * DAY + 1, &["ana", "bo"]);
+    let again = agree(
+        &mut h,
+        sanction(&rule, "dana", Step::Pause { until: 21 * DAY }),
+        20 * DAY,
+    );
+    let s = h.state(20 * DAY + 10);
+    assert_eq!(state_of(&s, &repair), State::Agreed);
+    assert_eq!(state_of(&s, &again), State::NotInEffect(Why::Harsher));
+    let first = Rung {
+        step: Severity::Word,
+        days: None,
+    };
+    let allows = proposal(&s, &again)
+        .allows
+        .clone()
+        .map(|a| (a.prior, a.rung));
+    assert_eq!(allows, Some((0, first)), "after the repair, a word again");
+}
+
+/// The rule reworded after the word (a replacement, so a new id) keeps its ladder: the next sanction, citing the new
+/// wording, counts the word on the old one.
+#[test]
+fn a_reworded_rule_keeps_its_ladder() {
+    let mut h = House::new(&PEOPLE);
+    let old = rule(&mut h);
+    ladder(&mut h);
+    agree(&mut h, sanction(&old, "dana", Step::Word), DAY);
+    let v = json!({"op":"supersede","old":[old],"text":"Leave the printer cool, clean and empty.","rationale":""});
+    let new = h.put(v, 2 * DAY, "kim");
+    h.yeses(&new, 2 * DAY + 1, &["ana", "bo"]);
+    let month = agree(
+        &mut h,
+        sanction(&new, "dana", Step::Pause { until: 40 * DAY }),
+        4 * DAY,
+    );
+    let s = h.state(5 * DAY);
+    assert_eq!(state_of(&s, &month), State::NotInEffect(Why::Harsher));
+    assert_eq!(
+        proposal(&s, &month).allows.as_ref().map(|a| a.prior),
+        Some(1)
+    );
+}
+
+/// A sanction is only ever on a member: on a guest's visit key it is words, said and never decided.
+#[test]
+fn a_sanction_on_a_guest_key_is_words() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    let guest = agree(&mut h, sanction(&rule, "visit-7f3a", Step::Word), DAY);
+    let s = h.state(2 * DAY);
+    assert_eq!(state_of(&s, &guest), State::NotInEffect(Why::NotMember));
+}
+
+/// With no ladder in force a sanction the house agreed is said, never enforced: the door lets Dana in and says why the
+/// pause doesn't bind, and the page agrees.
+#[test]
+fn with_no_ladder_a_sanction_is_said_never_enforced() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    printing(&mut h);
+    let pause = agree(
+        &mut h,
+        sanction(&rule, "dana", Step::Pause { until: 9 * DAY }),
+        DAY,
+    );
+    let s = h.state(2 * DAY);
+    assert_eq!(state_of(&s, &pause), State::NotInEffect(Why::NoLadder));
+    let held = s.views[0].settings.iter().find(|x| x.act == pause).unwrap();
+    assert_eq!(held.standing, Standing::Said);
+    assert!(matches!(
+        at_door(&s, "dana", 200, &[PAUSE]),
+        Answer::Yes { .. }
+    ));
+    assert_eq!(denied(&on_page(&s, "dana", 200)), None);
+}
+
+/// A repair resets the count, never a sanction in force: the pause stands until its own end.
+#[test]
+fn a_repair_never_ends_a_sanction_in_force() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
+    let pause = agree(
+        &mut h,
+        sanction(&rule, "dana", Step::Pause { until: 9 * DAY }),
+        3 * DAY,
+    );
+    let repair = Value::Repair(Repair {
+        person: key("dana"),
+        cites: rule,
+    });
+    agree(&mut h, repair, 4 * DAY);
+    let s = h.state(5 * DAY);
+    assert_eq!(state_of(&s, &pause), State::Agreed);
+    assert_eq!(
+        refused_by(&at_door(&s, "dana", 200, &[PAUSE])),
+        vec![(pause, Part::Sanction)]
+    );
+}
+
+/// A lower most refuses only over it, at the door and on the page alike; where the lend's layer binds no sanction, the
+/// door lets Dana in and says the sanction it didn't bind.
+#[test]
+fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    printing(&mut h);
+    agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
+    let most = BTreeMap::from([(
+        VERB.to_string(),
+        Amount {
+            value: 220,
+            unit: "celsius".into(),
+        },
+    )]);
+    let lower = Step::Lower {
+        most,
+        until: 8 * DAY,
+    };
+    let lower = agree(&mut h, sanction(&rule, "dana", lower), 2 * DAY);
+    let s = h.state(3 * DAY);
+    assert_eq!(state_of(&s, &lower), State::Agreed);
+    assert!(matches!(
+        at_door(&s, "dana", 210, &[PAUSE]),
+        Answer::Yes {
+            most: Some(220),
+            ..
+        }
+    ));
+    assert_eq!(denied(&on_page(&s, "dana", 210)), None);
+    assert_eq!(
+        refused_by(&at_door(&s, "dana", 240, &[PAUSE])),
+        vec![(lower.clone(), Part::Sanction)]
+    );
+    assert_eq!(denied(&on_page(&s, "dana", 240)), Some(Reason::Sanctioned));
+    assert!(matches!(at_door(&s, "dana", 240, &[]), Answer::Yes { .. }));
+    let lend = lend();
+    let states = BTreeMap::from([("g1".to_string(), s)]);
+    let built = door::door(&lend, &states, &sent("dana", 240, &[]), 3 * DAY).unwrap();
+    let said: Vec<_> = built
+        .unbound
+        .iter()
+        .map(|u| (u.act.clone(), u.part))
+        .collect();
+    assert!(said.contains(&(lower, Part::Sanction)), "{said:?}");
+}

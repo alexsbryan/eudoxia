@@ -13,7 +13,7 @@
 //! never enforced, and a group whose binding is unsaid is unknown, never all or none. Jobs, seats and together the door
 //! never enforces, so each in force on the thing is said, whatever the layer binds; so is a setting put outside the
 //! house, which binds nothing here.
-use super::{Command, Declared, GroupState, Limit, Offer, Reason, Standing, ThingId, Value};
+use super::{Command, Declared, GroupState, Limit, Offer, Reason, Standing, Step, ThingId, Value};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
 use eudoxia as k;
 use serde::{Deserialize, Serialize};
@@ -56,6 +56,8 @@ pub enum Kind {
     NoGuests,
     Members,
     Most,
+    /// A sanction on the sender: a lower most, or a pause.
+    Sanction,
 }
 
 /// Which of a group's limits in force its layer binds: every part of these kinds, and every part of these limits, by
@@ -103,6 +105,10 @@ pub enum Part {
     Together,
     /// A setting put in a scope nobody in the house holds: words here, whatever canon makes of them.
     OutsideHouse,
+    /// A sanction's lower most or pause.
+    Sanction,
+    /// A sanction agreed with no ladder in force: said, never enforced.
+    NoLadder,
 }
 
 impl From<Kind> for Part {
@@ -112,6 +118,7 @@ impl From<Kind> for Part {
             Kind::NoGuests => Part::NoGuests,
             Kind::Members => Part::Members,
             Kind::Most => Part::Most,
+            Kind::Sanction => Part::Sanction,
         }
     }
 }
@@ -140,8 +147,12 @@ fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTree
                 .find(|h| h.act == id)
                 .and_then(|h| h.thing.as_ref())
         };
-        let held =
-            (v.settings.iter()).filter(|h| matches!(h.standing, Standing::In | Standing::Outside));
+        let held = (v.settings.iter()).filter(|h| {
+            matches!(
+                h.standing,
+                Standing::In | Standing::Outside | Standing::Said
+            )
+        });
         for h in held {
             let at = match &h.value {
                 Some(Value::Seat(s)) => job(&s.job),
@@ -152,6 +163,7 @@ fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTree
             }
             let parts: Vec<(Part, bool)> = match &h.value {
                 _ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],
+                _ if h.standing == Standing::Said => vec![(Part::NoLadder, false)],
                 None => vec![(Part::Unreadable, binds.binds(&h.act, None))],
                 Some(Value::Limit(l)) => [
                     (l.at_once.is_some(), Kind::AtOnce),
@@ -166,7 +178,14 @@ fn unbound(state: &GroupState, lend: &Lend, group: &str, binds: &Binds) -> BTree
                 Some(Value::Job(_)) => vec![(Part::Job, false)],
                 Some(Value::Seat(_)) => vec![(Part::Seat, false)],
                 Some(Value::Together(_)) => vec![(Part::Together, false)],
-                Some(Value::Command(_)) => vec![],
+                Some(Value::Sanction(s)) if s.step != Step::Word => {
+                    vec![(Part::Sanction, binds.binds(&h.act, Some(Kind::Sanction)))]
+                }
+                Some(
+                    Value::Command(_) | Value::Sanction(_) | Value::Repair(_) | Value::Ladder(_),
+                ) => {
+                    vec![]
+                }
             };
             for (part, _) in parts.into_iter().filter(|(_, bound)| !bound) {
                 out.insert(Unbound {
@@ -286,11 +305,36 @@ fn one(
     if required && by.is_empty() {
         why.insert(Refused::Unapproved);
     }
+    // A sanction in force on the sender for the thing: a pause keeps them out, a lower most as a limit's most does.
+    let sanctions = held.clone().filter_map(|h| match &h.value {
+        Some(Value::Sanction(s)) if s.thing == thing && s.person == sent.person => {
+            Some((&h.act, &s.step))
+        }
+        _ => None,
+    });
+    let mut most = None::<i64>;
+    for (act, step) in sanctions.filter(|(act, _)| binds.binds(act, Some(Kind::Sanction))) {
+        match step {
+            Step::Word => {}
+            Step::Pause { .. } => {
+                why.insert(refused(act, Part::Sanction));
+            }
+            Step::Lower { most: m, .. } => match (m.get(&sent.verb), &sent.amount) {
+                (None, _) => {}
+                (Some(m), Some(s)) if m.unit == s.unit && s.value <= m.value => {
+                    most = Some(most.map_or(m.value, |had| had.min(m.value)));
+                }
+                (Some(_), _) => {
+                    why.insert(refused(act, Part::Sanction));
+                }
+            },
+        }
+    }
     let limits = held.filter_map(|h| match &h.value {
         Some(Value::Limit(l)) if sets(l.thing.as_ref()) => Some((&h.act, binds.of(&h.act, l))),
         _ => None,
     });
-    let (mut most, mut uncounted) = (None::<i64>, false);
+    let mut uncounted = false;
     for (act, l) in limits {
         if l.members
             .as_ref()

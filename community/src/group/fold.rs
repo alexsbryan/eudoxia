@@ -605,6 +605,8 @@ struct Put<'a> {
 struct Fate {
     inert: Option<Why>,
     agreed: Option<i64>,
+    /// Agreed, and held out of force from then: a sanction its ladder doesn't allow, or none was in force for.
+    held: Option<Why>,
     refused: Option<(i64, String)>,
     ended: Option<(i64, Why, Option<String>)>,
 }
@@ -804,13 +806,27 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     let holders = |scope: Option<&Scope>, t: i64| rooms.holders(&canon, scope, t);
     let holds =
         |a: &Act, scope: Option<&Scope>, t: i64| holders(scope, t).contains(a.actor.as_str());
+    // A sanction is only ever on a member: on anyone else (a guest's visit key) it is words.
+    let house = Scope::new(MEMBERS).expect("a scope");
+    let stranger = |p: &Put| match &p.setting {
+        Some(Ok(Setting {
+            value: Value::Sanction(s),
+            ..
+        })) => {
+            !holders(Some(&house), p.filed).contains(alloc::format!("human:{}", s.person).as_str())
+        }
+        _ => false,
+    };
     let words_of: Vec<Option<NoEffect>> = (puts.iter())
         .map(|p| {
             let (scope, t) = (p.scope.as_ref(), p.filed);
             match () {
-                _ if holds(p.act, scope, t) => None,
-                _ if holders(scope, t).is_empty() => Some(NoEffect::OutsideHouse),
-                _ => Some(NoEffect::NotHolder),
+                _ if !holds(p.act, scope, t) && holders(scope, t).is_empty() => {
+                    Some(NoEffect::OutsideHouse)
+                }
+                _ if !holds(p.act, scope, t) => Some(NoEffect::NotHolder),
+                _ if stranger(p) => Some(NoEffect::NotMember),
+                _ => None,
             }
         })
         .collect();
@@ -845,6 +861,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             inert: w.map(|w| match w {
                 NoEffect::OutsideHouse => Why::OutsideHouse,
                 NoEffect::NotHolder => Why::NotHolder,
+                NoEffect::NotMember => Why::NotMember,
             }),
             ..Fate::default()
         })
@@ -897,12 +914,13 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             Settled::Waiting => {}
         }
     }
+    let allows = ladder(&puts, &mut fates, &all);
     // What an agreed removal or replacement ends, from when it was agreed. One ended before it would have carried
     // never carries, and ends nothing: read again until none is.
     loop {
         fates.iter_mut().for_each(|f| f.ended = None);
         for i in 0..puts.len() {
-            let Some(since) = fates[i].agreed else {
+            let Some(since) = fates[i].agreed.filter(|_| fates[i].held.is_none()) else {
                 continue;
             };
             let p = &puts[i];
@@ -938,12 +956,22 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     let mut proposals = Vec::new();
     let mut settings = Vec::new();
     let mut deadlines = Vec::new();
-    for (p, f) in puts.iter().zip(&fates) {
+    for ((p, f), allows) in puts.iter().zip(&fates).zip(allows) {
         let agreed = f.agreed.is_some();
+        // A setting with its own end lapses there: read again then, with nothing more written.
+        let until = match &p.setting {
+            Some(Ok(s)) => until(&s.value),
+            _ => None,
+        };
+        let live = agreed && f.inert.is_none() && f.held.is_none() && f.ended.is_none();
+        let lapsed = live && until.is_some_and(|u| u <= at);
+        deadlines.extend(until.filter(|u| live && *u > at));
         let state = match (f.inert, &f.ended, &f.refused) {
             (Some(why), ..) => State::NotInEffect(why),
+            _ if let Some(why) = f.held => State::NotInEffect(why),
             (_, Some((_, why, _)), _) => State::NotInEffect(*why),
             (_, _, Some(_)) => State::NotInEffect(Why::Refused),
+            _ if lapsed => State::NotInEffect(Why::Lapsed),
             _ if agreed && matches!(p.setting, Some(Err(_))) => State::Unfollowable,
             _ if agreed => State::Agreed,
             _ => State::Proposed,
@@ -968,6 +996,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             refused: None,
             replaced_by: f.ended.as_ref().and_then(|e| e.2.clone()),
             answers: said(p.act.id.as_str()),
+            allows,
         };
         if f.inert.is_none() {
             let electorate = holders(p.scope.as_ref(), filed);
@@ -988,7 +1017,10 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         if p.removes.is_none() {
             let standing = match (&f.ended, agreed && f.inert.is_none()) {
                 _ if f.inert == Some(Why::OutsideHouse) => Standing::Outside,
+                _ if f.held == Some(Why::NoLadder) => Standing::Said,
+                _ if f.held.is_some() => Standing::Out,
                 (Some(_), true) => Standing::Ended,
+                (None, true) if lapsed => Standing::Ended,
                 (None, true) if f.refused.is_none() => Standing::In,
                 _ => Standing::Out,
             };
@@ -1094,6 +1126,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             refused: refused.map(|r| refusal(&r, &electorate, &a.id, &answers)),
             replaced_by: None,
             answers: said(a.id.as_str()),
+            allows: None,
         };
         if state == State::Proposed {
             decider.pending(&mut out, (a, scope, a.ts_unix), rule, &electorate, &answers);
@@ -1263,6 +1296,139 @@ fn admit(
         .filter(|d| d.status() == canon_institution::AdmissionState::Admitted)
         .filter_map(|d| Some((own.iter().find(|a| a.id == *d.source())?, d.effective_at()?)));
     Ok(admitted.map(|(a, t)| ((*a).clone(), t)).collect())
+}
+
+/// When a value ends of itself: a sanction's step past a word.
+fn until(v: &Value) -> Option<i64> {
+    match v {
+        Value::Sanction(s) => s.step.until(),
+        _ => None,
+    }
+}
+
+/// One sanction or repair as canon's ladder counts a decision: the rule it cites, a sanction as a conflict, a repair as
+/// support.
+struct Counts {
+    citing: Vec<ActId>,
+    outcome: canon_core::Outcome,
+}
+
+impl canon_core::Counted for Counts {
+    fn about(&self) -> &str {
+        ""
+    }
+    fn citing(&self) -> &[ActId] {
+        &self.citing
+    }
+    fn outcome(&self) -> canon_core::Outcome {
+        self.outcome
+    }
+}
+
+/// `cites` and every act it replaced, by canon's supersessions: a rule reworded keeps its ladder.
+fn lineage(cites: &str, all: &[Act]) -> Vec<ActId> {
+    let mut ids = alloc::vec![ActId::from_raw(cites)];
+    let mut i = 0;
+    while let Some(id) = ids.get(i).cloned() {
+        for a in all.iter().filter(|a| a.id == id) {
+            if let ActKind::Supersede { old, .. } = &a.kind {
+                ids.extend(
+                    old.iter()
+                        .filter(|o| !ids.contains(o))
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                );
+            }
+        }
+        i += 1;
+    }
+    ids
+}
+
+/// Whether puts[j] was in force just before `t`: agreed before then, not held out of force, and not ended by an
+/// agreed removal or replacement before then. A lapse ends nothing it counts.
+fn in_force(puts: &[Put], fates: &[Fate], j: usize, t: i64) -> bool {
+    let id = puts[j].act.id.as_str();
+    let ends = |q: &Put| q.removes.as_deref() == Some(id) || q.replaces.iter().any(|o| o == id);
+    let ended = (puts.iter().zip(fates))
+        .any(|(q, f)| ends(q) && f.held.is_none() && f.agreed.is_some_and(|a| a < t));
+    let f = &fates[j];
+    f.agreed.is_some_and(|a| a < t) && f.inert.is_none() && f.held.is_none() && !ended
+}
+
+/// Each sanction agreed, in the order they came into force, held to the ladder in force before it was filed: counted
+/// by canon's ladder over this member's sanctions in force (conflicts) and repairs (support) on the cited rule's
+/// lineage, agreed strictly before it. One harder or longer than its rung allows is held out of force; with no ladder
+/// in force it is said, never enforced. Returns the rung each was allowed, so a page says what would carry.
+fn ladder(puts: &[Put], fates: &mut [Fate], all: &[Act]) -> Vec<Option<super::Allowed>> {
+    let value = |i: usize| match &puts[i].setting {
+        Some(Ok(s)) => Some(&s.value),
+        _ => None,
+    };
+    let mut out = alloc::vec![None; puts.len()];
+    let mut order: Vec<usize> = (0..puts.len())
+        .filter(|&i| fates[i].agreed.is_some() && fates[i].inert.is_none())
+        .filter(|&i| matches!(value(i), Some(Value::Sanction(_))))
+        .collect();
+    order.sort_by_key(|&i| (fates[i].agreed, puts[i].filed, puts[i].act.id.clone()));
+    for i in order {
+        let (Some(Value::Sanction(s)), Some(since)) = (value(i), fates[i].agreed) else {
+            continue;
+        };
+        let p = &puts[i];
+        let covers = |q: &Put| match (&q.scope, &p.scope) {
+            (None, _) => true,
+            (Some(a), Some(b)) => a.covers(b),
+            (Some(_), None) => false,
+        };
+        // The ladder in force before it was filed: of a room covering its own, the deepest, then the latest agreed.
+        let ladder = (0..puts.len())
+            .filter(|&j| covers(&puts[j]) && in_force(puts, fates, j, p.filed))
+            .filter_map(|j| match value(j) {
+                Some(Value::Ladder(l)) => Some((j, l)),
+                _ => None,
+            })
+            .max_by_key(|(j, _)| {
+                let depth = puts[*j].scope.as_ref().map_or(0, Scope::depth);
+                (depth, fates[*j].agreed, puts[*j].act.id.clone())
+            });
+        let Some((_, ladder)) = ladder else {
+            fates[i].held = Some(Why::NoLadder);
+            continue;
+        };
+        let mut prior: Vec<(i64, &ActId, Counts)> = Vec::new();
+        for j in (0..puts.len()).filter(|&j| j != i && in_force(puts, fates, j, since)) {
+            let (cites, outcome) = match value(j) {
+                Some(Value::Sanction(o)) if o.person == s.person => {
+                    (&o.cites, canon_core::Outcome::Conflicts)
+                }
+                Some(Value::Repair(r)) if r.person == s.person => {
+                    (&r.cites, canon_core::Outcome::Supported)
+                }
+                _ => continue,
+            };
+            let citing = alloc::vec![ActId::from_raw(cites)];
+            let agreed = fates[j].agreed.expect("in force");
+            prior.push((agreed, &puts[j].act.id, Counts { citing, outcome }));
+        }
+        // canon's ladder reads decisions in time order.
+        prior.sort_by(|x, y| (x.0, x.1).cmp(&(y.0, y.1)));
+        let lineage = lineage(&s.cites, all);
+        let keyed = canon_core::Keyed::Cited(&lineage);
+        let n = canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, true).len();
+        let rung = ladder
+            .rungs
+            .get(n.min(ladder.rungs.len().saturating_sub(1)));
+        let prior = u32::try_from(n).unwrap_or(u32::MAX);
+        out[i] = rung.map(|r| super::Allowed {
+            prior,
+            rung: r.clone(),
+        });
+        if !rung.is_some_and(|r| r.allows(&s.step, since)) {
+            fates[i].held = Some(Why::Harsher);
+        }
+    }
+    out
 }
 
 /// The member's own acceptance of `seat`, made once the group agreed it and by `at`: the earliest, by id.

@@ -77,6 +77,8 @@ pub enum Standing {
     Out,
     /// Put in a scope nobody in the house holds: canon may agree it (under the house's rule), it binds nothing here.
     Outside,
+    /// A sanction agreed while no ladder was in force: said, never enforced. Adopting a ladder is the fix.
+    Said,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +127,18 @@ pub struct Proposal {
     /// Each answer canon counts, in the order written: one taken back, or dated at or before it, is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answer>,
+    /// For a sanction once agreed under a ladder: the rung that ladder allowed it, so a page says what would carry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allows: Option<Allowed>,
+}
+
+/// What a ladder allowed a sanction when it came into force: how many came before it on the same member and rule
+/// since their last repair, and the rung that count reaches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Allowed {
+    pub prior: u32,
+    pub rung: Rung,
 }
 
 /// A change of how the group decides: the procedure, for the scope it names (none: the group's main one).
@@ -172,6 +186,14 @@ pub enum Why {
     OutsideHouse,
     /// Put by someone not holding its scope when they put it: words, as canon reads a change of procedure by them.
     NotHolder,
+    /// A sanction harder or longer than the ladder in force allowed when it was agreed: it never comes into force.
+    Harsher,
+    /// A sanction agreed while no ladder was in force: said, never enforced.
+    NoLadder,
+    /// A sanction on someone not a member when it was put (a guest's visit key, say): words.
+    NotMember,
+    /// Past its own `until`.
+    Lapsed,
 }
 
 /// How a room decides what is put to it: canon's procedure as a closed description, people by first key.
@@ -305,6 +327,8 @@ pub enum Reason {
     Unreadable,
     Guests,
     Members,
+    /// A sanction in force on this member for this thing.
+    Sanctioned,
     /// The door's count: as many as a layer lets in already are.
     Full,
     /// A count a limit needs was not said: never read as none.

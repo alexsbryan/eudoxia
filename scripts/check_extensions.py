@@ -550,6 +550,14 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) fo
 cases += [("group: access: an action the owner no longer offers let in by the group's yes", door,
            "part: Offered::Guests | Offered::Action", "part: Offered::Guests", "access",
            "an_unshared_thing_lets_no_one_in_seat_or_not")]
+# A seat on someone outside the house is said, never enforced, and why: never silently ended.
+outsider = "a_job_given_to_someone_outside_the_group_is_said_not_enforced"
+cases += [(f"group: access: {label}", name, needle, replacement, "access", outsider) for label, name, needle, replacement in [
+    ("a seat on someone outside the house silently ended", fold, "            f.held = Some(Why::NotMember);\n", ""),
+    ("a seat on someone outside the house said for want of a ladder", walk,
+     "                Some(Value::Seat(_)) if h.standing == Standing::Said => {\n"
+     "                    vec![(Part::Seat, None, Unenforced::NotMember)]\n                }\n", ""),
+]]
 # Each rule that binds on a lend says why (walk.rs Because), so a page marks what binds by the owner's yes.
 why_bound = "each_rule_that_binds_says_why"
 cases += [(f"group: access: {label}", walk, needle, replacement, "access", why_bound) for label, needle, replacement in [

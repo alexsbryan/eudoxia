@@ -102,7 +102,8 @@ pub enum Standing {
     Out,
     /// Put in a scope nobody in the house holds: canon may agree it (under the house's rule), it binds nothing here.
     Outside,
-    /// A sanction agreed while no ladder was in force: said, never enforced. Adopting a ladder is the fix.
+    /// Agreed, said, never enforced: a sanction while no ladder was in force (adopting one is the fix), or a seat on
+    /// someone outside the house when it was put (who from outside comes in is the group's door question).
     Said,
 }
 
@@ -216,7 +217,8 @@ pub enum Why {
     Harsher,
     /// A sanction agreed while no ladder was in force: said, never enforced.
     NoLadder,
-    /// A sanction on someone not a member when it was put (a guest's visit key, say): words.
+    /// On someone not a member when it was put: a sanction (a guest's visit key, say) is words; a seat is said, never
+    /// enforced, since who from outside comes in is the group's door question.
     NotMember,
     /// A sanction for a breach dated after it was put: nothing is sanctioned before it happens, so words.
     BreachLater,

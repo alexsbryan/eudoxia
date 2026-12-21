@@ -972,6 +972,22 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         }
     }
     let allows = ladder(&puts, &mut fates, &all);
+    // A seat on someone outside the house when it was put is said, never enforced: who from outside comes in is the
+    // group's door question. One whose member belonged then and has left since ends while they're away (below).
+    for (p, f) in puts.iter().zip(fates.iter_mut()) {
+        let outsider = |s: &super::Seat| {
+            let member = alloc::format!("human:{}", s.member);
+            !holders(Some(&house), p.filed).contains(member.as_str())
+        };
+        let value = p
+            .setting
+            .as_ref()
+            .and_then(|s| s.as_ref().ok())
+            .map(|s| &s.value);
+        if f.agreed.is_some() && matches!(value, Some(Value::Seat(s)) if outsider(s)) {
+            f.held = Some(Why::NotMember);
+        }
+    }
     // What an agreed removal or replacement ends, from when it was agreed. One ended before it would have carried
     // never carries, and ends nothing: read again until none is.
     loop {
@@ -1081,7 +1097,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
                 matches!(&p.setting, Some(Ok(Setting { value: Value::Seat(s), .. })) if gone(s));
             let standing = match (&f.ended, agreed && f.inert.is_none()) {
                 _ if f.inert == Some(Why::OutsideHouse) => Standing::Outside,
-                _ if f.held == Some(Why::NoLadder) => Standing::Said,
+                _ if matches!(f.held, Some(Why::NoLadder | Why::NotMember)) => Standing::Said,
                 _ if f.held.is_some() => Standing::Out,
                 (Some(_), true) => Standing::Ended,
                 (None, true) if lapsed || left => Standing::Ended,

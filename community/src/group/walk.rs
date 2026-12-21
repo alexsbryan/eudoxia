@@ -93,6 +93,9 @@ pub enum Unenforced {
     NotGiven,
     OutsideHouse,
     NoLadder,
+    /// A seat on someone outside the house when it was put: who from outside comes in is the group's door question
+    /// (guests), its own to decide within the owner's offer. Seat them once they belong, or let them in as a guest.
+    NotMember,
 }
 
 /// A part of a setting a group has in force on the thing, in some reading of its record, that doesn't bind on this
@@ -1104,6 +1107,9 @@ fn said(
             let parts: Vec<(Part, Option<Because>, Unenforced)> = match &h.value {
                 _ if h.standing == Standing::Outside => {
                     vec![(Part::OutsideHouse, None, Unenforced::OutsideHouse)]
+                }
+                Some(Value::Seat(_)) if h.standing == Standing::Said => {
+                    vec![(Part::Seat, None, Unenforced::NotMember)]
                 }
                 _ if h.standing == Standing::Said => {
                     vec![(Part::NoLadder, None, Unenforced::NoLadder)]

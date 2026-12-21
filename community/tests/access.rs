@@ -560,6 +560,40 @@ fn an_unshared_thing_lets_no_one_in_seat_or_not() {
     assert_eq!(verdict(&lend, &states, &kim), k::Decision::Refused);
 }
 
+/// Makerspace seats Zed, who isn't a member, as an operator: who from outside comes in is its door's question
+/// (guests), so the seat is said, never enforced, and why; never silently ended. Zed sent as a guest stays out by the
+/// owner's "no guests".
+#[test]
+fn a_job_given_to_someone_outside_the_group_is_said_not_enforced() {
+    let (mut h, job, _) = makerspace();
+    let zed = Value::Seat(Seat {
+        job: job.clone(),
+        member: key("zed"),
+    });
+    let zed = h.propose(None, zed, 1300, "ana");
+    h.yeses(&zed, 1301, &["bo", "kim"]);
+    let s = h.state(2000);
+    let seat = (s.views[0].settings.iter()).find(|x| x.act == zed).unwrap();
+    assert_eq!(seat.standing, group::Standing::Said);
+    let p = s.proposals.iter().find(|p| p.act == zed).unwrap();
+    assert_eq!(p.state, group::State::NotInEffect(group::Why::NotMember));
+    let lend = sams_lend();
+    let states = group_state(s);
+    let w = door::walk(&lend, &states, &sent("kim", SET, Some(200), "g1"));
+    let said = door::Unbound {
+        group: "g1".into(),
+        act: zed.clone(),
+        part: Part::Seat,
+        why: Unenforced::NotMember,
+    };
+    assert!(w.said.contains(&said), "{w:?}");
+    let guest = Sent {
+        comes: Comes::Guest,
+        ..sent("zed", SET, Some(200), "g1")
+    };
+    assert_eq!(verdict(&lend, &states, &guest), k::Decision::Refused);
+}
+
 /// Each rule that binds on a lend says why, so a page can mark it: the group's door and turns are its own, a job binds
 /// because the lend gives who may ask, and a rule naming only some members because the owner said yes to it.
 #[test]

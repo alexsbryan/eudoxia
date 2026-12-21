@@ -813,17 +813,6 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         }
     }
     puts.sort_by(|x, y| (x.filed, &x.act.id).cmp(&(y.filed, &y.act.id)));
-    // An answer dated at or before what it answers counts for nothing, a change of procedure's too.
-    let changes = (held.iter()).filter(|a| matches!(a.kind, ActKind::Ratification { .. }));
-    let when: BTreeMap<String, i64> = (puts.iter().map(|p| (p.act.id.to_string(), p.filed)))
-        .chain(changes.map(|a| (a.id.to_string(), a.ts_unix)))
-        .collect();
-    let early = |a: &Act| match &a.kind {
-        ActKind::Position { about, .. } => {
-            when.get(about.as_str()).is_some_and(|t| a.ts_unix <= *t)
-        }
-        _ => false,
-    };
     let now = |a: &&Act| a.ts_unix <= at || members.contains(a);
     // A procedure changes only by adopting another: canon's older reading lets one person undo it alone, its
     // institution reader never does (canon-institution `adopted`), so neither does this.
@@ -841,7 +830,6 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     for a in &all {
         let why = match () {
             _ if !now(&a) => Aside::Ahead,
-            _ if early(a) => Aside::Early,
             _ if undoes_procedure(a) => Aside::UndoesProcedure,
             _ if let Some(why) = misplaced.get(a.id.as_str()) => *why,
             _ => continue,
@@ -904,11 +892,15 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             at: s.at,
         });
     }
-    let said = |id: &str| said.get(id).cloned().unwrap_or_default();
+    // Which words answer what canon decides; every word is handed to it, and the answers shown are those it counts.
+    let said = |id: &str, filed: i64| -> Vec<Answer> {
+        let answer = |a: &&Answer| answers_at(a.at, filed);
+        (said.get(id).into_iter().flatten().filter(answer).cloned()).collect()
+    };
     // Its answers canon counts, by what they answer.
-    let answers = |id: &str| -> Vec<&Act> {
+    let answers = |id: &str, filed: i64| -> Vec<&Act> {
         (decider.answers.get(id).into_iter().flatten().copied())
-            .filter(|a| counts.contains(&a.id))
+            .filter(|a| counts.contains(&a.id) && answers_at(a.ts_unix, filed))
             .collect()
     };
 
@@ -1068,15 +1060,15 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             needs: None,
             refused: None,
             replaced_by: f.ended.as_ref().and_then(|e| e.2.clone()),
-            answers: said(p.act.id.as_str()),
+            answers: said(p.act.id.as_str(), filed),
             allows,
         };
         if f.inert.is_none() {
             let electorate = holders(p.room.as_ref(), filed);
             out.electorate = keys(&electorate);
-            let answers = answers(p.act.id.as_str());
+            let answers = answers(p.act.id.as_str(), filed);
             if let Some(r) = &f.refused {
-                out.refused = Some(refusal(r, &electorate, &p.act.id, &answers));
+                out.refused = Some(refusal(r, &electorate, (&p.act.id, filed), &answers));
             }
             if state == State::Proposed {
                 let rule = decider
@@ -1194,7 +1186,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         };
         let (state, since, refused) = verdict;
         let electorate = holders(scope, a.ts_unix);
-        let answers = answers(a.id.as_str());
+        let answers = answers(a.id.as_str(), a.ts_unix);
         let mut out = Proposal {
             act: a.id.to_string(),
             by: key(&a.actor),
@@ -1211,9 +1203,9 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             electorate: keys(&electorate),
             unanswered: Vec::new(),
             needs: None,
-            refused: refused.map(|r| refusal(&r, &electorate, &a.id, &answers)),
+            refused: refused.map(|r| refusal(&r, &electorate, (&a.id, a.ts_unix), &answers)),
             replaced_by: None,
-            answers: said(a.id.as_str()),
+            answers: said(a.id.as_str(), a.ts_unix),
             allows: None,
         };
         if state == State::Proposed {
@@ -1500,7 +1492,10 @@ fn admit(
         .filter_map(|d| {
             let a = own.iter().find(|a| a.id == *d.source())?;
             let r = refused_by(&serde_json::to_value(d).ok()?)?;
-            Some(((*a).clone(), refusal(&r, &deciders, &a.id, &answers)))
+            Some((
+                (*a).clone(),
+                refusal(&r, &deciders, (&a.id, d.filed), &answers),
+            ))
         });
     let asked = (read.decisions().iter())
         .filter(|d| d.status() == canon_institution::AdmissionState::Proposed)
@@ -2025,7 +2020,7 @@ impl<'a> Decider<'a> {
         // Each no, and each yes of the rest, as words said now, judged once any wait it has is over. A no already said
         // stands, as canon counts it: the rest are those who haven't said one.
         let own = self.own(asked);
-        let words = last_words(&a.id, &own, self.at);
+        let words = last_words((&a.id, filed), &own, self.at);
         let undecided = |w: &str| words.get(w) != Some(&canon_core::Pull::Against);
         let after = canon_institution::waits(rule, filed, &self.stated).into_iter();
         let over = after.chain([self.at]).max().unwrap_or(self.at);
@@ -2119,14 +2114,15 @@ impl<'a> Decider<'a> {
                 &second
             }
         };
+        // A second vote counts only what is said after it opens (canon's `judge_twice`); a first, every answer.
         let answered: Vec<&Act> = answered
             .iter()
             .copied()
-            .filter(|a| a.ts_unix > since)
+            .filter(|a| first || a.ts_unix > since)
             .collect();
         let writer = first.then_some(p.actor.as_str());
         out.unanswered = keys(&waiting(electorate, writer, &p.id, &answered));
-        let pool = unswayed(electorate, writer, &p.id, &answered);
+        let pool = unswayed(electorate, writer, (&p.id, asked.2), &answered);
         out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
         out.deadline = ends.into_iter().filter(|t| *t > self.at).min();
     }
@@ -2274,15 +2270,15 @@ fn waiting<'a>(
     electorate.iter().filter(waits).copied().collect()
 }
 
-/// Who of `electorate` could still add a yes to `id`: people whose latest word canon counts isn't yes, so who never
-/// answered or last said no; `writer`, whose proposal is their yes, only after their own no.
+/// Who of `electorate` could still add a yes to `id`, put at `filed`: people whose latest word canon counts isn't yes,
+/// so who never answered or last said no; `writer`, whose proposal is their yes, only after their own no.
 fn unswayed<'a>(
     electorate: &BTreeSet<&'a str>,
     writer: Option<&str>,
-    id: &ActId,
+    (id, filed): (&ActId, i64),
     acts: &[&Act],
 ) -> Vec<&'a str> {
-    let latest = last_words(id, acts, i64::MAX);
+    let latest = last_words((id, filed), acts, i64::MAX);
     let open = |a: &&&str| match latest.get(**a) {
         Some(pull) => *pull != canon_core::Pull::Toward,
         None => Some(**a) != writer,
@@ -2291,10 +2287,21 @@ fn unswayed<'a>(
     people.filter(open).copied().collect()
 }
 
-/// Each person's last word on `id` at or before `by`, as canon's tally reads them in time order.
-fn last_words<'a>(id: &ActId, acts: &[&'a Act], by: i64) -> BTreeMap<&'a str, canon_core::Pull> {
+/// Whether a word dated `said` answers what was put at `filed`: canon counts none dated before it (canon-core
+/// ratify.rs `answers`, which canon keeps private), so what is shown matches what canon counted.
+fn answers_at(said: i64, filed: i64) -> bool {
+    said >= filed
+}
+
+/// Each person's last word on `id`, put at `filed`, at or before `by`, as canon's tally reads them in time order.
+fn last_words<'a>(
+    (id, filed): (&ActId, i64),
+    acts: &[&'a Act],
+    by: i64,
+) -> BTreeMap<&'a str, canon_core::Pull> {
     let mut latest: BTreeMap<&str, (i64, canon_core::Pull)> = BTreeMap::new();
-    for a in acts.iter().filter(|a| a.ts_unix <= by) {
+    let answer = |a: &&&Act| a.ts_unix <= by && answers_at(a.ts_unix, filed);
+    for a in acts.iter().filter(answer) {
         if let ActKind::Position { about, pull, .. } = &a.kind
             && about == id.as_str()
             && latest
@@ -2314,12 +2321,12 @@ fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
     actors.into_iter().filter_map(|a| key(a)).collect()
 }
 
-/// Who turned `id` down and why, from canon's refusal `(at, by)`: the objector it names, or else those of
-/// `electorate` who said no.
+/// Who turned `asked` (its id, and when it was put) down and why, from canon's refusal `(at, by)`: the objector it
+/// names, or else those of `electorate` who said no.
 fn refusal(
     (at, by): &(i64, String),
     electorate: &BTreeSet<&str>,
-    id: &ActId,
+    asked: (&ActId, i64),
     acts: &[&Act],
 ) -> Refusal {
     if let Some(by) = key(by) {
@@ -2330,7 +2337,7 @@ fn refusal(
         };
     }
     // Each decider's last word by the refusal: a no said after never rewrites who refused it.
-    let stood = last_words(id, acts, *at);
+    let stood = last_words(asked, acts, *at);
     let no = |(actor, pull): (&&str, &canon_core::Pull)| {
         (*pull == canon_core::Pull::Against && electorate.contains(actor)).then(|| key(actor))
     };

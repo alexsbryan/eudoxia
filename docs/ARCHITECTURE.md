@@ -191,7 +191,9 @@ so a room never ends the main room's rule on its own say; the main room has an
 electorate here (who belongs), so it decides as canon-core does, where
 canon-institution, lacking one, refuses. A limit may state its own `until`, a
 ruling's, and lapses there as a sanction does (`community/tests/disputes.rs`).
-An answer dated at or before its proposal counts for nothing; a writer's same
+Which answers count is canon's: the fold hands it every answer and takes its
+count, none dated before its proposal and every one from its second (the state
+shows only those, as canon keeps that rule private); a writer's same
 proposal filed again while the first is open is one submission. The state holds
 every proposal (each setting, each removal, each rule in prose, each change of
 how the group decides, `Adopts`) in one shape: its words, its state, whom it

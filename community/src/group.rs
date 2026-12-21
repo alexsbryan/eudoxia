@@ -185,7 +185,7 @@ pub struct Proposal {
     pub refused: Option<Refusal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced_by: Option<String>,
-    /// Each answer canon counts, in the order written: one taken back, or dated at or before it, is none.
+    /// Each answer canon counts, in the order written: one taken back, or dated before it, is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answer>,
     /// For a sanction once agreed under a ladder: the rung that ladder allowed it, so a page says what would carry.

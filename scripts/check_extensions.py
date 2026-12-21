@@ -293,7 +293,9 @@ walk = "community/src/group/walk.rs"
 settings = "community/src/group/settings.rs"
 dual = "every_group_vector_answers_as_frozen"
 cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
-    ("an answer dated the second of its proposal counts", fold, "is_some_and(|t| a.ts_unix <= *t)", "is_some_and(|t| a.ts_unix < *t)", "group", dual),
+    ("canon asked to count from the second after a proposal was put", fold, "            at: filed,\n", "            at: filed + 1,\n", "group", dual),
+    ("an answer in its proposal's second shown as none", fold, "    said >= filed\n", "    said > filed\n", "group", "a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is"),
+    ("an answer dated before its proposal shown as counted", fold, "    said >= filed\n", "    true\n", "group", "a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is"),
     ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.scope == scope && r.since < t && !self.lapsed(r, t))", ".filter(|r| r.scope == scope && !self.lapsed(r, t))", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
     ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
     ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
@@ -333,7 +335,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("an unreadable setting in force ignored", walk, "if h.value.is_none() && sets(h.thing.as_ref(), thing)", "if false && h.value.is_none() && sets(h.thing.as_ref(), thing)", "group", dual),
     ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "group", dual),
     ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
-    ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
+    ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id) && answers_at(a.ts_unix, filed))", ".filter(|a| true || counts.contains(&a.id) && answers_at(a.ts_unix, filed))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
     ("a yes taken back still counted", fold, "        .filter(|a| !took.contains_key(a.id.as_str()))\n", "        .filter(|a| !took.contains_key(a.id.as_str()))\n        .filter(|a| !matches!(a.kind, ActKind::Revert { .. }))\n", "group", "a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing"),
     ("a proposal's own record left without the undoings of its answers", fold, "            .chain(undoings)\n", "            .chain(Vec::<&Act>::new())\n", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
     ("whose computer wrote a proposal not said", fold, "p.via = via.get(&p.act).cloned();", "p.via = None;", "group", "the_state_holds_every_proposal_and_answer_the_page_shows"),
@@ -354,7 +356,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a leave and a rejoin in one second ordered by how keys sort", "community/src/group/record.rs", "Some((_, last)) if last.is_none_or(|l| from <= l) => {", "Some((_, last)) if last.is_none_or(|l| from < l) => {", "group_commands", "every_reader_case_answers_alike_with_keys_as_long_as_real_ones"),
     ("one person who joined again read as two of that name", "community/src/group/record.rs", "let keys: BTreeSet<&str> = spans", "let keys: Vec<&str> = spans", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
     ("an unreadable act of the rules leaves the approvals read", fold, "        } => entry(&r.id).is_some_and(act),", "        } => false && entry(&r.id).is_some_and(act),", "group_commands", "every_reader_case_answers_alike"),
-    ("a yes dated before a change of procedure counts", fold, ".chain(changes.map(|a| (a.id.to_string(), a.ts_unix)))", ".chain(changes.map(|a| (a.id.to_string(), i64::MIN)))", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
+    ("a yes dated before a change of procedure counts", fold, "            at: filed,\n", "            at: i64::MIN,\n", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a command's wait counted from its writing, not its placing", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),", "group", "a_command_waits_from_when_it_is_put_to_the_room"),
     ("someone not in the group puts a proposal", fold, "                _ if !holds(p.act, scope, t) => Some(NoEffect::NotHolder),", "                _ if !holds(p.act, scope, t) => None,", "group", "only_who_belongs_puts_a_proposal"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
@@ -458,7 +460,7 @@ cases += [(f"group: {label}", fold, "Some(pull) => *pull != canon_core::Pull::To
 # asks twice, the second counts only answers after its opening, from the house then, the proposer's act no yes there.
 second = "a_second_vote_waits_on_those_yet_to_answer_it_not_on_who_answered_the_first"
 cases += [(f"group: {label}", fold, needle, replacement, "group", test) for label, needle, replacement, test in [
-    ("a second vote counts answers from before it opened", ".filter(|a| a.ts_unix > since)", ".filter(|_| true)", second),
+    ("a second vote counts answers from before it opened", ".filter(|a| first || a.ts_unix > since)", ".filter(|_| true)", second),
     ("a proposal its writer's yes in a second vote", "let writer = first.then_some(p.actor.as_str());",
      "let writer = Some(p.actor.as_str());", second),
     ("a second vote waits on people before it opens", "Some(since) if since <= self.at => Vote::Open {",
@@ -558,8 +560,8 @@ cases += [(label, walk, needle, replacement, "access", "who_decides_each_part_of
      "Some(Because::Required), None));"),
 ]]
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_refusal_names_only_the_nos_that_stood_when_it_was_made") for label, needle, replacement in [
-    ("a no after the refusal named in it", "let stood = last_words(id, acts, *at);",
-     "let stood = last_words(id, acts, i64::MAX);"),
+    ("a no after the refusal named in it", "let stood = last_words(asked, acts, *at);",
+     "let stood = last_words(asked, acts, i64::MAX);"),
     ("a refusal names a first word since changed", ".is_none_or(|(t, _)| *t <= a.ts_unix)\n",
      ".is_none()\n"),
 ]]

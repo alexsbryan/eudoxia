@@ -655,7 +655,7 @@ fn a_procedure_is_never_undone_by_one_persons_revert_or_supersession() {
 }
 
 /// A change of procedure is decided once, at the first moment it carries, as a setting is: a yes taken back after
-/// that never reopens it, and a yes dated at or before the second it was put never counts.
+/// that never reopens it, and a yes dated before the second it was put never counts.
 #[test]
 fn a_change_of_procedure_is_decided_once_from_when_it_was_put() {
     let unanimous = json!({"op":"ratification","text":"Everyone agrees.","rule":{"rule":"unanimous"},"scope":"house.limits"});
@@ -682,15 +682,16 @@ fn a_change_of_procedure_is_decided_once_from_when_it_was_put() {
         "taken back after it carried: {:?}",
         s.procedures
     );
-    // canon counts no word dated before what it answers; the fold counts none dated its second either.
-    for early in [1005, 1010] {
+    // canon counts no word dated before what it answers, and counts one dated its second: the fold takes its count.
+    for (said, counts) in [(1005, false), (1010, true)] {
         let mut g = Group::new(&["ana", "bo", "kim"]);
         let room = g.put(unanimous.clone(), 1010, "ana");
-        g.yes(&room, early, "bo");
+        g.yes(&room, said, "bo");
         let s = g.state(2000);
-        assert!(
-            !adopted(&s),
-            "a yes dated {early}, by when it was put: {:?}",
+        assert_eq!(
+            adopted(&s),
+            counts,
+            "a yes dated {said}, by when it was put: {:?}",
             s.procedures
         );
     }
@@ -1011,17 +1012,36 @@ fn a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it(
     }
 }
 
+/// Which words answer a proposal is canon's: none dated before it, so its writer is still waited on, and every one
+/// dated from its second on.
 #[test]
-fn a_yes_dated_the_second_of_its_proposal_is_no_answer_and_a_later_one_is() {
+fn a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is() {
     let mut v = Vote::new();
-    v.yes(1100, "kim");
+    v.yes(1099, "kim");
     v.yes(1300, "sam");
     let (state, _, unanswered, from) = v.read(1400);
     assert_eq!(state, State::Proposed);
     assert_eq!(unanswered, keys(&["kim", "leo"]));
     assert_eq!(from, keys(&["kim", "leo"]));
+    let s = v.g.state(1400);
+    let p = s.proposals.iter().find(|p| p.act == v.id).unwrap();
+    assert_eq!(
+        p.answers.len(),
+        1,
+        "only Sam's yes is shown: {:?}",
+        p.answers
+    );
     v.yes(1500, "kim");
     assert_eq!(v.read(1600).1, Some(1500));
+    // Dated the second Mira put it, Kim's yes answers it: she is no longer waited on, and three of four carry it.
+    let mut v = Vote::new();
+    v.yes(1100, "kim");
+    let (state, _, unanswered, _) = v.read(1200);
+    assert_eq!(state, State::Proposed);
+    assert_eq!(unanswered, keys(&["leo", "sam"]));
+    v.yes(1300, "sam");
+    assert_eq!(v.read(1400).0, State::Agreed);
+    assert_eq!(v.read(1400).1, Some(1300));
 }
 
 #[test]

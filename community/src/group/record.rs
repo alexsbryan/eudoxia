@@ -163,8 +163,6 @@ pub enum Uncounted {
 pub enum Aside {
     /// Its signature, or the key act it is, doesn't count by canon's own check (canon-core `sign::verify`).
     Unverified,
-    /// An answer dated at or before what it answers: no answer at all.
-    Early,
     /// It undoes a procedure, which only adopting another does.
     UndoesProcedure,
     /// Dated after the moment read.

@@ -14,8 +14,8 @@
       "can-d138915f23be": "the same second submission, in every other unsure.json case: inert",
       "a yes to one of two rules": "one submission, counted once: ana's second identical proposal, filed while her first was open, is inert",
       "a_yes_taken_back_before_adoption_is_judged_as_canon_judges_it": "a yes its writer corrected before the decisive instant is removed (house-review's ruling): Mira and Sam are two of four and it waits; the outcomes are asserted in group.rs a_yes_corrected_before_agreement_is_removed_and_after_it_reverses_nothing",
-      "a_yes_from_a_computer_whose_clock_is_behind_counts_for_nothing": "the predated yes is no answer, so its writer is still waited on and their fresh yes could carry it (the vote review; group.rs a_yes_dated_the_second_of_its_proposal_is_no_answer_and_a_later_one_is)",
-      "a_fork_in_a_members_answer_holds_only_what_it_decides_in_either_order": "the yes is dated the same second as the rule it answers: an answer at or before its proposal counts for nothing",
+      "a_yes_from_a_computer_whose_clock_is_behind_counts_for_nothing": "the predated yes is no answer, so its writer is still waited on and their fresh yes could carry it (the vote review; group.rs a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is)",
+      "a_fork_in_a_members_answer_holds_only_what_it_decides_in_either_order": "the yes is dated the same second as the rule it answers: the lean engine counted it for nothing when compared; it now takes canon's count, which counts it (see ruled), and was not compared again",
       "majority 1": "placed after its yes: the old reader said 'outside the room', the lean one keeps it waiting with the predated yes uncounted; the verdict agrees",
       "a_rule_corrected_away_before_it_was_agreed_never_comes_in": "its writer's correction withdraws it while it waits: the old list still showed it waiting; the verdict agrees"
     },
@@ -27,6 +27,9 @@
       "a value by name, asked of a thing by id: name-wide settings retired": 3,
       "a value naming a thing, asked of a lend with no id: every offer now carries one": 2,
       "an amount that is not whole: the use is malformed JSON now": 1
+    },
+    "ruled": {
+      "pages.json: majority 1400/1400/1600": "bo's yes is dated the second ana put the setting; canon counts an answer dated no earlier than what it answers, so the setting is agreed with it (one decider: canon counts positions). The old judgment and the lean engine both counted it for nothing."
     }
   },
   "vectors": [
@@ -591,9 +594,11 @@
       "answer": {
         "decision": "permit",
         "layers": {
-          "basis": [],
+          "basis": [
+            "can-143e465fd090"
+          ],
           "group": {
-            "at_once": null,
+            "at_once": 2,
             "members": null,
             "most": {},
             "no_guests": false

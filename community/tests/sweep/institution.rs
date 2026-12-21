@@ -18,20 +18,20 @@ pub enum Apart {
     /// canon-institution lets its author withdraw it alone, the fold puts that to its room, since only a waiting
     /// proposal is its author's. Out of force either way.
     NotWaitingWithdrawn,
-    /// canon-institution can't read a record that undoes an act it doesn't hold, and the fold set that act aside (a
-    /// take-back of an answer dated before its proposal, say): that room's whole reading is could-not-judge.
-    UndoesSetAside,
     /// canon-institution can't place an old-format setting, its room in its words alone with no `scoped` placement:
     /// it refuses it ("jurisdiction has no established electorate"). The fold reads it by its words.
     Unplaced,
+    /// canon gap: canon-institution refuses a proposal answered by a word dated before it was put ("jurisdiction has
+    /// no established electorate"); canon-core counts that word for nothing, and the fold takes canon-core's count.
+    AnsweredBefore,
 }
 
 impl Apart {
     pub const ALL: [Apart; 4] = [
         Apart::PendingAtStart,
         Apart::NotWaitingWithdrawn,
-        Apart::UndoesSetAside,
         Apart::Unplaced,
+        Apart::AnsweredBefore,
     ];
 }
 
@@ -43,8 +43,6 @@ pub struct Download {
     pub rooms: BTreeMap<String, Result<Option<Arrangements>, String>>,
     /// The log canon-institution reads: the house's grants and withdrawals of a say, then each act not set aside.
     pub log: Log,
-    /// Each act the fold set aside before canon, and why.
-    pub aside: BTreeMap<String, group::Aside>,
 }
 
 /// The record at `at` as canon-institution would be handed it, or none where some entry reads more than one way.
@@ -53,13 +51,6 @@ pub fn download(record: &Record, at: i64) -> Result<Option<Download>, String> {
     if !read.slice.unsure.is_empty() {
         return Ok(None);
     }
-    let state = group::fold(record, at, &Learned::default(), Caution::Light).0;
-    let aside = (state.entries.iter())
-        .filter_map(|e| match &e.reading {
-            group::Reading::SetAside { act, why } => Some((act.id.to_string(), *why)),
-            _ => None,
-        })
-        .collect::<BTreeMap<_, _>>();
     let handed = group::handed(&read.slice, at).remove(0);
     let kept: Vec<Act> = (read.slice.acts.iter())
         .filter(|a| handed.contains(a.id.as_str()))
@@ -78,7 +69,7 @@ pub fn download(record: &Record, at: i64) -> Result<Option<Download>, String> {
         }
     }
     let log = Log::from_acts([members, kept].concat());
-    Ok(Some(Download { rooms, log, aside }))
+    Ok(Some(Download { rooms, log }))
 }
 
 /// A proposal's state in the fold, in the words both readers share.
@@ -241,6 +232,13 @@ fn unplaced_setting(log: &Log, p: &Proposal) -> bool {
     )
 }
 
+/// [`Apart::AnsweredBefore`] for `p`: a word about it in `log` is dated before it was put (a command's placing).
+fn answered_before(log: &Log, p: &Proposal) -> bool {
+    (log.acts().iter()).any(|a| {
+        matches!(&a.kind, ActKind::Position { about, .. } if *about == p.act) && a.ts_unix < p.filed
+    })
+}
+
 /// [`Apart::NotWaitingWithdrawn`] for `t` and its removal `r`: by its author, of a proposal the fold turned down or
 /// never counts, that canon-institution never admitted.
 fn not_waiting(read: Option<&Institution>, t: &Proposal, r: &Proposal) -> bool {
@@ -260,29 +258,12 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
     let mut out = BTreeSet::new();
     let mut read = BTreeMap::new();
     let mut starts = BTreeMap::new();
-    let mut unjudged = BTreeSet::new();
-    let names = |a: &Act| match &a.kind {
-        ActKind::Revert { targets, .. } => targets.clone(),
-        ActKind::Retract { target, .. } => vec![target.clone()],
-        ActKind::Supersede { old, .. } => old.clone(),
-        _ => vec![],
-    };
-    // An act undoing one set aside, and canon's refusal naming that one as a source it doesn't hold.
-    let undone = |a: &Act| {
-        names(a)
-            .into_iter()
-            .find(|t| d.aside.contains_key(t.as_str()))
-    };
-    let undoes = |e: &str| {
-        (log.acts().iter())
-            .find(|a| undone(a).is_some_and(|t| e.contains(&format!("UnknownSource({t:?})"))))
-    };
     for (room, start) in &d.rooms {
         let read_from = |s: &Arrangements| canon_institution::interpret(&log, s, at);
         let got = start
             .clone()
             .and_then(|s| s.map(|s| read_from(&s).map(|r| (s, r))).transpose());
-        match got.map_err(|e| (undoes(&e), e)) {
+        match got {
             Ok(None) => {
                 starts.insert(room.clone(), None);
             }
@@ -290,11 +271,7 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
                 starts.insert(room.clone(), Some(s));
                 read.insert(room.clone(), r);
             }
-            Err((Some(a), _)) => {
-                out.insert((a.id.to_string(), Apart::UndoesSetAside));
-                unjudged.insert(room.clone());
-            }
-            Err((None, e)) => {
+            Err(e) => {
                 return Err(format!("{room}: canon-institution could not judge: {e}"));
             }
         }
@@ -336,9 +313,9 @@ pub fn apart(record: &Record, at: i64) -> Result<BTreeSet<(String, Apart)>, Stri
             .and_then(|t| all.iter().find(|q| q.act == *t));
         let removal = all.iter().find(|r| not_waiting(inst, p, r));
         let why = match () {
-            _ if room.is_some_and(|r| unjudged.contains(r)) => continue,
             _ if moved.contains(&None) || moved.contains(&room) => Apart::PendingAtStart,
             _ if matches!(x, Put::Setting(_)) && unplaced_setting(&log, p) => Apart::Unplaced,
+            _ if answered_before(&log, p) => Apart::AnsweredBefore,
             _ if [Some(p), removed]
                 .into_iter()
                 .flatten()

@@ -245,7 +245,8 @@ impl<'h> Reading<'h> {
             else {
                 continue;
             };
-            if to != label || self.aside.contains(&i) || *at <= filed || *at > t {
+            // canon counts an answer dated from the second it answers on, never one before.
+            if to != label || self.aside.contains(&i) || *at < filed || *at > t {
                 continue;
             }
             let taken = self.h.events.iter().any(

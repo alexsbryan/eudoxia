@@ -569,8 +569,17 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_room_still_
     ("who could stop a waiting room left unsaid", "stops: stops(a, *filed),", "stops: None,"),
     ("who could stop a room read from the room, not who decides it", "canon.holders_at(Some(&by), filed);",
      "canon.holders_at(Some(scope), filed);"),
-    ("a no that would stop a room read as a yes", "let v = self.sway(asked, rule, no, canon_core::Pull::Against);",
-     "let v = self.sway(asked, rule, no, canon_core::Pull::Toward);"),
+    ("a no that would stop a room read as a yes", "true => Some((w, canon_core::Pull::Against)),",
+     "true => Some((w, canon_core::Pull::Toward)),"),
+    ("a room's no that could stop it said as one already given", "(rest && undecided(w))", "rest"),
+]]
+cases += [(f"group: {label}", fold, needle, replacement, "rooms", "who_could_stop_a_room_is_said_under_every_procedure")
+          for label, needle, replacement in [
+    ("a no asked after with no reason", 'canon_core::Pull::Against => String::from("No."),',
+     "canon_core::Pull::Against => String::new(),"),
+    ("a room that can no longer pass left unsaid", "let cannot_pass = needs(&pool, fails).map(nos);",
+     "let cannot_pass: Option<Nos> = None;"),
+    ("whether a room can pass judged before its wait ends", "if rest { over } else { self.at }", "self.at"),
 ]]
 cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
            ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),

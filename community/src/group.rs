@@ -79,11 +79,22 @@ pub struct RoomChange {
     pub stops: Option<Stops>,
 }
 
-/// How many more nos would stop something waiting under its procedure, and whose no can be one of them: those who
-/// decide it, by first key. None where no nos alone would.
+/// Who could stop something waiting under its procedure, both ways: the nos canon would refuse it on now, and the nos
+/// after which it can no longer pass whatever the rest say. A procedure may refuse only on more nos than it takes to
+/// leave something unable to pass, so the two can differ. Each none where no nos alone would.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stops {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Nos>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cannot_pass: Option<Nos>,
+}
+
+/// How many more nos, each with a reason, and whose no can be one of them: those who decide it, by first key.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Nos {
     pub nos: u32,
     pub from: Vec<String>,
 }

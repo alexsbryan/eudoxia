@@ -153,8 +153,10 @@ when and, for a term, until when; each holder canon stopped counting when
 they left the house; and each grant turned down, with who turned it down and
 why, as a proposal's refusal says it (the nos that stood when it was refused,
 never one said after); and each still waiting, with who could still stop it
-under the procedure of the room that decides it (`Stops`: how many more nos,
-and whose no can be one), so a page names a room's holders from the state, never
+under the procedure of the room that decides it, both ways (`Stops`: the nos
+canon would refuse it on now, and the nos after which it can no longer pass
+whatever the rest say; each how many more, each with a reason, and whose no
+can be one), so a page names a room's holders from the state, never
 asking canon itself. Let back in, they hold the house again, not its rooms,
 until a room is given again.
 A sanction is a setting on one member for one adopted rule, on one thing: a

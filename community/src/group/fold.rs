@@ -3,9 +3,9 @@
 //! when it was filed, and what to remember so a record that later arrives shorter never reads whole.
 use super::{
     ACCEPTS, Adopts, Answer, Aside, Change, Entry, EntryRead, Gap, GroupState, Held, Needs,
-    NoEffect, Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal, RoomChange,
-    Setting, Slice, Standing, State, Stops, Turned, Uncounted, Unknown, Value, View, Whose, Why,
-    read_entries,
+    NoEffect, Nos, Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal,
+    RoomChange, Setting, Slice, Standing, State, Stops, Turned, Uncounted, Unknown, Value, View,
+    Whose, Why, read_entries,
 };
 use alloc::{
     boxed::Box,
@@ -1991,8 +1991,11 @@ impl<'a> Decider<'a> {
 
     /// Whether yeses now from `yes` would carry `p`, in `scope`, under `rule`.
     fn carries(&self, asked: Asked, rule: &Ratify, yes: &[&str]) -> bool {
-        let v = self.sway(asked, rule, yes, canon_core::Pull::Toward);
-        matches!(v, Verdict::Ratified { .. })
+        let words: Vec<_> = yes.iter().map(|w| (*w, canon_core::Pull::Toward)).collect();
+        matches!(
+            self.sway(asked, rule, &words, self.at),
+            Verdict::Ratified { .. }
+        )
     }
 
     /// Whether `no` saying no now would stop the room's grant or withdrawal `a`, put at `filed`, under the procedure
@@ -2012,24 +2015,48 @@ impl<'a> Decider<'a> {
             .filter(|p| key(p).is_some())
             .copied()
             .collect();
-        let refuses = |no: &[&str]| {
-            let v = self.sway(asked, rule, no, canon_core::Pull::Against);
-            matches!(v, Verdict::Refused { .. })
+        // Each no, and each yes of the rest, as words said now, judged once any wait it has is over. A no already said
+        // stands, as canon counts it: the rest are those who haven't said one.
+        let own = self.own(asked);
+        let words = last_words(&a.id, &own, self.at);
+        let undecided = |w: &str| words.get(w) != Some(&canon_core::Pull::Against);
+        let after = canon_institution::waits(rule, filed, &self.stated).into_iter();
+        let over = after.chain([self.at]).max().unwrap_or(self.at);
+        let said = |no: &[&str], rest: bool| {
+            let words: Vec<(&str, canon_core::Pull)> = (pool.iter().copied())
+                .filter_map(|w| match no.contains(&w) {
+                    true => Some((w, canon_core::Pull::Against)),
+                    false => (rest && undecided(w)).then_some((w, canon_core::Pull::Toward)),
+                })
+                .collect();
+            self.sway(asked, rule, &words, if rest { over } else { self.at })
         };
-        needs(&pool, refuses).map(|n| Stops {
+        let refuses = |no: &[&str]| matches!(said(no, false), Verdict::Refused { .. });
+        // Unable to pass: not carried with everyone else's yes. Where no nos are needed for that (a second vote still to
+        // come), `needs` finds none and it isn't said.
+        let passes = |no: &[&str]| matches!(said(no, true), Verdict::Ratified { .. });
+        let fails = |no: &[&str]| !passes(no);
+        let nos = |n: Needs| Nos {
             nos: n.yeses,
             from: n.from,
+        };
+        let refused = needs(&pool, refuses).map(nos);
+        let cannot_pass = needs(&pool, fails).map(nos);
+        (refused.is_some() || cannot_pass.is_some()).then_some(Stops {
+            refused,
+            cannot_pass,
         })
     }
 
-    /// canon's verdict on `p` were `who` each to say `pull` now.
+    /// canon's verdict on `p` by `when`, were each of `words` said now, a no with a reason.
     fn sway(
         &self,
         (p, scope, filed): Asked,
         rule: &Ratify,
-        who: &[&str],
-        pull: canon_core::Pull,
+        words: &[(&str, canon_core::Pull)],
+        when: i64,
     ) -> Verdict {
+        let who: Vec<&str> = words.iter().map(|(w, _)| *w).collect();
         // A word asked after is dated now, so its sayer's word in this same second gives way to it: canon would order
         // the two by act id, and a renaming could change who is said to carry it. Earlier words stand.
         let swayed = |a: &Act| {
@@ -2047,12 +2074,11 @@ impl<'a> Decider<'a> {
         let kept = own.into_iter().filter(|a| !swayed(a) && !undoes_gone(a));
         let mut acts: Vec<Act> = kept.cloned().collect();
         acts.push(p.clone());
-        acts.extend(
-            who.iter()
-                .map(|w| Act::new(position(&p.id, pull), self.at, *w)),
-        );
-        let canon = Log::from_acts(acts).derive_at(self.at);
-        canon.ratify_under(rule, &Self::asked((p, scope, filed)), self.at)
+        let said =
+            |(w, pull): &(&str, canon_core::Pull)| Act::new(position(&p.id, *pull), self.at, *w);
+        acts.extend(words.iter().map(said));
+        let canon = Log::from_acts(acts).derive_at(when);
+        canon.ratify_under(rule, &Self::asked((p, scope, filed)), when)
     }
 
     /// While `out` waits under `rule`, of the vote canon counts now (`electorate` its first one's people, `answered`
@@ -2166,12 +2192,17 @@ fn counted(slice: &Slice) -> (Vec<Act>, Vec<ActId>) {
 }
 
 /// A yes to `id`, as one nobody has written yet would be.
+/// A word asked after: a yes, or a no with a reason, since only a reasoned no is an objection canon refuses on.
 fn position(id: &ActId, pull: canon_core::Pull) -> ActKind {
+    let because = match pull {
+        canon_core::Pull::Toward => String::new(),
+        canon_core::Pull::Against => String::from("No."),
+    };
     ActKind::Position {
         about: id.to_string(),
         citing: None,
         pull,
-        because: String::new(),
+        because,
     }
 }
 

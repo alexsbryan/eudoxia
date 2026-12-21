@@ -4,7 +4,7 @@
 mod house;
 use canon_core::Act;
 use eudoxia_community::group::{
-    self, Change, Limit, Refusal, RoomChange, Slice, State, Stops, ThingId, Turned, Value, Why,
+    self, Change, Limit, Nos, Refusal, RoomChange, Slice, State, Stops, ThingId, Turned, Value, Why,
 };
 use house::{House, key, proposal, state_of};
 use serde_json::json;
@@ -317,7 +317,14 @@ fn a_room_still_waiting_says_who_could_stop_it() {
     let everyone = || ["ana", "bo", "kim", "mo"].map(key).to_vec();
     let asked = waiting(&h, 2000, &grant);
     assert_eq!((asked.change, asked.from), (Change::Asked, 2000));
-    let stops = |nos, from| Some(Stops { nos, from });
+    // Under most of four, a no that leaves it unable to pass is one canon refuses on: the two say the same.
+    let stops = |nos, from: Vec<String>| {
+        let n = Some(Nos { nos, from });
+        Some(Stops {
+            refused: n.clone(),
+            cannot_pass: n,
+        })
+    };
     assert_eq!(asked.stops, stops(2, everyone()));
     h.answer(&grant, false, 2001, "bo");
     let one = ["ana", "kim", "mo"].map(key).to_vec();
@@ -331,4 +338,77 @@ fn a_room_still_waiting_says_who_could_stop_it() {
         (asked.change, asked.stops),
         (Change::Asked, stops(2, everyone()))
     );
+}
+
+/// A house deciding by `rule` from the start, among `people`.
+fn ruled(people: &[&'static str], rule: serde_json::Value) -> House {
+    let mut h = House::new(people);
+    h.acts.clear();
+    h.put(
+        json!({"op":"ratification","text":"How we decide.","rule":rule}),
+        1000,
+        people[0],
+    );
+    h
+}
+
+/// Who could stop a room's grant is said under every procedure, both ways it can be stopped: the nos canon would
+/// refuse it on now, and the nos after which it can no longer pass whatever the rest say. One reasoned no stops it
+/// where everyone must agree, where Bo must, and where a holder's objection does in a day's wait; where three of three
+/// must say yes and two nos refuse it, one no already leaves it unable to pass, though canon refuses it only on two.
+/// Where a second vote is still to come, whether it can pass isn't said.
+#[test]
+fn who_could_stop_a_room_is_said_under_every_procedure() {
+    let four = ["ana", "bo", "kim", "mo"];
+    let nos = |n, who: &[&str]| {
+        Some(Nos {
+            nos: n,
+            from: who.iter().map(|w| key(w)).collect(),
+        })
+    };
+    let cases = [
+        (
+            &four[..],
+            json!({"rule":"unanimous"}),
+            nos(1, &four),
+            nos(1, &four),
+        ),
+        (
+            &four[..],
+            json!({"rule":"joint","holders":[format!("human:{}", key("bo"))]}),
+            nos(1, &["bo"]),
+            nos(1, &["bo"]),
+        ),
+        (
+            &four[..],
+            json!({"rule":"consent","days":1}),
+            nos(1, &four),
+            nos(1, &four),
+        ),
+        (
+            &four[..3],
+            json!({"rule":"threshold","approve":3,"block":2}),
+            nos(2, &four[..3]),
+            nos(1, &four[..3]),
+        ),
+        // Carried twice, a day apart: whether it can still pass waits on a second vote nobody can answer yet, so only
+        // what canon would refuse on now is said.
+        (
+            &four[..],
+            json!({"rule":"twice","each":{"rule":"majority"},"between":{"between":"days","days":1}}),
+            nos(2, &four),
+            None,
+        ),
+    ];
+    for (people, rule, refused, cannot_pass) in cases {
+        let mut h = ruled(people, rule.clone());
+        let grant = h.grant(ROOM, "kim", 2000, "ana");
+        let s = h.state(2000);
+        let r = s.views[0].rooms.iter().find(|r| r.act == grant).unwrap();
+        let said = Some(Stops {
+            refused,
+            cannot_pass,
+        });
+        assert_eq!((r.change, &r.stops), (Change::Asked, &said), "{rule}");
+    }
 }

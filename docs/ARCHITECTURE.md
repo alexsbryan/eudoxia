@@ -159,6 +159,11 @@ whatever the rest say; each how many more, each with a reason, and whose no
 can be one), so a page names a room's holders from the state, never
 asking canon itself. Let back in, they hold the house again, not its rooms,
 until a room is given again.
+A grant of the house itself is a join: the house deciding by its own
+procedure to let someone in. `View::rooms` says it the same way (asked with
+its stops, given, or turned down with its nos), but the fold never counts it
+toward who belongs: membership moves only by a member act, so a join given is
+the house's answer for whoever carries a person in, never the carrying.
 A sanction is a setting on one member for one adopted rule, on one thing: a
 word, a lower most or a pause, every step past a word ending on its own
 `until`. It states when the breach happened (`breach`), the group's decided

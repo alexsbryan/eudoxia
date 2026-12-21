@@ -1253,20 +1253,21 @@ struct Rooms {
     turned: Vec<(Act, Refusal)>,
     /// Each grant or withdrawal of a room still waiting, and when it was put to the room that decides it.
     asked: Vec<(Act, i64)>,
+    /// Each join the house admitted, and from when: its decision, never a member (canon's view never reads it).
+    joined: Vec<(Act, i64)>,
     /// Who belongs and each room admitted, as canon's projection: none where no room is given, the house's alone.
     view: Option<Projection>,
     /// canon-institution couldn't read some room: who holds it can't be known.
     unread: bool,
 }
 
-/// The room a grant or withdrawal names, where it is one inside the house's own (a member's say is the carrier's).
+/// The room a grant or withdrawal in the record names: one inside the house, or the house itself for a join, a
+/// grant of a place in it put to its own procedure. Who belongs is the carrier's: its own acts are never read here.
 fn room_of(a: &Act, members: &[Act]) -> Option<Scope> {
     match &a.kind {
-        ActKind::Grant { scope, .. } | ActKind::Withdraw { scope, .. }
-            if scope.as_str() != MEMBERS && !members.contains(a) =>
-        {
-            Some(scope.clone())
-        }
+        _ if members.contains(a) => None,
+        ActKind::Grant { scope, .. } => Some(scope.clone()),
+        ActKind::Withdraw { scope, .. } if scope.as_str() != MEMBERS => Some(scope.clone()),
         _ => None,
     }
 }
@@ -1291,7 +1292,7 @@ impl Rooms {
                 rooms.holders(canon, s, t).contains(a.actor.as_str())
             };
             let decider = Decider::new(kept, members, at, holds, &rooms);
-            let (mut read, mut unread) = (Admitted::default(), false);
+            let (mut read, mut joined, mut unread) = (Admitted::default(), Vec::new(), false);
             // Every procedure in force and every room given so far: which of them decides is canon's (Scope::given_by).
             let procedures = (decider.adopted.iter())
                 .filter(|r| !decider.lapsed(r, at.saturating_add(1)))
@@ -1300,6 +1301,11 @@ impl Rooms {
             let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
             for (_, room) in scopes.iter().filter(|(e, _)| *e == d) {
                 match admit(room, kept, members, &stated, at) {
+                    Ok(found) if room.as_str() == MEMBERS => {
+                        joined.extend(found.given);
+                        read.refused.extend(found.refused);
+                        read.asked.extend(found.asked);
+                    }
                     Ok(found) => {
                         read.given.extend(found.given);
                         read.refused.extend(found.refused);
@@ -1312,6 +1318,7 @@ impl Rooms {
             rooms.admitted.extend(read.given);
             rooms.turned.extend(read.refused);
             rooms.asked.extend(read.asked);
+            rooms.joined.extend(joined);
             rooms.unread |= unread;
         }
         rooms.view = rooms.project(&log, members, at);
@@ -1324,7 +1331,7 @@ impl Rooms {
         members: &[Act],
         stops: impl Fn(&Act, i64) -> Option<Stops>,
     ) -> Vec<RoomChange> {
-        let mut out: Vec<RoomChange> = (self.admitted.iter())
+        let mut out: Vec<RoomChange> = (self.admitted.iter().chain(&self.joined))
             .filter_map(|(a, from)| {
                 let (holder, scope, change, until) = match &a.kind {
                     ActKind::Grant {

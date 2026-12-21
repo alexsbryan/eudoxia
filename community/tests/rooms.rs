@@ -412,3 +412,50 @@ fn who_could_stop_a_room_is_said_under_every_procedure() {
         assert_eq!((r.change, &r.stops), (Change::Asked, &said), "{rule}");
     }
 }
+
+/// Joining by the charter's terms: a member's grant of a place in the house, written in the group's record, is a join
+/// put to the house's own procedure, said in the rooms as asked, given or turned down. It is the house's decision to
+/// admit, never membership itself: who belongs is still the carrier's alone, so Zed, given, holds nothing here yet.
+#[test]
+fn a_join_is_decided_by_the_houses_procedure_and_never_makes_a_member() {
+    let mut h = house();
+    let zed = h.grant("house", "zed", 2000, "ana");
+    let yan = h.grant("house", "yan", 2000, "bo");
+    let join = |s: &group::GroupState, act: &str| {
+        let r = s.views[0].rooms.iter().find(|r| r.act == act).cloned();
+        r.unwrap()
+    };
+    let s = h.state(2000);
+    let asked = join(&s, &zed);
+    assert_eq!(
+        (
+            asked.room.as_str(),
+            asked.holder.as_str(),
+            asked.change,
+            asked.from
+        ),
+        ("house", key("zed").as_str(), Change::Asked, 2000)
+    );
+    assert!(asked.stops.is_some(), "{asked:?}");
+    // Most of the house agrees to Zed; Kim, Mo and Ana turn Yan down.
+    h.yeses(&zed, 2001, &["bo", "kim"]);
+    for who in ["kim", "mo", "ana"] {
+        h.answer(&yan, false, 2001, who);
+    }
+    let s = h.state(3000);
+    let given = join(&s, &zed);
+    assert_eq!(
+        (given.change, given.from, given.stops),
+        (Change::Given, 2001, None)
+    );
+    let turned = join(&s, &yan);
+    assert_eq!(turned.change, Change::TurnedDown);
+    assert_eq!(
+        turned.refused.as_ref().map(|r| r.by.clone()),
+        Some(["ana", "kim", "mo"].map(key).to_vec())
+    );
+    // Given, Zed is still no member: the house decides by its members, and his yes counts for nothing.
+    let put = h.propose(None, no_guests(), 3000, "ana");
+    let s = h.state(3000);
+    assert!(!proposal(&s, &put).electorate.contains(&key("zed")));
+}

@@ -602,6 +602,13 @@ cases += [(f"group: delegation: {label}", walk, needle, replacement, "access", t
      ".retain(|_| true);", "the_house_cannot_hand_the_lab_what_the_lend_never_gave_it"),
     ("a handing beyond the group left unsaid", "false => vec![(Part::Delegates, None, NotGiven)],", "false => vec![],", "the_house_cannot_hand_the_lab_what_the_lend_never_gave_it"),
 ]]
+cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_join_is_decided_by_the_houses_procedure_and_never_makes_a_member") for label, needle, replacement in [
+    ("a join never read", "        ActKind::Grant { scope, .. } => Some(scope.clone()),",
+     "        ActKind::Grant { scope, .. } if scope.as_str() != MEMBERS => Some(scope.clone()),"),
+    ("a join admitted made a member", "                        joined.extend(found.given);",
+     "                        read.given.extend(found.given);"),
+    ("a join admitted left unsaid", "self.admitted.iter().chain(&self.joined)", "self.admitted.iter()"),
+]]
 cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
            ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
           ("group: a room turned down said as of the reading, not its refusal", fold,

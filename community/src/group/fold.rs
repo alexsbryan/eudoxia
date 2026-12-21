@@ -1215,8 +1215,17 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         proposals.push(out);
     }
     let procedures = decider.in_force(at);
+    // Read again at the first moment anything read here could change with nothing more written: an act's own time, a
+    // wait's end, a value's end, the second after a term of a place or a room, or a room's grant done waiting.
+    let terms = (all.iter()).filter_map(|a| match &a.kind {
+        ActKind::Grant { horizon, .. } => horizon.and_then(|h| h.checked_add(1)),
+        _ => None,
+    });
+    let waits = (rooms.asked.iter()).flat_map(|(a, filed)| decider.waits(a, *filed));
     let recheck = (all.iter().map(|a| a.ts_unix))
         .chain(deadlines)
+        .chain(terms)
+        .chain(waits)
         .filter(|t| *t > at)
         .min();
     let handed = kept.iter().map(|a| a.id.to_string()).collect();
@@ -1960,14 +1969,27 @@ impl<'a> Decider<'a> {
         )
     }
 
-    /// Whether `no` saying no now would stop the room's grant or withdrawal `a`, put at `filed`, under the procedure
-    /// of the room that decides it, and who could: how many nos, and whose. None where it isn't open to a vote now.
-    fn stops(&self, a: &Act, filed: i64) -> Option<Stops> {
+    /// The room deciding the grant or withdrawal of a room `a`, put at `filed`, and the procedure it decides by then.
+    fn room_rule(&self, a: &Act, filed: i64) -> Option<(Scope, &Ratify)> {
         let (ActKind::Grant { scope, .. } | ActKind::Withdraw { scope, .. }) = &a.kind else {
             return None;
         };
         let by = scope.given_by();
         let rule = self.rule((by.as_str() != MEMBERS).then_some(&by), filed)?;
+        Some((by, rule))
+    }
+
+    /// When each wait of the grant or withdrawal of a room `a`, put at `filed`, ends: canon may admit it then.
+    fn waits(&self, a: &Act, filed: i64) -> Vec<i64> {
+        (self.room_rule(a, filed))
+            .map(|(_, rule)| canon_institution::waits(rule, filed, &self.stated))
+            .unwrap_or_default()
+    }
+
+    /// Whether `no` saying no now would stop the room's grant or withdrawal `a`, put at `filed`, under the procedure
+    /// of the room that decides it, and who could: how many nos, and whose. None where it isn't open to a vote now.
+    fn stops(&self, a: &Act, filed: i64) -> Option<Stops> {
+        let (by, rule) = self.room_rule(a, filed)?;
         let asked = (a, Some(&by), filed);
         let canon = self.canon_of(asked);
         let electorate = canon.holders_at(Some(&by), filed);

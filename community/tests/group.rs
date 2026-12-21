@@ -1818,3 +1818,161 @@ fn a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch() {
     }
     assert_eq!(decided["decision"], "permit", "{decided}");
 }
+
+/// A fold kept at `at` and gone on from at `later`, beside a fresh fold then: the two must read alike.
+fn kept_then_fresh(record: &Record, at: i64, later: i64) -> (GroupState, GroupState, bool) {
+    let (_, next, mut kept) = group::fold_kept(record, at, &Learned::default(), Caution::Light);
+    let fresh = group::fold(record, later, &next, Caution::Light).0;
+    let resumed = group::advance(&mut kept, record, (record.entries.len(), later), &next);
+    let reused = resumed.is_some();
+    let got = resumed.map_or_else(
+        || group::fold(record, later, &next, Caution::Light).0,
+        |r| r.0,
+    );
+    (got, fresh, reused)
+}
+
+/// The studio, given to Mo through 3,500, lapses the second after with nothing more written, and its unanimity with it:
+/// a fold kept at 3,500 is read again at 3,501, never gone on from to the withdrawal at 3,600.
+#[test]
+fn a_room_given_for_a_term_is_read_again_the_second_it_ends() {
+    let mut g = Group::new(&["ana", "bo", "kim", "mo"]);
+    let room = "house.studio";
+    let p = g.put(
+        json!({"op":"ratification","scope":room,"text":"All of us.","rule":{"rule":"unanimous"}}),
+        1500,
+        "ana",
+    );
+    for who in ["bo", "kim", "mo"] {
+        g.yes(&p, 1501, who);
+    }
+    let a = g.put(
+        json!({"op":"grant","holder":"human:mo-key","scope":room,"horizon":3500}),
+        2000,
+        "ana",
+    );
+    for who in ["bo", "kim"] {
+        g.yes(&a, 2001, who);
+    }
+    g.put(
+        json!({"op":"withdraw","holder":"human:mo-key","scope":room}),
+        3600,
+        "ana",
+    );
+    let record = g.record();
+    let before = group::fold(&record, 3500, &Learned::default(), Caution::Light).0;
+    assert_eq!(before.recheck, Some(3501));
+    let (got, fresh, reused) = kept_then_fresh(&record, 3500, 3501);
+    assert!(!reused, "gone on from across the room's end");
+    assert_ne!(
+        before.procedures, fresh.procedures,
+        "the studio's procedure lapses"
+    );
+    assert_eq!(got, fresh);
+}
+
+/// Kim's place in the house ends at 2,999: her seat ends the second after with nothing more written, so the fold
+/// before it is read again then.
+#[test]
+fn a_seat_is_read_again_the_second_its_members_place_ends() {
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    g.carried(job("curator", Takes::Named), 1100);
+    let s = g.carried(seat("curator", "kim"), 1200);
+    let mut members = g.members();
+    for m in &mut members {
+        if m.kind
+            == serde_json::from_value(
+                json!({"op":"grant","holder":"human:kim-key","scope":"house"}),
+            )
+            .unwrap()
+        {
+            *m = Act::new(
+                serde_json::from_value(
+                    json!({"op":"grant","holder":"human:kim-key","scope":"house","horizon":2999}),
+                )
+                .unwrap(),
+                m.ts_unix,
+                m.actor.clone(),
+            );
+        }
+    }
+    let read = |at| {
+        let slice = Slice {
+            members: members.clone(),
+            acts: g.acts.clone(),
+            complete: true,
+            unsure: vec![],
+        };
+        group::fold_slice(&slice, at)
+    };
+    let standing = |st: &GroupState| {
+        (st.views[0].settings.iter())
+            .find(|h| h.act == s)
+            .map(|h| h.standing)
+    };
+    let before = read(2500);
+    assert_eq!(standing(&before), Some(group::Standing::In));
+    assert_eq!(before.recheck, Some(3000));
+    assert_eq!(standing(&read(3000)), Some(group::Standing::Ended));
+}
+
+/// The house decides by consent over a day; Mo's studio, asked at 2,000 with nobody objecting, is given when the day is
+/// out, with nothing more written: the fold before is read again then.
+#[test]
+fn a_room_asked_under_a_wait_is_read_again_when_the_wait_ends() {
+    const DAY: i64 = 86_400;
+    let mut g = Group::new(&["ana", "bo", "kim", "mo"]);
+    let p = g.put(
+        json!({"op":"ratification","text":"Unless someone objects.","rule":{"rule":"consent","days":1}}),
+        1500,
+        "ana",
+    );
+    for who in ["bo", "kim"] {
+        g.yes(&p, 1501, who);
+    }
+    g.put(
+        json!({"op":"grant","holder":"human:mo-key","scope":"house.studio"}),
+        2000,
+        "ana",
+    );
+    let given = |st: &GroupState| {
+        (st.views[0].rooms.iter())
+            .any(|r| r.room == "house.studio" && r.change == group::Change::Given)
+    };
+    let before = g.state(2001);
+    assert!(!given(&before), "{:?}", before.views[0].rooms);
+    assert_eq!(before.recheck, Some(2000 + DAY));
+    assert!(given(&g.state(2000 + DAY)));
+    let (got, fresh, reused) = kept_then_fresh(&g.record(), 2001, 2000 + DAY);
+    assert!(!reused);
+    assert_eq!(got, fresh);
+}
+
+/// The house decides by consent over a day; a change to unanimity, put at 2,000 with nobody objecting, comes into force
+/// when the day is out, with nothing more written: the fold before is read again then.
+#[test]
+fn a_change_of_procedure_under_a_wait_is_read_again_when_the_wait_ends() {
+    const DAY: i64 = 86_400;
+    let mut g = Group::new(&["ana", "bo", "kim"]);
+    let p = g.put(
+        json!({"op":"ratification","text":"Unless someone objects.","rule":{"rule":"consent","days":1}}),
+        1500,
+        "ana",
+    );
+    g.yes(&p, 1501, "bo");
+    g.put(
+        json!({"op":"ratification","text":"All of us.","rule":{"rule":"unanimous"}}),
+        2000,
+        "ana",
+    );
+    let before = g.state(2001);
+    assert_eq!(before.recheck, Some(2000 + DAY));
+    let after = g.state(2000 + DAY);
+    assert_ne!(
+        before.procedures, after.procedures,
+        "the change comes into force"
+    );
+    let (got, fresh, reused) = kept_then_fresh(&g.record(), 2001, 2000 + DAY);
+    assert!(!reused);
+    assert_eq!(got, fresh);
+}

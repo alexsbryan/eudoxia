@@ -122,6 +122,10 @@ correcting, none by an actor a gap names, none a lost newest entry back) and
 the clock is before its recheck, hashing only the new entries into the same
 evidence digest, and answers exactly as `fold` of the whole record would
 (`tests/group.rs`, every vector with entries appended); it declines the rest.
+The recheck is the first moment anything read could change with nothing more
+written: an act dated ahead, a proposal's or a room grant's wait ending, a
+value's own `until`, and the second after a term of a place or a room, so a
+fold kept before a room lapses is never gone on from past it.
 
 `read_entries` turns the record into canon's acts by first key: membership
 becomes the group's grants; an entry speaks for its writer's first key, or, in

@@ -33,7 +33,8 @@ pub struct GroupState {
     /// The evidence it was read from, as one digest: equal digests, equal states (at the same moment).
     pub evidence: String,
     pub at: i64,
-    /// The next moment the same evidence can read otherwise: a wait ending, an act dated ahead.
+    /// The next moment the same evidence can read otherwise: an act dated ahead, a wait ending, a value's own end, the
+    /// second after a term of a place or a room.
     pub recheck: Option<i64>,
     /// Each scope's procedure in force now (none: the group's main one).
     pub procedures: Vec<(Option<String>, Procedure)>,

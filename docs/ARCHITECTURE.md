@@ -107,14 +107,15 @@ select allowed carriers; canon is not recreated as a second ratifier here.
 
 `group` (community feature `canon`) is the one answer about a group's settings
 for every surface: the lending computer's door, the Group rules page and an app
-the group lets ask. Three pure functions. `fold` reads a group's raw `Record`
+the group lets ask. Pure functions. `fold` reads a group's raw `Record`
 (the group, the `app` a Group rules entry carries, its entries past admission as
 svrngs hands an app, who stood when as spans, and the gaps a carrier knows) once,
 at a clock, with what the reader `Learned` before (each writer's newest entry,
 who wrote rules, each fork seen with its lines whole, so a copy dropping one
 branch is read with it put back and the fork told again), into a `GroupState`
-and what to learn next; `layers` says the
-owner's layer and the group's for a thing; `check` answers one `Use`.
+and what to learn next; `walk` answers a request for every authority a lend
+needs; `check` answers one `Use` by the same walk; `layers` says the owner's
+layer and the group's for a thing.
 `fold_kept` folds and keeps what it read (`Folded`); `advance` reads a record
 on from it where only entries of other apps were appended since (none
 correcting, none by an actor a gap names, none a lost newest entry back) and
@@ -160,9 +161,9 @@ never comes into force (`Harsher`, with what it counted, the ladder and the rung
 for a page); with no ladder in force it is said, never enforced
 (`Standing::Said`). A setting past
 its `until` has lapsed, and its end feeds `recheck`. A repair resets the count
-and ends nothing. The door refuses with `Part::Sanction` only where the lend's
-`Binds` names `Kind::Sanction` or the act, and `check` refuses the same use
-with `Reason::Sanctioned` (`community/tests/sanctions.rs`).
+and ends nothing. The door refuses with `Part::Sanction` only where the lend
+gives the group `Kind::Sanction` or its owner said yes to the act, and `check`
+refuses the same use with `Reason::Sanctioned` (`community/tests/sanctions.rs`).
 Of the room a change is placed in and the room of what it ends, the higher
 decides, as canon's `Scope::over` says. A removal its author places, in the
 same second, in a room above its target's is decided there alone; the house's
@@ -184,9 +185,32 @@ differently is `Unsure`, and a use they answer differently is
 `Unknown(Unsure)`. `GroupState::evidence` digests the record whole with what
 was learned, so equal digests mean equal states at the same moment.
 
+The walk (`community/src/group/walk.rs`) answers a request (who, the thing,
+the action and its amount, the jobs it is made under) from the folded record,
+for every authority the use needs: the owner, by its offer, and each group on
+the lend's path. A use needs every one's yes; within one, any sufficient
+permission will do, and none supplies another's. A group the lend requires lets
+in only what an approval of the exact command or a seat in a job keeping the
+action permits; a group the lend reaches starts from all and narrows. Which
+questions a group decides is the lend's own statement (`Lend::gives`): by
+default its door (guests) and its turns (the most one asking may ask; how many
+guests at once). Anything else that shrinks what the owner offers the group's
+own members (at once for members, only some members, a job's gate on an action,
+a sanction) binds only where the lend gives that kind or the owner said yes to
+that act in the record, and is otherwise said with its reason (`Unbound`),
+never enforced. A seat holds only while its member belongs. The walk's `Walk` is
+plain data: each authority's answer, with the approvals, seats and limits it
+stood on, or each refusal with the institution that holds the decision that
+would change it (`Missing`), the owner or a group's room. The door builds one
+kernel owner per authority from it, and `check` projects it in `Reason`'s
+order, so the door and a page never answer a use differently
+(`community/tests/access.rs`: the printer a member lends a makerspace, a
+school's printer that needs both the school's and a robotics club's yes). A
+`check` that names no lend reads every setting in force as binding, as every
+check did before lends were stated; `check_lend` reads the lend's terms.
 `check` judges the active set whole before any grant, names every seat a permit
 stood on (its witness), and is Core RBAC's CheckAccess on every small state
-(`community/tests/group_rbac.rs`). `group_json` is the three over JSON;
+(`community/tests/group_rbac.rs`). `group_json` is them over JSON;
 `community/wasm` builds it for a page that may run no WebAssembly.
 Beside the plain model, the sweep reads each room of every generated record and
 playground story with canon-institution's `interpret`, from the starting

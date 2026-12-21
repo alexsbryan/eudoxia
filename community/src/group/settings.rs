@@ -45,7 +45,8 @@ pub struct Setting {
 }
 
 /// What a group can agree. Each takes away, or says what its mild-first ladder counts (a sanction's word, a repair) or
-/// how it climbs (a ladder); only an approved [`Command`] grants.
+/// how it climbs (a ladder), except where a lend requires the group: there its permissions grant, an approved
+/// [`Command`] or a seat in a [`Job`] keeping the action, each alone ([`crate::group::walk`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Value {
@@ -58,8 +59,8 @@ pub enum Value {
     /// The jobs named grant `op` only all together, each taken up by the one asking. Another job keeping `op` still
     /// grants it alone.
     Together(Together),
-    /// One exact command the group approves on a lend that requires it: the only kind that grants, from none. Its
-    /// words are its approval's ([`Command::text`]), never this JSON, and it is decided in the [`COMMANDS`] room.
+    /// One exact command the group approves on a lend that requires it: a permission, from none. Its words are its
+    /// approval's ([`Command::text`]), never this JSON, and it is decided in the [`COMMANDS`] room.
     Command(Command),
     /// A step taken on one member over one adopted rule, on one thing: held to the ladder in force ([`Ladder`]).
     Sanction(Sanction),

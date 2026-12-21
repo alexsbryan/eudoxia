@@ -7,7 +7,7 @@ use eudoxia_community::group::{
     self, Active, Amount, Asked, Decision, Declared, GroupState, Job, Ladder, Offer, Reason,
     Repair, Rung, Sanction, Severity, Standing, Starts, State, Step, Takes, ThingId, Use, Value,
     Who, Why,
-    door::{self, Answer, Binds, Comes, Kind, Lend, Part, Refused, Sent, Stated, Using},
+    door::{self, Answer, Comes, Gives, Kind, Lend, Part, Refused, Sent, Stated, Using},
 };
 use house::{DAY, House, key, proposal, state_of};
 use serde_json::json;
@@ -71,6 +71,11 @@ fn agree(h: &mut House, value: Value, at: i64) -> String {
 }
 
 fn lend() -> Lend {
+    giving(&[])
+}
+
+/// The lend, giving the group every question of `kinds` beyond its door and its turns.
+fn giving(kinds: &[Kind]) -> Lend {
     let ops = BTreeMap::from([(
         VERB.to_string(),
         Declared::Amount {
@@ -89,6 +94,14 @@ fn lend() -> Lend {
         },
         requires: BTreeSet::new(),
         narrows: ["g1".to_string()].into(),
+        gives: [(
+            "g1".to_string(),
+            Gives {
+                kinds: kinds.iter().copied().collect(),
+                acts: BTreeSet::new(),
+            },
+        )]
+        .into(),
     }
 }
 
@@ -98,8 +111,8 @@ fn principal() -> Principal {
     Principal::new(key.to_bytes()).unwrap()
 }
 
-/// `who`'s print at `celsius`, the group's layer binding `kinds`.
-fn sent(who: &str, celsius: i64, kinds: &[Kind]) -> Sent {
+/// `who`'s print at `celsius`.
+fn sent(who: &str, celsius: i64) -> Sent {
     Sent {
         person: key(who),
         principal: principal(),
@@ -111,19 +124,12 @@ fn sent(who: &str, celsius: i64, kinds: &[Kind]) -> Sent {
             value: celsius,
         }),
         using: Using::default(),
-        binds: [(
-            "g1".to_string(),
-            Binds {
-                kinds: kinds.iter().copied().collect(),
-                acts: BTreeSet::new(),
-            },
-        )]
-        .into(),
+        jobs: vec![],
     }
 }
 
 fn at_door(s: &GroupState, who: &str, celsius: i64, kinds: &[Kind]) -> Answer {
-    door::answer(s, &lend(), &sent(who, celsius, kinds), "g1", false)
+    door::answer(s, &giving(kinds), &sent(who, celsius), "g1")
 }
 
 /// What a page asks of the same print: under the printing job every member holds, agreed at 1300.
@@ -137,6 +143,7 @@ fn on_page(s: &GroupState, who: &str, celsius: i64) -> Decision {
             accepted: None,
         }],
         op: Some(Asked {
+            key: None,
             op: VERB.into(),
             amount: Some(Amount {
                 value: celsius,
@@ -172,7 +179,7 @@ fn refused_by(a: &Answer) -> Vec<(String, Part)> {
             .iter()
             .filter_map(|r| match r {
                 Refused::Setting { act, part } => Some((act.clone(), *part)),
-                Refused::Unapproved => None,
+                _ => None,
             })
             .collect(),
         _ => vec![],
@@ -341,8 +348,8 @@ fn a_repair_never_ends_a_sanction_in_force() {
     );
 }
 
-/// A lower most refuses only over it, at the door and on the page alike; where the lend's layer binds no sanction, the
-/// door lets Dana in and says the sanction it didn't bind.
+/// A lower most refuses only over it, at the door and on the page alike; on a lend that gives no sanction, by an owner
+/// who never said yes to this one, the door lets Dana in and says the sanction it didn't bind.
 #[test]
 fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
     let mut h = House::new(&PEOPLE);
@@ -381,12 +388,18 @@ fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
         vec![(lower.clone(), Part::Sanction)]
     );
     assert_eq!(denied(&on_page(&s, "dana", 240)), Some(Reason::Sanctioned));
-    assert!(matches!(at_door(&s, "dana", 240, &[]), Answer::Yes { .. }));
-    let lend = lend();
+    // Ana said yes to the lower most, so on her lend it binds; on Lee's, who never did, it is said.
+    let lees = Lend {
+        lender: key("lee"),
+        ..giving(&[])
+    };
+    let on_lees = door::answer(&s, &lees, &sent("dana", 240), "g1");
+    assert!(matches!(on_lees, Answer::Yes { .. }), "{on_lees:?}");
     let states = BTreeMap::from([("g1".to_string(), s)]);
-    let built = door::door(&lend, &states, &sent("dana", 240, &[]), 3 * DAY).unwrap();
+    let built = door::door(&lees, &states, &sent("dana", 240), 3 * DAY).unwrap();
     let said: Vec<_> = built
-        .unbound
+        .walk
+        .said
         .iter()
         .map(|u| (u.act.clone(), u.part))
         .collect();

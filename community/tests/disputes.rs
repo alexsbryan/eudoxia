@@ -5,7 +5,7 @@ mod house;
 use eudoxia::Principal;
 use eudoxia_community::group::{
     Amount, Declared, GroupState, Limit, Offer, Setting, State, ThingId, Value, Why,
-    door::{self, Answer, Binds, Comes, Kind, Lend, Part, Refused, Sent, Stated, Using},
+    door::{self, Answer, Comes, Lend, Part, Refused, Sent, Stated, Using},
 };
 use house::{DAY, House, key, proposal, state_of};
 use serde_json::json;
@@ -69,10 +69,11 @@ fn lend() -> Lend {
         },
         requires: BTreeSet::new(),
         narrows: ["g1".to_string()].into(),
+        gives: BTreeMap::new(),
     }
 }
 
-/// Ana's print at `celsius`, the group's layer binding its mosts.
+/// Ana's print at `celsius`: the most one may ask is one of the group's turns, so its mosts bind.
 fn anas(s: &GroupState, celsius: i64) -> Answer {
     let seed = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]).verifying_key();
     let sent = Sent {
@@ -86,16 +87,9 @@ fn anas(s: &GroupState, celsius: i64) -> Answer {
             value: celsius,
         }),
         using: Using::default(),
-        binds: [(
-            "g1".to_string(),
-            Binds {
-                kinds: [Kind::Most].into(),
-                acts: BTreeSet::new(),
-            },
-        )]
-        .into(),
+        jobs: vec![],
     };
-    door::answer(s, &lend(), &sent, "g1", false)
+    door::answer(s, &lend(), &sent, "g1")
 }
 
 fn refused_by(a: &Answer) -> Vec<(String, Part)> {
@@ -103,7 +97,7 @@ fn refused_by(a: &Answer) -> Vec<(String, Part)> {
         Answer::No { why } => (why.iter())
             .filter_map(|r| match r {
                 Refused::Setting { act, part } => Some((act.clone(), *part)),
-                Refused::Unapproved => None,
+                _ => None,
             })
             .collect(),
         _ => vec![],

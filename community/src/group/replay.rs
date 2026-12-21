@@ -7,14 +7,10 @@
 //! permit does, and a record appended to since gives no verdict at all, never another one.
 use super::{
     Caution, GroupState, Learned, Record,
-    door::{self, Answer, Lend, Sent, Unbound, Unbuilt},
+    door::{self, Answer, Lend, Sent, Unbuilt, Walk},
     fold,
 };
-use alloc::{
-    collections::{BTreeMap, BTreeSet},
-    string::String,
-    vec::Vec,
-};
+use alloc::{collections::BTreeMap, string::String, vec::Vec};
 use eudoxia as k;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -43,11 +39,11 @@ pub struct Kept {
     pub decision: k::DecisionRecord<k::Request>,
 }
 
-/// A door decision as made: kept, with each setting part in force a group's layer doesn't bind.
+/// A door decision as made: kept, with the walk it was built from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decided {
     pub kept: Kept,
-    pub unbound: BTreeSet<Unbound>,
+    pub walk: Walk,
 }
 
 /// Why a kept decision gives no verdict: bytes it pins not given or not the ones pinned, unreadable, a question the door
@@ -120,13 +116,10 @@ pub fn decide(
         sent: sent.clone(),
         at,
         read,
-        answers: d.answers,
+        answers: d.walk.groups.clone(),
         decision,
     };
-    Ok(Decided {
-        kept,
-        unbound: d.unbound,
-    })
+    Ok(Decided { kept, walk: d.walk })
 }
 
 /// `kept`'s verdict recomputed from it and the record bytes it pins, by group: the kernel's own replay of the same
@@ -142,8 +135,9 @@ pub fn replay(kept: &Kept, bytes: &BTreeMap<String, Vec<u8>>) -> Result<k::Decis
         .replay(&d.basis, &k::Evidence::default())
         .map_err(Unreplayed::Kernel)?;
     // The kernel holds a group's yes or no, not why: a reason kept is checked here, so none replays that wasn't given.
-    let otherwise = (d.answers.keys().chain(kept.answers.keys()))
-        .find(|g| d.answers.get(*g) != kept.answers.get(*g));
+    let answers = &d.walk.groups;
+    let otherwise = (answers.keys().chain(kept.answers.keys()))
+        .find(|g| answers.get(*g) != kept.answers.get(*g));
     if let Some(group) = otherwise {
         return Err(Unreplayed::Answered(group.clone()));
     }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What a group agreed about the things lent to it, and the one answer every surface gives from it. Three pure
-//! functions: [`fold`] reads a group's record once into a [`GroupState`] (and what to remember next, [`Learned`]);
-//! [`layers`] says the owner's and the group's layer for a thing; [`check`] answers one [`Use`]. The door, the Group
-//! rules page and an app call the same three, natively or through the wasm build, over the JSON wrappers here.
+//! What a group agreed about the things lent to it, and the one answer every surface gives from it. [`fold`] reads a
+//! group's record once into a [`GroupState`] (and what to remember next, [`Learned`]); [`walk`] answers a request for
+//! every authority a lend needs, with what permitted it or what is missing and who holds it; [`check`] answers one
+//! [`Use`] by the same walk, and [`layers`] says the owner's and the group's layer for a thing. The door, the Group
+//! rules page and an app call the same functions, natively or through the wasm build, over the JSON wrappers here.
 //!
 //! The engine holds no policy. A setting is decided by the procedure the group adopted for the setting's own scope
 //! (canon's), a job is what its value says, and the friction a group wants it writes as data ([`settings`]).
@@ -19,10 +20,12 @@ mod fold;
 mod record;
 pub mod replay;
 pub mod settings;
-pub use check::{Placed, Status, check, layers, room};
+pub mod walk;
+pub use check::{Placed, Status, check, check_lend, layers, room};
 pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice, handed};
 pub use record::*;
 pub use settings::*;
+pub use walk::{Walk, walk};
 
 /// A group's record read at one moment: everything [`check`] and a page need, and nothing about any one request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -311,6 +314,9 @@ pub struct Asked {
     pub op: String,
     #[serde(default)]
     pub amount: Option<Amount>,
+    /// The name of the amount's key, as an approval of the command states it: none, no keyed approval covers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// Why a use is refused, or can't be answered: one closed set, in the order judged.
@@ -336,8 +342,6 @@ pub enum Reason {
     Full,
     /// A count a limit needs was not said: never read as none.
     Uncounted,
-    /// What a group's layer binds was not said: never read as all or as none.
-    Unbound,
     NotActivated,
     StaleActivation,
     MixedRevisions,
@@ -348,6 +352,8 @@ pub enum Reason {
     OverGroup,
     OverOwner,
     Unsupported,
+    /// Where a lend requires the group: no approval of the exact command, and no seat in a job keeping it.
+    Unapproved,
 }
 
 /// A seat a permission stood on: its job revision, the seat, and the acceptance that started it.
@@ -376,8 +382,9 @@ pub enum Decision {
     },
 }
 
-/// The JSON a surface sends: `{"fold": {record, at, learned, caution}}`, `{"layers": {state, offer}}` or
-/// `{"check": {state, offer, use}}`; `{"ok": …}` back, or `{"error": …}` for anything not exactly one of them.
+/// The JSON a surface sends: `{"fold": {record, at, learned, caution}}`, `{"layers": {state, offer}}`,
+/// `{"check": {state, offer, use}}`, `{"check_lend": {state, lend, group, use}}` or `{"walk": {lend, states, sent}}`;
+/// `{"ok": …}` back, or `{"error": …}` for anything not exactly one of them.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Call {
@@ -399,9 +406,21 @@ enum Call {
         #[serde(rename = "use")]
         use_: Use,
     },
+    CheckLend {
+        state: GroupState,
+        lend: door::Lend,
+        group: String,
+        #[serde(rename = "use")]
+        use_: Use,
+    },
+    Walk {
+        lend: door::Lend,
+        states: alloc::collections::BTreeMap<String, GroupState>,
+        sent: door::Sent,
+    },
 }
 
-/// [`fold`], [`layers`] or [`check`] over JSON.
+/// [`fold`], [`layers`], [`check`], [`check_lend`] or [`walk`] over JSON.
 pub fn group_json(input: &str) -> String {
     let said = |e: serde_json::Error| {
         let e = e.to_string();
@@ -421,6 +440,13 @@ pub fn group_json(input: &str) -> String {
             }
             Call::Layers { state, offer } => serde_json::json!(layers(&state, &offer)),
             Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),
+            Call::CheckLend {
+                state,
+                lend,
+                group,
+                use_,
+            } => serde_json::json!(check_lend(&state, &lend, &group, &use_)),
+            Call::Walk { lend, states, sent } => serde_json::json!(walk(&lend, &states, &sent)),
         });
     match out {
         Ok(v) => serde_json::json!({ "ok": v }),

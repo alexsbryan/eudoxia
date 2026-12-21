@@ -1,4 +1,4 @@
-//! The lean group engine for a page or an app: a request ([`group_json`]: fold, layers, check) written at
+//! The lean group engine for a page or an app: a request ([`group_json`]: fold, layers, check, walk) written at
 //! [`group_input`], answered by [`group_call`], read at [`group_output`]. It moves bytes and nothing else; every answer
 //! is `group`'s.
 use std::cell::RefCell;

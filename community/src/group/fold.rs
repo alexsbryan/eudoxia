@@ -1071,12 +1071,19 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             }
         }
         if p.removes.is_none() {
+            // A seat holds only while its member belongs: who belongs is the carrier's, and leaving ends it.
+            let gone = |s: &super::Seat| {
+                let member = alloc::format!("human:{}", s.member);
+                !holders(Some(&house), at).contains(member.as_str())
+            };
+            let left =
+                matches!(&p.setting, Some(Ok(Setting { value: Value::Seat(s), .. })) if gone(s));
             let standing = match (&f.ended, agreed && f.inert.is_none()) {
                 _ if f.inert == Some(Why::OutsideHouse) => Standing::Outside,
                 _ if f.held == Some(Why::NoLadder) => Standing::Said,
                 _ if f.held.is_some() => Standing::Out,
                 (Some(_), true) => Standing::Ended,
-                (None, true) if lapsed => Standing::Ended,
+                (None, true) if lapsed || left => Standing::Ended,
                 (None, true) if f.refused.is_none() => Standing::In,
                 _ => Standing::Out,
             };

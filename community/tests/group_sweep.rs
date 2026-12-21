@@ -14,8 +14,6 @@ mod model;
 mod stories;
 #[path = "sweep/story.rs"]
 mod story;
-#[path = "sweep/svrngs.rs"]
-mod svrngs;
 #[path = "sweep/write.rs"]
 mod write;
 
@@ -439,8 +437,8 @@ fn generate(seed: u64, verb: &str, unit: &str) -> Case {
         }
     }
     events.extend(again);
-    // What the group's layer binds on each ask, from a stream of its own: every part, svrngs's choice with what the
-    // lender handed, any kinds and limits, or nothing said.
+    // What the lend gives the group on each ask, from a stream of its own: every part, what the lender handed on the
+    // lend's row as svrngs writes it, any kinds and limits, or nothing more than its door and turns.
     let mut b = Dice(seed.wrapping_mul(0xC2B2_AE3D_27D4_EB4F) | 1);
     let limits: Vec<String> = ["limit", "seats"]
         .into_iter()
@@ -552,15 +550,14 @@ fn door_verdict(
         let read = (bytes.clone(), Learned::default(), Caution::Light);
         records.insert(write::GROUP.to_string(), read);
     }
-    let binds = write::binds(ask, &case.lent, record, ids);
     let decided = replay::decide(
-        &write::lend(&case.lent),
+        &write::given(&case.lent, ask, ids),
         &records,
-        &write::sent(ask, binds),
+        &write::sent(ask),
         ask.at,
     )
     .unwrap();
-    let (kept, unbound) = (decided.kept, decided.unbound);
+    let (kept, unbound) = (decided.kept, decided.walk.said);
     let answers = kept.answers.clone();
     let back: replay::Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
     let given = (records.into_iter()).map(|(g, (b, ..))| (g, b)).collect();
@@ -767,7 +764,7 @@ fn every_playground_story_reads_at_the_door_as_the_plain_model_does() {
                     ));
                 }
             }
-            // Each request with every part of every limit binding, then as svrngs would bind it, handed nothing.
+            // Each request with every part of every limit given, then with nothing handed on the lend's row.
             let svrngs = Binds::Svrngs {
                 handed: Default::default(),
             };
@@ -1005,9 +1002,9 @@ fn people_at_once_and_guests_are_judged_from_the_counts_stated() {
     }
 }
 
-/// Every setting in force on the thing is either bound or said unbound: a job, a seat (by its job's thing) and a
-/// together, which the door never enforces, are said whatever the layer binds; a limit's parts as the layer binds them.
-/// One on another thing is neither.
+/// Every setting in force on the thing is either bound or said unbound, and why: a job, a seat (by its job's thing) and
+/// a together where the lend leaves who may ask with its owner; a limit's parts beyond the group's door and turns. One
+/// on another thing is neither.
 #[test]
 fn every_setting_in_force_is_bound_or_said() {
     use eudoxia_community::group::{Held, Job, Limit, Seat, Standing, ThingId, Together, Value};
@@ -1084,31 +1081,42 @@ fn every_setting_in_force_is_bound_or_said() {
         ours: Some(1),
         binds: Binds::Unsaid,
     };
-    // The layer binds no guests: at once is said, and every job, seat and together, though it binds them by act.
-    let binds = door::Binds {
-        kinds: [door::Kind::NoGuests].into(),
-        acts: ["job", "seat", "together"].map(String::from).into(),
-    };
+    use door::{Part, Unenforced};
     let states = [(write::GROUP.to_string(), state)].into();
-    let d = door::door(
-        &write::lend(&lent),
-        &states,
-        &write::sent(&ask, Some(binds)),
-        ask.at,
-    )
-    .unwrap();
-    let said: BTreeSet<(&str, door::Part)> = (d.unbound.iter())
-        .map(|u| (u.act.as_str(), u.part))
-        .collect();
-    use door::Part;
-    let want: BTreeSet<(&str, Part)> = [
+    let said = |gives: Option<door::Gives>| -> BTreeSet<(String, Part)> {
+        let mut lend = write::lend(&lent);
+        lend.gives = gives
+            .map(|g| (write::GROUP.to_string(), g))
+            .into_iter()
+            .collect();
+        let d = door::door(&lend, &states, &write::sent(&ask), ask.at).unwrap();
+        assert!(d.walk.said.iter().all(|u| u.why == Unenforced::NotGiven));
+        (d.walk.said.iter())
+            .map(|u| (u.act.clone(), u.part))
+            .collect()
+    };
+    let of = |parts: &[(&str, Part)]| -> BTreeSet<(String, Part)> {
+        parts.iter().map(|(a, p)| (a.to_string(), *p)).collect()
+    };
+    // Given nothing more: at once for members is the owner's, and so is who may use it, job, seat and together.
+    let jobs = [
         ("job", Part::Job),
         ("seat", Part::Seat),
         ("together", Part::Together),
-        ("limit", Part::AtOnce),
-    ]
-    .into();
-    assert_eq!(said, want);
+    ];
+    let at_once = ("limit", Part::AtOnce);
+    assert_eq!(said(None), of(&[jobs[0], jobs[1], jobs[2], at_once]));
+    // Given jobs, or the owner's yes to that job (its seats with it), they bind; at once is still said.
+    let kinds = door::Gives {
+        kinds: [door::Kind::Job].into(),
+        acts: BTreeSet::new(),
+    };
+    assert_eq!(said(Some(kinds)), of(&[at_once]));
+    let act = door::Gives {
+        kinds: BTreeSet::new(),
+        acts: ["job".to_string()].into(),
+    };
+    assert_eq!(said(Some(act)), of(&[jobs[2], at_once]));
 }
 
 /// Who a threshold or consent counts is canon's rule: whoever belongs when they answer, yes or no alike, someone who
@@ -1366,11 +1374,11 @@ fn each_person_counts_once_by_their_latest_word() {
     }
 }
 
-/// svrngs's choice, by hand: on Ana's lend, a limit Bo put binds at the group's door (a guest) and in its turns (the
+/// What a group decides, by hand: on Ana's lend, a limit Bo put binds at the group's door (a guest) and in its turns (the
 /// most one may ask) always, and shrinks what Ana offers the group's own members only on her yes (her own answer, her
 /// own proposal, or the kind handed on the lend's row), never on anyone else's. Each limit part it doesn't bind is said.
 #[test]
-fn svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes() {
+fn a_groups_door_and_turns_bind_always_and_a_shrink_only_on_the_lenders_yes() {
     let propose = |label: &str, by: &str, at, term| Event::Propose {
         label: label.into(),
         by: by.into(),
@@ -1642,8 +1650,8 @@ fn a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else() {
         (bytes.clone(), Learned::default(), Caution::Light),
     )]);
     let keep = |records: &BTreeMap<String, (Vec<u8>, Learned, Caution)>, who| {
-        let sent = write::sent(&ask(who), write::binds(&ask(who), &lent, &record, &ids));
-        let decided = replay::decide(&write::lend(&lent), records, &sent, at).unwrap();
+        let lend = write::given(&lent, &ask(who), &ids);
+        let decided = replay::decide(&lend, records, &write::sent(&ask(who)), at).unwrap();
         serde_json::to_value(&decided.kept).unwrap()
     };
     let given = BTreeMap::from([(write::GROUP.to_string(), bytes.clone())]);

@@ -156,6 +156,7 @@ fn question(u: usize, active: &[usize], o: usize, x: usize) -> (Offer, Use) {
         thing,
         jobs,
         op: Some(Asked {
+            key: None,
             op: OPS[o].into(),
             amount: None,
         }),

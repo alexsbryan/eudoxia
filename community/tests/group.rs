@@ -168,6 +168,7 @@ fn feature(who: Who, jobs: &[&str], days: i64) -> Use {
             })
             .collect(),
         op: Some(Asked {
+            key: None,
             op: "feature".into(),
             amount: Some(Amount {
                 value: days,
@@ -246,6 +247,7 @@ fn a_unit_other_than_the_one_agreed_is_unreadable_never_converted() {
     let s = g.state(2000);
     let asked = |unit: &str, n| Use {
         op: Some(Asked {
+            key: None,
             op: "feature".into(),
             amount: Some(Amount {
                 value: n,

@@ -288,6 +288,8 @@ cases += [(f"record: {label}", record, needle, replacement, "group", read_back) 
 # the comparison with the old judgment (group.json), the engine's own stories (group) or Core RBAC (group_rbac).
 fold = "community/src/group/fold.rs"
 check = "community/src/group/check.rs"
+# The one walk the door and a page's check share (community/src/group/walk.rs).
+walk = "community/src/group/walk.rs"
 settings = "community/src/group/settings.rs"
 dual = "every_group_vector_answers_as_frozen"
 cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
@@ -317,18 +319,18 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a fork's line gone not read as seen", fold, "let back = next.restored(&entries);", "let back: Vec<Entry> = Vec::new();", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
     ("a fork seen not told again", fold, "                gaps.push(RecordGap::SequenceFork {", "                drop(RecordGap::SequenceFork {", "group", "a_fork_seen_is_never_resolved_by_a_copy_that_drops_one_branch"),
     ("read on past a recheck", fold, "let fresh = state.at <= at && state.recheck.is_none_or(|r| at < r);", "let fresh = state.at <= at;", "group", "a_record_read_on_from_its_fold_answers_as_the_whole_folded_anew"),
-    ("the active set judged by its first job only", check, "for a in &use_.jobs {", "for a in use_.jobs.iter().take(1) {", "group", "the_active_set_is_judged_whole_before_any_grant"),
-    ("another member's seat holds the job", check, ".filter(|(_, m)| *m == k)", ".filter(|_| true)", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
-    ("a together never required", check, ".filter(|x| x.jobs.contains(&j.name))", ".filter(|x| false && x.jobs.contains(&j.name))", "group", dual),
-    ("holding enough where the job says each change names it", check, "let implied = j.takes == super::Takes::Held && held.len() == 1;", "let implied = held.len() == 1;", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
-    ("a most in another unit read as this one", check, "|| most.is_some_and(|m| unit != Some(&m.unit))", "", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
-    ("the group's most read above the owner's", check, "owner.into_iter().chain(group_most).min()", "group_most.or(owner)", "group", dual),
-    ("a guest let in where the group shuts guests out", check, "Who::Guest if !offer.guests || group.no_guests", "Who::Guest if !offer.guests", "group", dual),
-    ("what can't be known answered anyway", check, "        .filter(|u| !u.commands && sets(u.thing.as_ref(), &use_.thing))\n", "        .filter(|u| !u.commands && sets(u.thing.as_ref(), &use_.thing))\n        .filter(|_| false)\n", "group", dual),
+    ("the active set judged by its first job only", walk, "for a in r.jobs {", "for a in r.jobs.iter().take(1) {", "group", "the_active_set_is_judged_whole_before_any_grant"),
+    ("another member's seat holds the job", walk, ".filter(|(_, m)| *m == k)", ".filter(|_| true)", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a together never required", walk, ".filter(|x| x.jobs.contains(&j.name))", ".filter(|x| false && x.jobs.contains(&j.name))", "group", dual),
+    ("holding enough where the job says each change names it", walk, "let implied = j.takes == super::Takes::Held && held.len() == 1;", "let implied = held.len() == 1;", "group_rbac", "check_is_core_rbac_on_every_small_state_up_to_renaming"),
+    ("a most in another unit read as this one", walk, "            Some(q) if q.unit == m.unit && q.value <= m.value => {\n                j.most", "            Some(q) if q.value <= m.value => {\n                j.most", "group", "a_unit_other_than_the_one_agreed_is_unreadable_never_converted"),
+    ("the group's most read above the owner's", walk, "let m = owner.into_iter().chain(group).min()?;", "let m = group.or(owner)?;", "group", dual),
+    ("a guest let in where the group shuts guests out", walk, "if l.no_guests && r.comes == Comes::Guest {", "if false && l.no_guests && r.comes == Comes::Guest {", "group", dual),
+    ("what can't be known answered anyway", walk, "Given::Whole => !u.commands && sets(u.thing.as_ref(), thing),", "Given::Whole => false,", "group", dual),
     ("readings that differ answered as the first", check, "        Some(_) => Decision::Unknown {\n            reason: Reason::Unsure,\n        },", "        Some(d) => d.clone(),", "group", dual),
-    ("a pin to a seat no longer held stands", check, ".ok_or(Reason::StaleActivation),", ".or_else(|| held.first().map(|s| alloc::vec![seated(s)])).ok_or(Reason::StaleActivation),", "group", dual),
-    ("a seat from a replaced revision joins the new one", check, "    if mixed {", "    if false && mixed {", "group", dual),
-    ("an unreadable setting in force ignored", check, "if v.settings.iter().any(unreadable) {", "if false && v.settings.iter().any(unreadable) {", "group", dual),
+    ("a pin to a seat no longer held stands", walk, ".ok_or(Reason::StaleActivation),", ".or_else(|| held.first().map(|s| alloc::vec![seated(s)])).ok_or(Reason::StaleActivation),", "group", dual),
+    ("a seat from a replaced revision joins the new one", walk, "    if mixed {", "    if false && mixed {", "group", dual),
+    ("an unreadable setting in force ignored", walk, "if h.value.is_none() && sets(h.thing.as_ref(), thing)", "if false && h.value.is_none() && sets(h.thing.as_ref(), thing)", "group", dual),
     ("the JSON a page calls checks a use without its jobs", "community/src/group.rs", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &use_)),", "Call::Check { state, offer, use_ } => serde_json::json!(check(&state, &offer, &Use { jobs: Vec::new(), ..use_ })),", "group", dual),
     ("a job written without takes is held enough", settings, "    /// Holding it by one seat is enough; naming it still works.\n    Held,\n    /// Each request names it.\n    #[default]\n    Named,", "    /// Holding it by one seat is enough; naming it still works.\n    #[default]\n    Held,\n    /// Each request names it.\n    Named,", "group", "a_job_written_without_takes_is_named_with_each_request"),
     ("those still waited on read from every answer ever written", fold, ".filter(|a| counts.contains(&a.id))", ".filter(|a| true || counts.contains(&a.id))", "group", "a_yes_taken_back_leaves_its_writer_waited_on_and_either_fresh_yes_carries_it"),
@@ -364,8 +366,8 @@ door = "community/src/group/door.rs"
 record = "community/src/group/record.rs"
 swept = "the_door_answers_every_generated_history_as_the_plain_model_does"
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
-    ("a group widens an offer: its range stands where the offer's most is dropped", door, "            (k::FactState::Established, *most)\n", "            (k::FactState::Established, None)\n"),
-    ("an absent decision counts as yes", door, "Answer::Unknown { .. } => (k::FactState::Missing, None),", "Answer::Unknown { .. } => (k::FactState::Established, None),"),
+    ("a group widens an offer: its range stands where the offer's most is dropped", door, "Some(Declared::Amount { most, .. })) => (k::FactState::Established, *most),", "Some(Declared::Amount { .. })) => (k::FactState::Established, None),"),
+    ("an absent decision counts as yes", door, "Some(Answer::Unknown { .. }) | None => (k::FactState::Missing, None),", "Some(Answer::Unknown { .. }) | None => (k::FactState::Established, None),"),
     ("an agent's position tallied as a voter of its own", record, "        return Ok((k, true));", "        return Ok((&e.actor, true));"),
     ("a withdrawal is forgotten", fold, "Some(t) => find(t).map(|t| (t, Why::Withdrawn)).into_iter().collect(),", "Some(_) => Vec::new(),"),
     ("a procedure approves itself", fold, "let under = d.deciding(scope.as_ref(), a.ts_unix);", "let under = rule.clone();"),
@@ -378,15 +380,15 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("arrival order changes a verdict", fold, "        put.sort_by(|x, y| (x.ts_unix, &x.id).cmp(&(y.ts_unix, &y.id)));\n", ""),
     ("the lender's stated count of people at once ignored", door, "if let Some(n) = lend.offer.at_once {", "if let Some(n) = lend.offer.at_once.filter(|_| false) {"),
     ("the lender's unstated count of people at once read as none", door, "if let Some(n) = sent.using.everyone {", "if let n = sent.using.everyone.unwrap_or(0) {"),
-    ("a group's stated count of its people at once ignored", door, "Some(&c) if c > u32::from(n.get()) => {", "Some(&c) if false && c > u32::from(n.get()) => {"),
-    ("a group's unstated count of its people at once read as none", door, "match sent.using.ours.get(group) {", "match sent.using.ours.get(group).or(Some(&0)) {"),
-    ("a guest let in where the lender welcomes none", door, "if sent.comes == Comes::Guest && !lend.offer.guests", "if false"),
-    ("a guest let in where the group agreed none", door, "if l.no_guests && sent.comes == Comes::Guest {", "if false && l.no_guests && sent.comes == Comes::Guest {"),
+    ("a group's stated count of its people at once ignored", walk, "Some(&k) if k > u32::from(n.get()) => {", "Some(&k) if false && k > u32::from(n.get()) => {"),
+    ("a group's unstated count of its people at once read as none", walk, "match using.ours.get(c.group) {", "match using.ours.get(c.group).or(Some(&0)) {"),
+    ("a guest let in where the lender welcomes none", walk, "if r.comes == Comes::Guest && !offer.guests {", "if false {"),
+    ("a guest let in where the group agreed none", walk, "if l.no_guests && r.comes == Comes::Guest {", "if false && l.no_guests && r.comes == Comes::Guest {"),
     ("a change of procedure put by someone not in the group", fold, "if !holds(a, scope.as_ref(), a.ts_unix) {", "if false && !holds(a, scope.as_ref(), a.ts_unix) {"),
 ]]
 occupancy = "people_at_once_and_guests_are_judged_from_the_counts_stated"
-cases += [("group: by hand, a group's unstated count read as none", door, "match sent.using.ours.get(group) {", "match sent.using.ours.get(group).or(Some(&0)) {", "group_sweep", occupancy)]
-cases += [("group: by hand, a guest let in where the group agreed none", door, "if l.no_guests && sent.comes == Comes::Guest {", "if false && l.no_guests && sent.comes == Comes::Guest {", "group_sweep", occupancy)]
+cases += [("group: by hand, a group's unstated count read as none", walk, "match using.ours.get(c.group) {", "match using.ours.get(c.group).or(Some(&0)) {", "group_sweep", occupancy)]
+cases += [("group: by hand, a guest let in where the group agreed none", walk, "if l.no_guests && r.comes == Comes::Guest {", "if false && l.no_guests && r.comes == Comes::Guest {", "group_sweep", occupancy)]
 # Replay (community/src/group/replay.rs): a kept decision gives its verdict from the bytes it pins and from nothing else.
 replay = "community/src/group/replay.rs"
 replayed = "a_kept_decision_replays_from_the_bytes_it_pins_and_from_nothing_else"
@@ -396,34 +398,35 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", replayed
     ("a kept command other than the one judged replays", replay, "if d.effect.fingerprint() != kept.decision.exercise_fingerprint {", "if false && d.effect.fingerprint() != kept.decision.exercise_fingerprint {"),
     ("a refusal replayed as permit", replay, "let replayed = (kept.decision)\n        .replay(&d.basis, &k::Evidence::default())\n        .map_err(Unreplayed::Kernel)?;", "let replayed = kept.decision.clone();"),
 ]]
-# What binds (door.rs Binds): the embedding says which of a group's limits its layer binds; the door composes exactly
-# that and says the rest. svrngs's choice is one way of saying it, kept with the tests (community/tests/sweep/svrngs.rs).
-svrngs = "community/tests/sweep/svrngs.rs"
+# What binds (walk.rs Given): a group decides its door and turns, and what the lend gives it or its owner said yes to;
+# the walk composes exactly that and says the rest.
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
-    ("a limit part the embedding leaves unbound applied", door, "|k| self.kinds.contains(&k))", "|_| true)"),
-    ("a limit the embedding binds by its act dropped", door, "self.acts.contains(act) || ", ""),
-    ("a group whose binding is unsaid read as binding none", door, "    let Some(binds) = sent.binds.get(group) else {", "    let none = Binds::default();\n    let Some(binds) = sent.binds.get(group).or(Some(&none)) else {"),
-    ("a limit part passed but not bound left unsaid", door, ".filter(|(_, bound)| !bound)", ".filter(|_| false)"),
+    ("a limit part the lend leaves with its owner applied", walk, "|k| kinds.contains(&k))", "|_| true)"),
+    ("a limit the lend gives by its act dropped", walk, "acts.contains(act) || kind.map_or", "kind.map_or"),
+    ("a lend giving nothing more read as giving every kind", walk, "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests, Kind::Most, Kind::Members, Kind::AtOnce].into()"),
+    ("a limit part passed but not bound left unsaid", walk, ".filter(|(_, bound, _)| !bound)", ".filter(|_| false)"),
 ]]
-# Every setting in force on the thing is bound or said: jobs, seats and together the door never enforces.
+# Every setting in force on the thing is bound or said: a job, its seats and togethers where the lend leaves who may
+# ask with its owner.
 said = "every_setting_in_force_is_bound_or_said"
-cases += [(f"group: {label}", door, needle, replacement, "group_sweep", said) for label, needle, replacement in [
-    ("a job in force dropped from the report", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![],"),
-    ("a job the layer names taken as bound, unenforced", "Some(Value::Job(_)) => vec![(Part::Job, false)],", "Some(Value::Job(_)) => vec![(Part::Job, binds.binds(&h.act, None))],"),
+job_said = "Some(Value::Job(_)) => vec![(Part::Job, given.jobs(&h.act, required), NotGiven)],"
+cases += [(f"group: {label}", walk, needle, replacement, "group_sweep", said) for label, needle, replacement in [
+    ("a job in force dropped from the report", job_said, "Some(Value::Job(_)) => vec![],"),
+    ("a job the lend leaves with its owner taken as bound, unenforced", job_said, "Some(Value::Job(_)) => vec![(Part::Job, true, NotGiven)],"),
     ("a seat said on every thing, not its job's", "Some(Value::Seat(s)) => job(&s.job),", "Some(Value::Seat(_)) => None,"),
 ]]
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) for label, name, needle, replacement, test in [
-    ("a refusal names a part that didn't refuse", door, "why.insert(refused(act, Part::Members));", "why.insert(refused(act, Part::NoGuests));", swept),
-    ("a refusal says only what one reading kept it out by", door, "        Answer::No { .. } => {", "        Answer::No { .. } if false => {", swept),
+    ("a refusal names a part that didn't refuse", walk, "setting(act, Part::Members),", "setting(act, Part::NoGuests),", swept),
+    ("a refusal says only what one reading kept it out by", walk, "        Answer::No { .. } => {", "        Answer::No { .. } if false => {", swept),
     ("a kept reason replayed unchecked", replay, "if let Some(group) = otherwise {", "if let Some(group) = otherwise.filter(|_| false) {", replayed),
 ]]
-chosen = "svrngs_binds_a_groups_door_and_turns_always_and_a_shrink_only_on_the_lenders_yes"
-cases += [(f"group: svrngs: {label}", svrngs, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
-    ("a group shrinks a member's offer without their yes", "    if comes == Comes::Guest {\n", "    if true {\n"),
-    ("the lender's yes ignored", "        .filter(yes)\n", "        .filter(|_| false)\n"),
+chosen = "a_groups_door_and_turns_bind_always_and_a_shrink_only_on_the_lenders_yes"
+cases += [(f"group: delegation: {label}", walk, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
+    ("a group shrinks a member's offer without their yes", "        if comes == Comes::Guest {\n", "        if true {\n"),
+    ("the lender's yes ignored", "acts.extend(owners_yes(state, &lend.lender));", "let _ = owners_yes(state, &lend.lender);"),
     ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
     ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
-    ("someone else's assent counted as the lender's", ".filter(|a| a.by.as_ref() == lender)", ".filter(|_| true)"),
+    ("someone else's assent counted as the lender's", ".filter(|a| theirs(&a.by))", ".filter(|_| true)"),
 ]]
 # One decider for each entry: what the state says an entry came to is the fold's own accounting, so one said counted
 # reached canon's fold, and a setting outside the house is said to bind nothing, never dropped.
@@ -431,7 +434,7 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("an act canon doesn't verify said counted", fold, "    took.extend(\n        unverified\n", "    took.extend(\n        Vec::<ActId>::new()\n"),
     ("each entry said as the record reader read it, not as folded", fold, "state.entries = taken(&read.entries, &readings);", "state.entries = read.entries.clone();"),
     ("a setting outside the house read as one by someone not holding it", fold, "Some(NoEffect::OutsideHouse)\n", "Some(NoEffect::NotHolder)\n"),
-    ("a setting outside the house on the thing left unsaid", door, "_ if h.standing == Standing::Outside => vec![(Part::OutsideHouse, false)],", "_ if h.standing == Standing::Outside => vec![],"),
+    ("a setting outside the house on the thing left unsaid", walk, "vec![(Part::OutsideHouse, false, Unenforced::OutsideHouse)]", "vec![]"),
 ]]
 # Each person counts once, by their latest word, as canon counts: the model's proposer is a yes only until their own
 # later word, by hand and in the sweep, whose generator makes people speak twice.
@@ -458,7 +461,7 @@ cases += [(f"group: {label}", fold, needle, replacement, "group", test) for labe
     ("a second vote put to the house of the first", "second = canon.holders_at(asked.1, since);",
      "second = canon.holders_at(asked.1, asked.2);", "a_second_vote_after_turnover_asks_the_house_it_opened_to"),
 ]]
-cases += [("group: an approval covers only the verb the code knows", door, "&& c.verb == sent.verb", "&& c.verb == sent.verb && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
+cases += [("group: an approval covers only the verb the code knows", walk, "&& r.op == Some(c.verb.as_str())", "&& r.op == Some(c.verb.as_str()) && c.verb == \"set\"", "group_sweep", "an_operation_and_unit_no_code_names_are_approved_and_narrowed")]
 # A setting's room is its words' and its author's placement in the same second, alike (canon's `scoped`).
 placement = "a_settings_room_is_its_words_and_its_authors_placement_alike"
 cases += [(f"group: {label}", fold, needle, replacement, "group_sweep", placement) for label, needle, replacement in [
@@ -510,15 +513,13 @@ cases += [(f"group: sanctions: {label}", name, needle, replacement, "sanctions",
      "_ if false && stranger(p) => Some(NoEffect::NotMember),", "a_sanction_on_a_guest_key_is_words"),
     ("no ladder read as any", fold, "fates[i].held = Some(Why::NoLadder);", "",
      "with_no_ladder_a_sanction_is_said_never_enforced"),
-    ("the page lets in whom a pause keeps out", check, "(Step::Pause { .. }, _) => return Some(refused(Reason::Sanctioned)),",
-     "(Step::Pause { .. }, _) => None,", story),
-    ("the page lets in an amount over a lower most", check, ".is_none_or(|x| x.unit != m.unit || x.value > m.value);",
-     ".is_none_or(|x| false && x.unit != m.unit);", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
-    ("a sanction binds where the layer doesn't", door, "binds.binds(act, Some(Kind::Sanction)))",
-     "true || binds.binds(act, Some(Kind::Sanction)))", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
-    ("the door lets in whom a pause keeps out", door,
-     "            Step::Pause { .. } => {\n                why.insert(refused(act, Part::Sanction));\n            }",
+    ("a pause lets in whom it keeps out, at the door and on the page", walk,
+     "            Step::Pause { .. } => {\n                let f = finding(Stage::Sanctioned, refused, refuse(Reason::Sanctioned));\n                j.findings.push(f);\n            }",
      "            Step::Pause { .. } => {}", story),
+    ("an amount over a lower most let in", walk, "                    Some(q) if q.unit == m.unit && q.value <= m.value => {\n                        j.most",
+     "                    Some(_) => {\n                        j.most", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
+    ("a sanction binds where the lend gives none and its owner said no yes", walk, "&& c.given.binds(&h.act, Some(Kind::Sanction)) =>",
+     "&& (true || c.given.binds(&h.act, Some(Kind::Sanction))) =>", "a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says"),
 ]]
 # Nested rooms (community/tests/disputes.rs): of the room a change is placed in and the room of what it ends, the
 # higher decides, as canon's Scope::over says; a ruling in a room ends on its own `until`.
@@ -533,6 +534,41 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
      "a_ruling_lapses_at_its_end_by_the_recheck_alone"),
     ("a removal placed below what it ends read as unplaced", "        Err(_) => None,\n    }",
      "        Err(_) => Some(target.cloned()),\n    }", "a_removal_placed_below_what_it_ends_is_set_aside"),
+]]
+# Who may do what, and who decides (community/tests/access.rs): the one walk the door and a page share, read on the
+# printer a member lends a makerspace, a school's printer that needs the school's and a robotics club's yes, and the
+# two faults found in play.
+check_rs = "community/src/group/check.rs"
+cases += [(f"group: access: {label}", name, needle, replacement, "access", test) for label, name, needle, replacement, test in [
+    ("the door never enforces jobs", walk, "        required || self.binds(act, Some(Kind::Job))",
+     "        required || (matches!(self, Given::Whole) && self.binds(act, Some(Kind::Job)))", "the_printer_table"),
+    ("a seat outlives its member's leaving", fold, "(None, true) if lapsed || left => Standing::Ended,",
+     "(None, true) if lapsed => Standing::Ended,", "the_printer_table"),
+    ("the owner's limit said to be the group's to change", walk,
+     "            holder: Holder::Owner {\n                key: lend.lender.clone(),\n            },",
+     "            holder: Holder::Group {\n                group: lend.narrows.iter().next().cloned().unwrap_or_default(),\n"
+     "                room: None,\n            },", "the_printer_table"),
+    ("a page reads a lend's terms as binding every setting", check_rs, "Some((l, g)) => Given::of_lend(state, l, g, comes),",
+     "Some(_) => Given::Whole,", "a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes"),
+    ("a job's holder let past the group's own most", walk, "    j.findings.extend(seated);\n    j\n}",
+     "    if granted {\n        j.findings.retain(|f| !matches!(f.stage, Stage::Over | Stage::Units));\n    }\n"
+     "    j.findings.extend(seated);\n    j\n}", "a_jobs_holder_is_held_to_the_groups_own_most"),
+    ("the owner's yes to a job never read", walk, "acts.extend(owners_yes(state, &lend.lender));",
+     "let _ = owners_yes(state, &lend.lender);", "taking_back_a_gift_ends_the_power_not_the_decision"),
+    ("a group decides at once for its own members by default", walk, "[Kind::NoGuests, Kind::Most].into()",
+     "[Kind::NoGuests, Kind::Most, Kind::AtOnce].into()", "a_group_decides_its_door_and_turns_and_a_shrink_only_where_given"),
+    ("one required authority's no let through", door, "Some(Answer::No { .. }) => (k::FactState::Refused(k::Reason::NoGrant), None),",
+     "Some(Answer::No { .. }) => (k::FactState::Established, None),", "a_unanimous_club_cannot_override_the_schools_refusal"),
+    ("a refusal names no room for a missing approval", walk, "Refused::Unapproved => group(Some(String::from(COMMANDS))),",
+     "Refused::Unapproved => group(None),", "the_school_and_the_club_must_both_agree"),
+    ("an approval for one project covers another", walk, " && (k.min..=k.max).contains(&q.value)", "",
+     "an_approval_for_another_project_does_not_fill_the_gap"),
+    ("a keyed approval covers an amount whose key is unnamed", walk, "q.key == Some(k.name.as_str())",
+     "q.key.is_none_or(|n| n == k.name)", "a_keyed_approval_covers_only_the_key_it_names"),
+    ("the walk over JSON drops what is missing", "community/src/group.rs",
+     "Call::Walk { lend, states, sent } => serde_json::json!(walk(&lend, &states, &sent)),",
+     "Call::Walk { lend, states, sent } => serde_json::json!(Walk { missing: Vec::new(), ..walk(&lend, &states, &sent) }),",
+     "the_walk_is_plain_data_over_json"),
 ]]
 # canon's group reader beside the plain model: a fold that puts a writer's withdrawal of their own waiting proposal to
 # the room parts from canon-institution, which lets them withdraw it alone, and no reason in the list explains it.
@@ -572,7 +608,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "access", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []

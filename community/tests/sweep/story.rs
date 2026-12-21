@@ -181,7 +181,7 @@ pub struct Ask {
     /// to, and the group's own people. None where the door said no count.
     pub everyone: Option<u32>,
     pub ours: Option<u32>,
-    /// What the door is told the group's layer binds on this ask.
+    /// What the lend gives the group to decide on this ask beyond its door and its turns.
     pub binds: Binds,
 }
 
@@ -196,8 +196,8 @@ pub enum Kind {
 
 pub const KINDS: [Kind; 4] = [Kind::AtOnce, Kind::NoGuests, Kind::Members, Kind::Most];
 
-/// What the door is told a group's layer binds: nothing said, or the parts of these kinds and the limits put under
-/// these labels, or svrngs's choice, with what the lender handed the group on the lend's row.
+/// What a lend gives a group to decide beyond its door and its turns: nothing more, or the parts of these kinds and the
+/// limits put under these labels, or what the lender handed the group on the lend's row, as svrngs writes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Binds {
     Unsaid,
@@ -211,7 +211,7 @@ pub enum Binds {
 }
 
 impl Binds {
-    /// Every part of every limit: how a group bound before its embedding said otherwise.
+    /// Every part of every limit.
     pub fn all() -> Self {
         Binds::Stated {
             kinds: KINDS.into(),

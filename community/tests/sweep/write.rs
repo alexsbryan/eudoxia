@@ -326,6 +326,18 @@ pub fn lend(l: &Lent) -> Lend {
         },
         requires: on(l.requires),
         narrows: on(l.narrows),
+        gives: BTreeMap::new(),
+    }
+}
+
+/// The lend as its lender declared it, giving the group what `a` says it gives, its labels by `ids`.
+pub fn given(l: &Lent, a: &Ask, ids: &BTreeMap<String, String>) -> Lend {
+    Lend {
+        gives: gives(a, ids)
+            .map(|g| (GROUP.to_string(), g))
+            .into_iter()
+            .collect(),
+        ..lend(l)
     }
 }
 
@@ -363,35 +375,23 @@ pub fn refused(w: super::model::Why, ids: &BTreeMap<String, String>) -> door::Re
     }
 }
 
-/// What the door is told the group's layer binds on `a`: as stated, its labels by `ids`, or svrngs's choice read from
-/// `record` at its moment.
-pub fn binds(
-    a: &Ask,
-    lent: &Lent,
-    record: &Record,
-    ids: &BTreeMap<String, String>,
-) -> Option<door::Binds> {
+/// What the lend gives the group to decide on `a` beyond its door and its turns, its labels by `ids`: none, nothing.
+pub fn gives(a: &Ask, ids: &BTreeMap<String, String>) -> Option<door::Gives> {
     match &a.binds {
         Binds::Unsaid => None,
-        Binds::Stated { kinds, labels } => Some(door::Binds {
+        Binds::Stated { kinds, labels } => Some(door::Gives {
             kinds: kinds.iter().map(|k| kind(*k)).collect(),
             acts: labels.iter().filter_map(|l| ids.get(l).cloned()).collect(),
         }),
-        Binds::Svrngs { handed } => {
-            let comes = if a.guest { Comes::Guest } else { Comes::Member };
-            let handed = handed.iter().map(|k| kind(*k)).collect();
-            Some(super::svrngs::binds(
-                &state(record, a.at),
-                &lend(lent),
-                comes,
-                &handed,
-            ))
-        }
+        Binds::Svrngs { handed } => Some(door::Gives {
+            kinds: handed.iter().map(|k| kind(*k)).collect(),
+            acts: BTreeSet::new(),
+        }),
     }
 }
 
-/// The command `a` as sent, the group's layer binding `binds`.
-pub fn sent(a: &Ask, binds: Option<door::Binds>) -> Sent {
+/// The command `a` as sent.
+pub fn sent(a: &Ask) -> Sent {
     Sent {
         person: key(&a.who),
         principal: principal(&a.who),
@@ -406,6 +406,6 @@ pub fn sent(a: &Ask, binds: Option<door::Binds>) -> Sent {
             unit: unit.clone(),
             value: *value,
         }),
-        binds: binds.map(|b| (GROUP.to_string(), b)).into_iter().collect(),
+        jobs: Vec::new(),
     }
 }

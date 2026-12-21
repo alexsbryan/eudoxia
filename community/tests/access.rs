@@ -1,0 +1,811 @@
+//! Who may do what with a lent thing, and who decides: the one walk the door and a page share, read on the printer
+//! a member lends a makerspace, a school's printer lent to a robotics club, and the two faults found in play.
+//!
+//! - A use is allowed only within a permission: the owner's offer, and in each group on the lend's path, what it lets in.
+//! - Each question is decided by one institution: a group decides its door and its turns, and any other question
+//!   about a member's lend only where the lend gives it or its owner said yes.
+//! - Every required authority must say yes; within one, any sufficient permission will do; none supplies another's.
+//! - A refusal names what is missing and who holds the decision.
+mod house;
+use canon_core::Act;
+use eudoxia as k;
+use eudoxia_community::group::{
+    self, Active, Amount, Asked, Command, Decision, Declared, GroupState, Job, Key, Limit, Offer,
+    Reason, Seat, Slice, Starts, Takes, ThingId, Use, Value, Who,
+    door::{
+        self, Answer, Comes, Gives, Holder, Kind, Lend, Missing, Offered, Part, Refused, Sent,
+        Stated, Unenforced, Using,
+    },
+};
+use house::{House, key};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+
+const SET: &str = "set_temperature";
+const STATUS: &str = "status";
+const COMMANDS: &str = "house.commands";
+
+fn principal(who: &str) -> k::Principal {
+    let seed: [u8; 32] = Sha256::digest(who.as_bytes()).into();
+    let key = ed25519_dalek::SigningKey::from_bytes(&seed).verifying_key();
+    k::Principal::new(key.to_bytes()).unwrap()
+}
+
+fn printer() -> ThingId {
+    ThingId("printer".into())
+}
+
+/// `who`'s `verb` on the printer, as a member, at `celsius` if any, alone in using it.
+fn sent(who: &str, verb: &str, celsius: Option<i64>, group: &str) -> Sent {
+    Sent {
+        person: key(who),
+        principal: principal(who),
+        comes: Comes::Member,
+        verb: verb.into(),
+        amount: celsius.map(|value| Stated {
+            name: "temperature".into(),
+            unit: "celsius".into(),
+            value,
+        }),
+        using: Using {
+            everyone: Some(1),
+            ours: [(group.to_string(), 1)].into(),
+        },
+        jobs: vec![],
+    }
+}
+
+/// What a page asks of the same use.
+fn asked(who: &str, verb: &str, celsius: Option<i64>, thing: ThingId) -> Use {
+    Use {
+        who: Who::Member(key(who)),
+        thing,
+        jobs: vec![],
+        op: Some(Asked {
+            op: verb.into(),
+            amount: celsius.map(|value| Amount {
+                value,
+                unit: "celsius".into(),
+            }),
+            key: celsius.map(|_| "temperature".into()),
+        }),
+    }
+}
+
+/// The kernel's verdict on the door's question.
+fn verdict(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> k::Decision {
+    let d = door::door(lend, states, sent, 10_000).unwrap();
+    k::inspect(&d.basis, &d.effect, &k::Evidence::default()).decision
+}
+
+fn group_state(s: GroupState) -> BTreeMap<String, GroupState> {
+    BTreeMap::from([("g1".to_string(), s)])
+}
+
+/// Sam's printer: `status`, and `set_temperature` up to 260 °C, lent to Makerspace (g1), giving it who may set the
+/// temperature (its jobs).
+fn sams_lend() -> Lend {
+    let ops = BTreeMap::from([
+        (STATUS.to_string(), Declared::NoAmount),
+        (
+            SET.to_string(),
+            Declared::Amount {
+                unit: "celsius".into(),
+                most: Some(260),
+            },
+        ),
+    ]);
+    Lend {
+        lender: key("sam"),
+        resource: printer().0,
+        offer: Offer {
+            thing: printer(),
+            at_once: None,
+            guests: false,
+            ops,
+        },
+        requires: BTreeSet::new(),
+        narrows: ["g1".to_string()].into(),
+        gives: [(
+            "g1".to_string(),
+            Gives {
+                kinds: [Kind::Job].into(),
+                acts: BTreeSet::new(),
+            },
+        )]
+        .into(),
+    }
+}
+
+/// Makerspace: Sam, Kim, Bo and Ana, deciding by most of them. At 1100 it agrees Operators, who may set the printer's
+/// temperature (Ana puts it, Bo and Kim say yes; Sam says nothing), and at 1200 seats Kim in it. The job's act and
+/// Kim's seat.
+fn makerspace() -> (House, String, String) {
+    let mut h = House::new(&["sam", "kim", "bo", "ana"]);
+    let job = Value::Job(Job {
+        thing: Some(printer()),
+        name: "operators".into(),
+        may: [SET.to_string()].into(),
+        starts: Starts::OnDecision,
+        takes: Takes::Held,
+    });
+    let job = h.propose(None, job, 1100, "ana");
+    h.yeses(&job, 1101, &["bo", "kim"]);
+    let seat = Value::Seat(Seat {
+        job: job.clone(),
+        member: key("kim"),
+    });
+    let seat = h.propose(None, seat, 1200, "ana");
+    h.yeses(&seat, 1201, &["bo", "kim"]);
+    (h, job, seat)
+}
+
+/// What a page says for the same request: let in, or refused and why.
+fn page(s: &GroupState, lend: &Lend, use_: &Use) -> Result<(), Reason> {
+    match group::check_lend(s, lend, "g1", use_) {
+        Decision::Permit { .. } => Ok(()),
+        Decision::Refused { reason, .. } | Decision::Unknown { reason } => Err(reason),
+    }
+}
+
+/// The printer table, row by row: what the door and the page answer, what permitted it, and who holds what is missing.
+#[test]
+fn the_printer_table() {
+    let (mut h, job, seat) = makerspace();
+    let lend = sams_lend();
+    let s = h.state(2000);
+    let states = group_state(s.clone());
+    let walk = |sent: &Sent, states: &BTreeMap<String, GroupState>| door::walk(&lend, states, sent);
+
+    // Kim sets 240: Sam's offer, Makerspace's Operators job and her seat in it.
+    let kim = sent("kim", SET, Some(240), "g1");
+    let w = walk(&kim, &states);
+    assert!(
+        matches!(
+            w.owner,
+            Answer::Yes {
+                most: Some(260),
+                ..
+            }
+        ),
+        "{w:?}"
+    );
+    let Answer::Yes { seats, .. } = &w.groups["g1"] else {
+        panic!("{w:?}")
+    };
+    assert_eq!(seats.len(), 1);
+    assert_eq!((&seats[0].job, &seats[0].seat), (&job, &seat));
+    assert!(w.missing.is_empty());
+    assert_eq!(verdict(&lend, &states, &kim), k::Decision::Permitted);
+    assert_eq!(
+        page(&s, &lend, &asked("kim", SET, Some(240), printer())),
+        Ok(())
+    );
+
+    // Kim sets 275: Sam's printer takes at most 260, and that is Sam's to change.
+    let hot = sent("kim", SET, Some(275), "g1");
+    let w = walk(&hot, &states);
+    let over = Missing {
+        refused: Refused::Offer {
+            part: Offered::Most,
+        },
+        holder: Holder::Owner { key: key("sam") },
+    };
+    assert_eq!(w.missing, vec![over]);
+    assert_eq!(verdict(&lend, &states, &hot), k::Decision::Refused);
+    assert_eq!(
+        page(&s, &lend, &asked("kim", SET, Some(275), printer())),
+        Err(Reason::OverOwner)
+    );
+
+    // Bo, a member but no operator, sets 240: Makerspace decides who operates it, in its main room.
+    let bo = sent("bo", SET, Some(240), "g1");
+    let w = walk(&bo, &states);
+    let unseated = Refused::Unseated {
+        jobs: [job.clone()].into(),
+        reason: Reason::NotAppointed,
+    };
+    let makerspace = Holder::Group {
+        group: "g1".into(),
+        room: None,
+    };
+    let missing = Missing {
+        refused: unseated,
+        holder: makerspace.clone(),
+    };
+    assert_eq!(w.missing, vec![missing]);
+    assert_eq!(verdict(&lend, &states, &bo), k::Decision::Refused);
+    assert_eq!(
+        page(&s, &lend, &asked("bo", SET, Some(240), printer())),
+        Err(Reason::NotAppointed)
+    );
+
+    // Bo reads the status: no job keeps it, so every member may.
+    let status = sent("bo", STATUS, None, "g1");
+    assert!(walk(&status, &states).missing.is_empty());
+    assert_eq!(verdict(&lend, &states, &status), k::Decision::Permitted);
+    assert_eq!(
+        page(&s, &lend, &asked("bo", STATUS, None, printer())),
+        Ok(())
+    );
+
+    // Makerspace removes Kim from Operators: her seat is taken back by its procedure, and she is refused.
+    let mut removed = h.acts.clone();
+    let gone = h.retract(&seat, 3000, "ana");
+    h.yeses(&gone, 3001, &["bo", "sam"]);
+    let s = h.state(4000);
+    let states = group_state(s.clone());
+    let w = walk(&kim, &states);
+    let withdrawn = Refused::Unseated {
+        jobs: [job.clone()].into(),
+        reason: Reason::Withdrawn,
+    };
+    assert_eq!(
+        w.groups["g1"],
+        Answer::No {
+            why: [withdrawn].into()
+        }
+    );
+    assert_eq!(verdict(&lend, &states, &kim), k::Decision::Refused);
+    assert_eq!(
+        page(&s, &lend, &asked("kim", SET, Some(240), printer())),
+        Err(Reason::Withdrawn)
+    );
+    std::mem::swap(&mut h.acts, &mut removed);
+
+    // Sam stops offering the temperature: every set is refused, and only Sam can change that.
+    let s = h.state(2000);
+    let states = group_state(s.clone());
+    let mut revoked = sams_lend();
+    revoked.offer.ops.remove(SET);
+    let w = door::walk(&revoked, &states, &kim);
+    let action = Missing {
+        refused: Refused::Offer {
+            part: Offered::Action,
+        },
+        holder: Holder::Owner { key: key("sam") },
+    };
+    assert_eq!(w.missing, vec![action]);
+    for who in ["kim", "bo", "ana"] {
+        let sent = sent(who, SET, Some(240), "g1");
+        assert_eq!(
+            verdict(&revoked, &states, &sent),
+            k::Decision::Refused,
+            "{who}"
+        );
+    }
+    assert_eq!(
+        page(&s, &revoked, &asked("kim", SET, Some(240), printer())),
+        Err(Reason::Malformed)
+    );
+
+    // Kim leaves Makerspace: who belongs is the carrier's, and her seat goes with her membership.
+    let left = left(&h, "kim", 3000).state(4000);
+    let states = group_state(left.clone());
+    let w = walk(&kim, &states);
+    let ended = Refused::Unseated {
+        jobs: [job].into(),
+        reason: Reason::Withdrawn,
+    };
+    assert_eq!(
+        w.groups["g1"],
+        Answer::No {
+            why: [ended].into()
+        }
+    );
+    assert_eq!(verdict(&lend, &states, &kim), k::Decision::Refused);
+    assert_eq!(
+        page(&left, &lend, &asked("kim", SET, Some(240), printer())),
+        Err(Reason::Withdrawn)
+    );
+}
+
+/// `h` with `who` no longer a member from `at`: the carrier's withdrawal of their place in the house.
+fn left(h: &House, who: &str, at: i64) -> Leaving {
+    let mut members = h.members();
+    let out = json!({"op":"withdraw","holder":format!("human:{}", key(who)),"scope":"house"});
+    members.push(Act::new(
+        serde_json::from_value(out).unwrap(),
+        at,
+        "house:g1",
+    ));
+    Leaving {
+        members,
+        acts: h.acts.clone(),
+    }
+}
+
+struct Leaving {
+    members: Vec<Act>,
+    acts: Vec<Act>,
+}
+
+impl Leaving {
+    fn state(&self, at: i64) -> GroupState {
+        group::fold_slice(
+            &Slice {
+                members: self.members.clone(),
+                acts: self.acts.clone(),
+                complete: true,
+                unsure: vec![],
+            },
+            at,
+        )
+    }
+}
+
+/// Taking back what a lend gives ends the group's power to decide, not what it decided: Sam's lend giving Makerspace
+/// nothing more, its Operators job stands as its decision, said and not enforced, and the question is Sam's again, whose
+/// lend lets every member set the temperature.
+#[test]
+fn taking_back_a_gift_ends_the_power_not_the_decision() {
+    let (h, job, seat) = makerspace();
+    let s = h.state(2000);
+    let states = group_state(s.clone());
+    let mut lend = sams_lend();
+    lend.gives.clear();
+    let w = door::walk(&lend, &states, &sent("bo", SET, Some(240), "g1"));
+    assert!(w.missing.is_empty(), "{w:?}");
+    let said: BTreeSet<(String, Part, Unenforced)> = (w.said.iter())
+        .map(|u| (u.act.clone(), u.part, u.why))
+        .collect();
+    let want = [
+        (job.clone(), Part::Job, Unenforced::NotGiven),
+        (seat, Part::Seat, Unenforced::NotGiven),
+    ]
+    .into();
+    assert_eq!(said, want);
+    // Sam's own yes to the job gives it back that one decision.
+    let mut h = h;
+    h.yes(&job, 2100, "sam");
+    let states = group_state(h.state(2200));
+    let w = door::walk(&lend, &states, &sent("bo", SET, Some(240), "g1"));
+    assert!(matches!(w.groups["g1"], Answer::No { .. }), "{w:?}");
+}
+
+/// Found in play: Ana lends her printer to the house; the house agrees "only Sam" (Bo puts it, Kim and Sam say yes) and
+/// a page refused Kim. It makes Ana's offer smaller for the house's own members, so without her yes it is said, never
+/// enforced, on the page as at the door; with her yes it binds on both. A check naming no lend reads as it always did.
+#[test]
+fn a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes() {
+    let mut h = House::new(&["ana", "sam", "kim", "bo"]);
+    let only = Value::Limit(Limit {
+        thing: Some(printer()),
+        members: Some([key("sam")].into()),
+        ..Limit::default()
+    });
+    let only = h.propose(None, only, 1100, "bo");
+    h.yeses(&only, 1101, &["kim", "sam"]);
+    let mut lend = sams_lend();
+    lend.lender = key("ana");
+    lend.gives.clear();
+    let s = h.state(2000);
+    let kim = asked("kim", STATUS, None, printer());
+    assert_eq!(page(&s, &lend, &kim), Ok(()));
+    let w = door::walk(
+        &lend,
+        &group_state(s.clone()),
+        &sent("kim", STATUS, None, "g1"),
+    );
+    assert!(w.missing.is_empty(), "{w:?}");
+    assert!(
+        w.said
+            .iter()
+            .any(|u| u.act == only && u.part == Part::Members)
+    );
+    // A check that names no lend: every setting in force binds, as before lends were stated.
+    assert!(matches!(
+        group::check(&s, &lend.offer, &kim),
+        Decision::Refused {
+            reason: Reason::Members,
+            ..
+        }
+    ));
+
+    h.yes(&only, 2100, "ana");
+    let s = h.state(2200);
+    assert_eq!(page(&s, &lend, &kim), Err(Reason::Members));
+    let states = group_state(s);
+    let w = door::walk(&lend, &states, &sent("kim", STATUS, None, "g1"));
+    let missing = Missing {
+        refused: Refused::Setting {
+            act: only,
+            part: Part::Members,
+        },
+        holder: Holder::Group {
+            group: "g1".into(),
+            room: None,
+        },
+    };
+    assert_eq!(w.missing, vec![missing]);
+    let sam = sent("sam", STATUS, None, "g1");
+    assert_eq!(verdict(&lend, &states, &sam), k::Decision::Permitted);
+}
+
+/// Found in play: on a thing that needs a job, the group's own most was dropped once the job let someone in (a limit
+/// of 500 let an ask at 800 through). The job and the group's most are both its decisions, met together.
+#[test]
+fn a_jobs_holder_is_held_to_the_groups_own_most() {
+    let (mut h, _, _) = makerspace();
+    let most = Value::Limit(Limit {
+        thing: Some(printer()),
+        most: [(
+            SET.to_string(),
+            Amount {
+                value: 200,
+                unit: "celsius".into(),
+            },
+        )]
+        .into(),
+        ..Limit::default()
+    });
+    let most = h.propose(None, most, 1300, "ana");
+    h.yeses(&most, 1301, &["bo", "kim"]);
+    let lend = sams_lend();
+    let s = h.state(2000);
+    let states = group_state(s.clone());
+    let hot = sent("kim", SET, Some(240), "g1");
+    let w = door::walk(&lend, &states, &hot);
+    let refused = Refused::Setting {
+        act: most.clone(),
+        part: Part::Most,
+    };
+    assert_eq!(
+        w.groups["g1"],
+        Answer::No {
+            why: [refused].into()
+        }
+    );
+    assert_eq!(verdict(&lend, &states, &hot), k::Decision::Refused);
+    assert_eq!(
+        page(&s, &lend, &asked("kim", SET, Some(240), printer())),
+        Err(Reason::OverGroup)
+    );
+    let ok = sent("kim", SET, Some(180), "g1");
+    let w = door::walk(&lend, &states, &ok);
+    assert!(
+        matches!(&w.groups["g1"], Answer::Yes { most: Some(200), seats, limits, .. } if seats.len() == 1 && *limits == vec![most.clone()]),
+        "{w:?}"
+    );
+    assert_eq!(verdict(&lend, &states, &ok), k::Decision::Permitted);
+    // Bo holds no seat: the most doesn't let him in either.
+    let bo = sent("bo", SET, Some(180), "g1");
+    assert_eq!(verdict(&lend, &states, &bo), k::Decision::Refused);
+}
+
+/// The group's door and turns bind on any member's lend; at once for its own members only where the lend gives it.
+#[test]
+fn a_group_decides_its_door_and_turns_and_a_shrink_only_where_given() {
+    let mut h = House::new(&["ana", "sam", "kim", "bo"]);
+    let limit = Value::Limit(Limit {
+        thing: Some(printer()),
+        at_once: std::num::NonZeroU16::new(1),
+        no_guests: true,
+        ..Limit::default()
+    });
+    let limit = h.propose(None, limit, 1100, "bo");
+    h.yeses(&limit, 1101, &["kim", "sam"]);
+    let mut lend = sams_lend();
+    lend.lender = key("ana");
+    lend.offer.guests = true;
+    lend.gives.clear();
+    let states = group_state(h.state(2000));
+    // Two of the house's own people at once: the house's count is said, not enforced.
+    let mut two = sent("kim", STATUS, None, "g1");
+    two.using.ours.insert("g1".into(), 2);
+    let w = door::walk(&lend, &states, &two);
+    assert!(w.missing.is_empty(), "{w:?}");
+    assert!(w.said.iter().any(|u| u.part == Part::AtOnce));
+    // A guest: the house's door binds.
+    let guest = Sent {
+        comes: Comes::Guest,
+        ..two.clone()
+    };
+    let w = door::walk(&lend, &states, &guest);
+    let why: BTreeSet<Refused> = (w.missing.iter()).map(|m| m.refused.clone()).collect();
+    let door = |part| Refused::Setting {
+        act: limit.clone(),
+        part,
+    };
+    assert_eq!(why, [door(Part::NoGuests), door(Part::AtOnce)].into());
+    // Given at once: it binds on members too.
+    lend.gives.insert(
+        "g1".into(),
+        Gives {
+            kinds: [Kind::AtOnce].into(),
+            acts: BTreeSet::new(),
+        },
+    );
+    let w = door::walk(&lend, &states, &two);
+    assert_eq!(w.missing.len(), 1, "{w:?}");
+}
+
+/// The robotics club: a school lends its printer; printing needs the school's yes (a teacher's, in its commands room)
+/// and the club's (by most of it). Projects are a command's key: the arm is project 7, the gripper 8.
+mod robotics {
+    use super::*;
+
+    pub const ARM: i64 = 7;
+    pub const GRIPPER: i64 = 8;
+
+    pub fn lend() -> Lend {
+        let ops = BTreeMap::from([(
+            "print".to_string(),
+            Declared::Amount {
+                unit: "project".into(),
+                most: None,
+            },
+        )]);
+        Lend {
+            lender: key("school"),
+            resource: "printer".into(),
+            offer: Offer {
+                thing: printer(),
+                at_once: None,
+                guests: false,
+                ops,
+            },
+            requires: ["school".to_string(), "club".to_string()].into(),
+            narrows: BTreeSet::new(),
+            gives: BTreeMap::new(),
+        }
+    }
+
+    pub fn approval(project: i64) -> Value {
+        Value::Command(Command {
+            key: Some(Key {
+                max: project,
+                min: project,
+                name: "project".into(),
+                unit: "project".into(),
+            }),
+            lender: key("school"),
+            names: vec![],
+            people: [key("kim")].into(),
+            resource: "printer".into(),
+            v: 1,
+            verb: "print".into(),
+        })
+    }
+
+    /// The school's lend's approval of `project` put to `h`'s commands room at `at`.
+    pub fn put(h: &mut House, project: i64, at: i64) -> String {
+        let id = h.propose(Some(COMMANDS), approval(project), at, "school");
+        h.place(&id, COMMANDS, at, "school");
+        id
+    }
+
+    /// The school: its lending account and Tess, a teacher, whose yes alone decides its commands room.
+    pub fn school() -> House {
+        let mut h = House::new(&["school", "tess"]);
+        h.adopt(
+            COMMANDS,
+            json!({"rule":"joint","holders":[format!("human:{}", key("tess"))]}),
+            1100,
+            "school",
+        );
+        h
+    }
+
+    /// The club: the school's lending account and five students, deciding its commands by most of them.
+    pub fn club() -> House {
+        let mut h = House::new(&["school", "kim", "ana", "bo", "cy", "dee"]);
+        h.adopt(COMMANDS, json!({"rule":"majority"}), 1100, "school");
+        h
+    }
+
+    pub fn kims(project: i64) -> Sent {
+        Sent {
+            person: key("kim"),
+            principal: principal("kim"),
+            comes: Comes::Member,
+            verb: "print".into(),
+            amount: Some(Stated {
+                name: "project".into(),
+                unit: "project".into(),
+                value: project,
+            }),
+            using: Using::default(),
+            jobs: vec![],
+        }
+    }
+
+    pub fn states(school: &House, club: &House, at: i64) -> BTreeMap<String, GroupState> {
+        BTreeMap::from([
+            ("school".to_string(), school.state(at)),
+            ("club".to_string(), club.state(at)),
+        ])
+    }
+
+    pub fn commands(group: &str) -> Holder {
+        Holder::Group {
+            group: group.into(),
+            room: Some(COMMANDS.into()),
+        }
+    }
+}
+
+/// Both must agree: Tess's yes and the club's carry Kim's arm; either alone does not, and what is missing names the one
+/// that hasn't.
+#[test]
+fn the_school_and_the_club_must_both_agree() {
+    use robotics::*;
+    let (mut school, mut club) = (robotics::school(), robotics::club());
+    let s = put(&mut school, ARM, 2000);
+    let c = put(&mut club, ARM, 2000);
+    club.yeses(&c, 2001, &["kim", "ana", "bo"]);
+    club.answer(&c, false, 2002, "cy");
+    club.answer(&c, false, 2003, "dee");
+    // The club has said yes, the school not yet.
+    let w = door::walk(&lend(), &states(&school, &club, 3000), &kims(ARM));
+    let missing = Missing {
+        refused: Refused::Unapproved,
+        holder: commands("school"),
+    };
+    assert_eq!(w.missing, vec![missing]);
+    assert!(matches!(&w.groups["club"], Answer::Yes { by, .. } if *by == vec![c.clone()]));
+    assert_eq!(
+        verdict(&lend(), &states(&school, &club, 3000), &kims(ARM)),
+        k::Decision::Refused
+    );
+    school.yes(&s, 3100, "tess");
+    let both = states(&school, &club, 4000);
+    assert_eq!(verdict(&lend(), &both, &kims(ARM)), k::Decision::Permitted);
+}
+
+/// Even a unanimous club can't override the school's no.
+#[test]
+fn a_unanimous_club_cannot_override_the_schools_refusal() {
+    use robotics::*;
+    let (mut school, mut club) = (robotics::school(), robotics::club());
+    let s = put(&mut school, ARM, 2000);
+    school.answer(&s, false, 2001, "tess");
+    let c = put(&mut club, ARM, 2000);
+    club.yeses(&c, 2001, &["kim", "ana", "bo", "cy", "dee"]);
+    let all = states(&school, &club, 3000);
+    let w = door::walk(&lend(), &all, &kims(ARM));
+    assert!(matches!(w.groups["club"], Answer::Yes { .. }));
+    let missing = Missing {
+        refused: Refused::Unapproved,
+        holder: commands("school"),
+    };
+    assert_eq!(w.missing, vec![missing]);
+    assert_eq!(verdict(&lend(), &all, &kims(ARM)), k::Decision::Refused);
+}
+
+/// The teacher can't turn a losing club vote into a win: her yes, written into the club's record, is no club member's.
+#[test]
+fn a_teacher_cannot_turn_a_losing_club_vote_into_a_win() {
+    use robotics::*;
+    let (mut school, mut club) = (robotics::school(), robotics::club());
+    let s = put(&mut school, ARM, 2000);
+    school.yes(&s, 2001, "tess");
+    let c = put(&mut club, ARM, 2000);
+    club.yeses(&c, 2001, &["kim", "ana"]);
+    for no in ["bo", "cy", "dee"] {
+        club.answer(&c, false, 2002, no);
+    }
+    club.yes(&c, 2003, "tess");
+    let all = states(&school, &club, 3000);
+    let w = door::walk(&lend(), &all, &kims(ARM));
+    assert!(matches!(w.groups["school"], Answer::Yes { .. }));
+    let missing = Missing {
+        refused: Refused::Unapproved,
+        holder: commands("club"),
+    };
+    assert_eq!(w.missing, vec![missing]);
+    assert_eq!(verdict(&lend(), &all, &kims(ARM)), k::Decision::Refused);
+}
+
+/// An approval for another project can't fill the gap: the club approved the gripper, the school the arm.
+#[test]
+fn an_approval_for_another_project_does_not_fill_the_gap() {
+    use robotics::*;
+    let (mut school, mut club) = (robotics::school(), robotics::club());
+    let s = put(&mut school, ARM, 2000);
+    school.yes(&s, 2001, "tess");
+    let c = put(&mut club, GRIPPER, 2000);
+    club.yeses(&c, 2001, &["kim", "ana", "bo"]);
+    let all = states(&school, &club, 3000);
+    assert_eq!(verdict(&lend(), &all, &kims(ARM)), k::Decision::Refused);
+    let w = door::walk(&lend(), &all, &kims(ARM));
+    let missing = Missing {
+        refused: Refused::Unapproved,
+        holder: commands("club"),
+    };
+    assert_eq!(w.missing, vec![missing]);
+    // And the gripper has the club's yes but not the school's.
+    let w = door::walk(&lend(), &all, &kims(GRIPPER));
+    let missing = Missing {
+        refused: Refused::Unapproved,
+        holder: commands("school"),
+    };
+    assert_eq!(w.missing, vec![missing]);
+}
+
+/// The club changes how it decides: by its own rule its commands room is now Dee's yes, an elected safety officer's. The
+/// school's question is the same lend, the school's record the same bytes; Dee's yes alone now carries the club's
+/// answer, and with the school's yes Kim prints. Change the club's answer alone and permission changes.
+#[test]
+fn the_club_changes_how_it_decides_and_the_schools_question_is_unchanged() {
+    use robotics::*;
+    let (mut school, mut club) = (robotics::school(), robotics::club());
+    let s = put(&mut school, ARM, 2000);
+    school.yes(&s, 2001, "tess");
+    club.adopt(
+        COMMANDS,
+        json!({"rule":"joint","holders":[format!("human:{}", key("dee"))]}),
+        2100,
+        "kim",
+    );
+    let c = put(&mut club, ARM, 2300);
+    // Most of the club says yes, but the room is Dee's now.
+    club.yeses(&c, 2301, &["kim", "ana", "bo"]);
+    let before = states(&school, &club, 2400);
+    assert_eq!(verdict(&lend(), &before, &kims(ARM)), k::Decision::Refused);
+    club.yes(&c, 2500, "dee");
+    let after = states(&school, &club, 2600);
+    assert_eq!(after["school"].evidence, before["school"].evidence);
+    assert_eq!(verdict(&lend(), &after, &kims(ARM)), k::Decision::Permitted);
+    // Dee withdraws the approval by the room's procedure: the school still says yes, and Kim is refused.
+    let gone = club.retract(&c, 2700, "dee");
+    club.place(&gone, COMMANDS, 2700, "dee");
+    let withdrawn = states(&school, &club, 2800);
+    assert_eq!(withdrawn["school"].evidence, before["school"].evidence);
+    assert_eq!(
+        verdict(&lend(), &withdrawn, &kims(ARM)),
+        k::Decision::Refused
+    );
+}
+
+/// On a page, an amount whose key it doesn't name covers no keyed approval: absence is never a yes.
+#[test]
+fn a_keyed_approval_covers_only_the_key_it_names() {
+    use robotics::*;
+    let mut school = robotics::school();
+    let s = put(&mut school, ARM, 2000);
+    school.yes(&s, 2001, "tess");
+    let at = 3000;
+    let state = school.state(at);
+    let lend = lend();
+    let mut use_ = Use {
+        who: Who::Member(key("kim")),
+        thing: printer(),
+        jobs: Vec::<Active>::new(),
+        op: Some(Asked {
+            op: "print".into(),
+            amount: Some(Amount {
+                value: ARM,
+                unit: "project".into(),
+            }),
+            key: Some("project".into()),
+        }),
+    };
+    assert!(matches!(
+        group::check_lend(&state, &lend, "school", &use_),
+        Decision::Permit { .. }
+    ));
+    use_.op.as_mut().unwrap().key = None;
+    assert_eq!(
+        group::check_lend(&state, &lend, "school", &use_),
+        Decision::Refused {
+            reason: Reason::Unapproved,
+            instead: None
+        }
+    );
+}
+
+/// The one walk is what a page calls over JSON, and what it gets back is plain data.
+#[test]
+fn the_walk_is_plain_data_over_json() {
+    let (h, _, _) = makerspace();
+    let states = group_state(h.state(2000));
+    let sent = sent("bo", SET, Some(240), "g1");
+    let call = json!({"walk": {"lend": sams_lend(), "states": states, "sent": sent}});
+    let out: serde_json::Value =
+        serde_json::from_str(&group::group_json(&call.to_string())).unwrap();
+    let back: door::Walk = serde_json::from_value(out["ok"].clone()).unwrap();
+    assert_eq!(back, door::walk(&sams_lend(), &states, &sent));
+    assert_eq!(out["ok"]["missing"][0]["holder"]["holder"], "group");
+}

@@ -24,20 +24,17 @@
 //! - a guest uses a thing only where its lender welcomes guests and no group on its path agreed none;
 //! - at most so many at once: the lender's counts everyone using it, a group's its own people, each with this use;
 //!   a count the door did not say can't be judged, never taken as none;
-//! - a group's limit binds only as the door is told: each part of the kinds it names, every part of the limits it
-//!   names; a limit that can't be read has no kind, so it binds wherever any kind does. Told nothing, the group's
-//!   say can't be judged;
+//! - a group decides its door and its turns always: no guests, how many at once when a guest asks, the most one asking
+//!   may ask. What makes the lender's offer smaller for the group's own members (at once for members, only these
+//!   members) binds only where the lend gives the group that kind or that limit, or on the lender's yes to it, tied to
+//!   their own key: they put it, or their latest answer to it, given after it was put and by the moment asked and not
+//!   taken back, is yes. Anyone else's yes is not theirs. A limit that can't be read has no kind, so it binds always;
 //! - a limit put in a scope outside the house (not the house or under it) is never put to the group and binds
 //!   nothing, though canon may agree it under the house's rule; so one on the lent thing is always said, where it
 //!   is read as anyone's: tied to its writer's key, or naming someone who belongs when it is written;
 //! - a key act whose signature a carrier dropped counts for nothing and changes nothing;
 //! - a group that keeps a use out says what did: no approval covering it where one is needed, and each part of each
 //!   limit it binds that keeps it out, judged alone; in any reading, where every reading keeps it out;
-//! - svrngs's choice, one way of telling it: a group's door and turns bind always (no guests; how many at once,
-//!   when a guest asks; the most one asking may ask). What makes the lender's offer smaller for the group's own
-//!   members (at once for members, only these members) binds only on the lender's yes: that kind handed to the group
-//!   on the lend's row, or their own yes to that limit, tied to their own key: they put it, or their latest answer to
-//!   it, given after it was put and by the moment asked and not taken back, is yes. Anyone else's yes is not theirs.
 use super::story::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -409,7 +406,7 @@ impl<'h> Reading<'h> {
     }
 }
 
-/// What the group's layer binds on `ask`: each kind, and each limit by label; none where the door was told nothing.
+/// What the group's layer binds on `ask`: each kind, and each limit by label.
 pub type Bound = (BTreeSet<Kind>, BTreeSet<String>);
 
 /// Whether `lender` said yes to `label` by `at`, in their own name: they put it, or their latest answer to it, given
@@ -463,33 +460,39 @@ fn lenders_yes(h: &History, lender: &str, label: &str, at: i64) -> bool {
     latest.is_some_and(|(_, yes)| yes)
 }
 
-/// What the door is told the group's layer binds on `ask` in `h`: as stated, or svrngs's choice read from `h`.
-pub fn bound(h: &History, lent: &Lent, ask: &Ask) -> Option<Bound> {
-    match &ask.binds {
-        Binds::Unsaid => None,
-        Binds::Stated { kinds, labels } => Some((kinds.clone(), labels.clone())),
-        Binds::Svrngs { handed } => {
-            let mut kinds: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
-            if ask.guest {
-                kinds.insert(Kind::AtOnce);
-            }
-            kinds.extend(handed);
-            let labels = (h.events.iter())
-                .filter(|e| {
-                    matches!(
-                        e,
-                        Event::Propose {
-                            term: Term::Limit { .. } | Term::Unreadable { .. },
-                            ..
-                        } | Event::Replace { .. }
-                    )
-                })
-                .map(|e| e.label().to_string())
-                .filter(|l| lenders_yes(h, &lent.lender, l, ask.at))
-                .collect();
-            Some((kinds, labels))
-        }
+/// What binds on `ask` in `h`: the group's door and turns, what the lend gives it, and each limit the lender said yes to.
+pub fn bound(h: &History, lent: &Lent, ask: &Ask) -> Bound {
+    let mut kinds: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
+    if ask.guest {
+        kinds.insert(Kind::AtOnce);
     }
+    let mut labels: BTreeSet<String> = BTreeSet::new();
+    match &ask.binds {
+        Binds::Unsaid => {}
+        Binds::Stated {
+            kinds: k,
+            labels: l,
+        } => {
+            kinds.extend(k);
+            labels.extend(l.iter().cloned());
+        }
+        Binds::Svrngs { handed } => kinds.extend(handed),
+    }
+    labels.extend(
+        (h.events.iter())
+            .filter(|e| {
+                matches!(
+                    e,
+                    Event::Propose {
+                        term: Term::Limit { .. } | Term::Unreadable { .. },
+                        ..
+                    } | Event::Replace { .. }
+                )
+            })
+            .map(|e| e.label().to_string())
+            .filter(|l| lenders_yes(h, &lent.lender, l, ask.at)),
+    );
+    (kinds, labels)
 }
 
 /// Every set of the unbound events to set aside: each read counted and set aside.
@@ -630,8 +633,7 @@ fn group_once(
     (verdict, why)
 }
 
-/// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown, as it is where the door
-/// was told nothing of what its layer binds.
+/// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown.
 pub fn group(h: &History, lent: &Lent, ask: &Ask, required: bool) -> Verdict {
     judged(h, lent, ask, required).0
 }
@@ -642,9 +644,7 @@ pub fn why(h: &History, lent: &Lent, ask: &Ask, required: bool) -> BTreeSet<Why>
 }
 
 fn judged(h: &History, lent: &Lent, ask: &Ask, required: bool) -> (Verdict, BTreeSet<Why>) {
-    let Some(bound) = bound(h, lent, ask) else {
-        return (Verdict::Unknown, BTreeSet::new());
-    };
+    let bound = bound(h, lent, ask);
     let each: Vec<(Verdict, BTreeSet<Why>)> = (asides(h).iter())
         .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required, &bound))
         .collect();
@@ -656,7 +656,7 @@ fn judged(h: &History, lent: &Lent, ask: &Ask, required: bool) -> (Verdict, BTre
 }
 
 /// Each part of a limit in force on the lent thing, in any reading, that the group's layer doesn't bind on `ask`, by
-/// label: a part's kind, or none for a limit that can't be read. Told nothing, nothing is said.
+/// label: a part's kind, or none for a limit that can't be read.
 /// A part the door leaves unbound: a limit's part (none for one that can't be read), or a whole limit put outside.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Loose {
@@ -665,9 +665,7 @@ pub enum Loose {
 }
 
 pub fn unbound(h: &History, lent: &Lent, ask: &Ask) -> BTreeSet<(String, Loose)> {
-    let Some((kinds, labels)) = bound(h, lent, ask) else {
-        return BTreeSet::new();
-    };
+    let (kinds, labels) = bound(h, lent, ask);
     let reaches = |thing: &Option<String>| thing.as_ref().is_none_or(|t| *t == lent.resource);
     let mut out = BTreeSet::new();
     for aside in asides(h) {

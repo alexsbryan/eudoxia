@@ -448,9 +448,11 @@ cases += [(f"group: the model holds a proposer a yes whatever they say after ({h
           for how, test in [("by hand", "each_person_counts_once_by_their_latest_word"), ("swept", swept)]]
 # Whose yes could carry what waits: anyone whose latest word isn't yes, so who said no, the proposer after their own.
 turned = "whose_yes_could_carry_it_names_who_said_no_and_their_turn_carries_it"
-cases += [(f"group: {label}", fold, "Some((_, yes)) => !yes,", replacement, "group", turned) for label, replacement in [
+cases += [(f"group: {label}", fold, "Some(pull) => *pull != canon_core::Pull::Toward,", replacement, "group", turned)
+          for label, replacement in [
     ("whose yes could carry it leaves out who said no", "Some(_) => false,"),
-    ("whose yes could carry it leaves out the proposer after their own no", "Some((_, yes)) => !yes && Some(**a) != writer,"),
+    ("whose yes could carry it leaves out the proposer after their own no",
+     "Some(pull) => *pull != canon_core::Pull::Toward && Some(**a) != writer,"),
 ]]
 # Who a waiting proposal waits on, and whose yes could carry it, are of the vote canon counts now: under a rule that
 # asks twice, the second counts only answers after its opening, from the house then, the proposer's act no yes there.
@@ -553,6 +555,12 @@ cases += [(label, walk, needle, replacement, "access", "who_decides_each_part_of
     ("guests at once said as members'", "comes.unwrap_or(Comes::Member)", "Comes::Member"),
     ("a required group's approvals said in its main room", "Some(Because::Required), Some(COMMANDS)));",
      "Some(Because::Required), None));"),
+]]
+cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_refusal_names_only_the_nos_that_stood_when_it_was_made") for label, needle, replacement in [
+    ("a no after the refusal named in it", "let stood = last_words(id, acts, *at);",
+     "let stood = last_words(id, acts, i64::MAX);"),
+    ("a refusal names a first word since changed", ".is_none_or(|(t, _)| *t <= a.ts_unix)\n",
+     ".is_none()\n"),
 ]]
 cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
            ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),

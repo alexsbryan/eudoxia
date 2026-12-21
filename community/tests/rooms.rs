@@ -255,3 +255,31 @@ fn a_room_the_house_turns_down_is_said_with_why() {
     h.grant(ROOM, "bo", 2000, "ana");
     assert_eq!(h.state(3000).views[0].rooms, vec![]);
 }
+
+/// A refusal names the nos that stood when it was refused, never one said after: the decision stands as it was made.
+/// Bo, Kim (her yes taken back) and Mo say no and most of five can no longer agree; Sam's no later changes nothing it says, for
+/// a setting put to the house and for a room's grant alike.
+#[test]
+fn a_refusal_names_only_the_nos_that_stood_when_it_was_made() {
+    let mut h = House::new(&["ana", "bo", "kim", "mo", "sam"]);
+    h.adopt(ROOM, json!({"rule":"standing"}), 1500, "ana");
+    let put = h.propose(None, no_guests(), 2000, "ana");
+    let grant = h.grant(ROOM, "bo", 2000, "ana");
+    for id in [&put, &grant] {
+        // Kim's yes first, then her no: her last word stood.
+        h.answer(id, true, 2000, "kim");
+        for who in ["bo", "kim", "mo"] {
+            h.answer(id, false, 2001, who);
+        }
+        h.answer(id, false, 2500, "sam");
+    }
+    let s = h.state(3000);
+    let stood = Refusal {
+        why: Turned::CantCarry,
+        by: vec![key("bo"), key("kim"), key("mo")],
+        at: 2001,
+    };
+    assert_eq!(proposal(&s, &put).refused, Some(stood.clone()));
+    let turned = s.views[0].rooms.iter().find(|r| r.act == grant).unwrap();
+    assert_eq!(turned.refused, Some(stood));
+}

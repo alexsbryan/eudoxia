@@ -2162,23 +2162,32 @@ fn unswayed<'a>(
     id: &ActId,
     acts: &[&Act],
 ) -> Vec<&'a str> {
-    // Each person's latest word, as canon's tally reads them in time order.
-    let mut latest: BTreeMap<&str, (i64, bool)> = BTreeMap::new();
-    for a in acts {
-        let ActKind::Position { about, pull, .. } = &a.kind else {
-            continue;
-        };
-        let at = a.ts_unix;
-        if about == id.as_str() && latest.get(a.actor.as_str()).is_none_or(|(t, _)| *t <= at) {
-            latest.insert(a.actor.as_str(), (at, *pull == canon_core::Pull::Toward));
-        }
-    }
+    let latest = last_words(id, acts, i64::MAX);
     let open = |a: &&&str| match latest.get(**a) {
-        Some((_, yes)) => !yes,
+        Some(pull) => *pull != canon_core::Pull::Toward,
         None => Some(**a) != writer,
     };
     let people = electorate.iter().filter(|a| key(a).is_some());
     people.filter(open).copied().collect()
+}
+
+/// Each person's last word on `id` at or before `by`, as canon's tally reads them in time order.
+fn last_words<'a>(id: &ActId, acts: &[&'a Act], by: i64) -> BTreeMap<&'a str, canon_core::Pull> {
+    let mut latest: BTreeMap<&str, (i64, canon_core::Pull)> = BTreeMap::new();
+    for a in acts.iter().filter(|a| a.ts_unix <= by) {
+        if let ActKind::Position { about, pull, .. } = &a.kind
+            && about == id.as_str()
+            && latest
+                .get(a.actor.as_str())
+                .is_none_or(|(t, _)| *t <= a.ts_unix)
+        {
+            latest.insert(a.actor.as_str(), (a.ts_unix, *pull));
+        }
+    }
+    latest
+        .into_iter()
+        .map(|(who, (_, pull))| (who, pull))
+        .collect()
 }
 
 fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
@@ -2200,21 +2209,13 @@ fn refusal(
             at: *at,
         };
     }
-    let against = |a: &&&Act| match &a.kind {
-        ActKind::Position { about, pull, .. } => {
-            about == id.as_str()
-                && *pull == canon_core::Pull::Against
-                && electorate.contains(a.actor.as_str())
-        }
-        _ => false,
+    // Each decider's last word by the refusal: a no said after never rewrites who refused it.
+    let stood = last_words(id, acts, *at);
+    let no = |(actor, pull): (&&str, &canon_core::Pull)| {
+        (*pull == canon_core::Pull::Against && electorate.contains(actor)).then(|| key(actor))
     };
-    let mut by: Vec<String> = acts
-        .iter()
-        .filter(against)
-        .filter_map(|a| key(&a.actor))
-        .collect();
+    let mut by: Vec<String> = stood.iter().filter_map(no).flatten().collect();
     by.sort();
-    by.dedup();
     Refusal {
         why: if electorate.is_empty() {
             Turned::NobodyDecides

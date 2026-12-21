@@ -233,7 +233,8 @@ the owner's offer, each group's door and turns, each kind and act the lend
 gives, the rest the owner's, and a required group's approvals in its commands
 room. A group hands questions it decides itself (its door and turns, or what
 the lend gives it) about a thing to one of its rooms by its own procedure
-(`Value::Delegates`, put above that room): while it holds, a setting of those
+(`Value::Delegates`, put above that room; the room is canon's `Scope`, and above
+and inside are canon's `Scope::over` and `covers`): while it holds, a setting of those
 kinds binds only from that room or one inside it (`Because::Delegated`), and
 any other is said, never enforced (`Unenforced::OtherRoom`), as is a setting
 of another kind put in that room; who decides names the room. Taken back, the

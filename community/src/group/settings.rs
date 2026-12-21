@@ -81,7 +81,8 @@ pub enum Value {
 pub struct Delegates {
     pub thing: ThingId,
     pub kinds: BTreeSet<super::walk::Kind>,
-    pub room: String,
+    /// The room, as canon names one: a name canon refuses makes the setting unreadable, never a room.
+    pub room: canon_core::Scope,
 }
 
 /// A step on one member (by first key), for a breach of one adopted rule (`cites`, by act id), on one thing. Its

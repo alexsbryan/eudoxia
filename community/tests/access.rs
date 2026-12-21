@@ -1090,7 +1090,7 @@ fn delegate(h: &mut House, kinds: &[Kind], at: i64) -> String {
     let d = Value::Delegates(Delegates {
         thing: printer(),
         kinds: kinds.iter().copied().collect(),
-        room: LAB.into(),
+        room: canon_core::Scope::new(LAB).unwrap(),
     });
     let d = h.propose(None, d, at, "ana");
     h.yeses(&d, at + 1, &["bo", "sam"]);
@@ -1189,7 +1189,7 @@ fn a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house() {
     let itself = Value::Delegates(Delegates {
         thing: printer(),
         kinds: [Kind::NoGuests].into(),
-        room: LAB.into(),
+        room: canon_core::Scope::new(LAB).unwrap(),
     });
     let itself = h.propose(Some(LAB), itself, 1550, "kim");
     let closed = Value::Limit(Limit {
@@ -1309,4 +1309,41 @@ fn the_house_cannot_hand_the_lab_what_the_lend_never_gave_it() {
         })
         .unwrap();
     assert_eq!(members.holder, Holder::Owner { key: key("sam") });
+}
+
+/// A handing names its room as canon names one: a room canon can't name is no room, so the handing can't be followed
+/// and hands nothing. The Lab's most stays the house's turns, as with no handing at all.
+#[test]
+fn a_handing_to_a_room_canon_cannot_name_hands_nothing() {
+    let (mut h, _) = department();
+    let d = group::Setting {
+        scope: None,
+        value: Value::Delegates(Delegates {
+            thing: printer(),
+            kinds: [Kind::Most].into(),
+            room: canon_core::Scope::new(LAB).unwrap(),
+        }),
+    };
+    let text = d
+        .text()
+        .replace(r#""room":"house.lab""#, r#""room":"house..lab""#);
+    assert_ne!(text, d.text(), "the room is renamed");
+    let d = h.put(json!({"op":"assert","text":text}), 1500, "ana");
+    h.yeses(&d, 1501, &["bo", "sam"]);
+    let lab = hottest(&mut h, Some(LAB), 200, 1600);
+    let s = h.state(2000);
+    let p = s.proposals.iter().find(|p| p.act == d).unwrap();
+    assert_eq!(p.state, group::State::Unfollowable);
+    let states = group_state(s);
+    let w = door::walk(&sams_lend(), &states, &sent("kim", SET, Some(220), "g1"));
+    assert!(said_of(&w).is_empty(), "{:?}", said_of(&w));
+    let over = Refused::Setting {
+        act: lab,
+        part: Part::Most,
+    };
+    assert!(
+        w.missing.iter().any(|m| m.refused == over),
+        "{:?}",
+        w.missing
+    );
 }

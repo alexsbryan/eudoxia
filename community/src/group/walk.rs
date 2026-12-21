@@ -26,6 +26,7 @@ use alloc::{
     vec,
     vec::Vec,
 };
+use canon_core::Scope;
 use serde::{Deserialize, Serialize};
 
 /// Each kind of question about a lend a group's setting can decide, as the walk tells them apart.
@@ -357,8 +358,8 @@ pub(crate) enum Given {
 /// each setting's room (none: the main one) and the moment it was agreed.
 #[derive(Default)]
 pub(crate) struct Handed {
-    rooms: Vec<(Kind, String, i64, Option<i64>)>,
-    placed: BTreeMap<String, (Option<String>, i64)>,
+    rooms: Vec<(Kind, Scope, i64, Option<i64>)>,
+    placed: BTreeMap<String, (Option<Scope>, i64)>,
 }
 
 impl Handed {
@@ -369,11 +370,12 @@ impl Handed {
             let (Some(s), Some(since)) = (&p.setting, p.since) else {
                 continue;
             };
-            out.placed.insert(p.act.clone(), (s.scope.clone(), since));
+            let placed = s.scope.as_deref().and_then(Scope::new);
+            out.placed.insert(p.act.clone(), (placed.clone(), since));
             let Value::Delegates(d) = &s.value else {
                 continue;
             };
-            if d.thing.0 != thing || !above(s.scope.as_deref(), &d.room) {
+            if d.thing.0 != thing || !above(placed.as_ref(), &d.room) {
                 continue;
             }
             let ends = (state.proposals.iter())
@@ -387,16 +389,16 @@ impl Handed {
         out
     }
     /// The room `kind` was handed to at `t`, if any.
-    fn at(&self, kind: Kind, t: i64) -> Option<&str> {
-        let holds = |(k, _, from, to): &&(Kind, String, i64, Option<i64>)| {
+    fn at(&self, kind: Kind, t: i64) -> Option<&Scope> {
+        let holds = |(k, _, from, to): &&(Kind, Scope, i64, Option<i64>)| {
             *k == kind && *from <= t && to.is_none_or(|e| t < e)
         };
-        self.rooms.iter().find(holds).map(|(_, r, ..)| r.as_str())
+        self.rooms.iter().find(holds).map(|(_, r, ..)| r)
     }
     /// Whether `act`'s part of kind `kind` binds as its room's (some), is another room's question (none), or neither.
     fn binds(&self, act: &str, kind: Kind) -> Option<bool> {
         let (room, since) = self.placed.get(act)?;
-        let inside = |r: &str| room.as_deref().is_some_and(|x| within(r, x));
+        let inside = |r: &Scope| room.as_ref().is_some_and(|x| r.covers(x));
         match self.at(kind, *since) {
             Some(r) => Some(inside(r)),
             None if self.rooms.iter().any(|(_, r, ..)| inside(r)) => Some(false),
@@ -405,18 +407,10 @@ impl Handed {
     }
 }
 
-/// Whether a handing put in `placed` (none: the main room) is the group's, from above the room it hands to: never the
-/// room's own, or one inside it.
-fn above(placed: Option<&str>, room: &str) -> bool {
-    placed.is_none_or(|r| r != room && within(r, room))
-}
-
-/// Whether room `inner` is `outer` or inside it.
-fn within(outer: &str, inner: &str) -> bool {
-    inner == outer
-        || inner
-            .strip_prefix(outer)
-            .is_some_and(|r| r.starts_with('.'))
+/// Whether a handing put in `placed` (none: the main room) is the group's, from above the room it hands to, as canon's
+/// `Scope::over` says the higher of two nested rooms decides: never the room's own, or one inside it.
+fn above(placed: Option<&Scope>, room: &Scope) -> bool {
+    placed.is_none_or(|p| p.over(Some(room), false) == Ok(canon_core::Decides::Placed))
 }
 
 impl Given {
@@ -457,11 +451,11 @@ impl Given {
         }
     }
     /// Whether `act`, handing questions to `room`, was put above it, by the group.
-    fn handed_above(&self, act: &str, room: &str) -> bool {
+    fn handed_above(&self, act: &str, room: &Scope) -> bool {
         match self {
             Given::Whole => true,
             Given::Lend { handed, .. } => {
-                (handed.placed.get(act)).is_none_or(|(r, _)| above(r.as_deref(), room))
+                (handed.placed.get(act)).is_none_or(|(r, _)| above(r.as_ref(), room))
             }
         }
     }
@@ -469,7 +463,7 @@ impl Given {
     fn room(&self, kind: Kind, t: i64) -> Option<&str> {
         match self {
             Given::Whole => None,
-            Given::Lend { handed, .. } => handed.at(kind, t),
+            Given::Lend { handed, .. } => handed.at(kind, t).map(Scope::as_str),
         }
     }
     /// Why the part of kind `kind` of `act` is said, never enforced: another room's question, or not the group's.

@@ -142,9 +142,10 @@ as every record before placing did. It is decided by canon under the procedure a
 scope before it was filed, as the record stood at each moment: settled once,
 never reopened.
 Who holds a room inside the house is canon-institution's reading of each grant
-and withdrawal of it, put to the procedures of the rooms covering it (never the
-room's own), from who belongs: one member holding the house gives or takes back
-no room alone. A room taken back is decided by the deepest procedure covering
+and withdrawal of it, handed every procedure in force and who belongs; canon
+puts it to the room that made it (`Scope::given_by`: the room above, never the
+room's own), so the group asks no second decider: one member holding the house
+gives or takes back no room alone. A room taken back is decided by the deepest procedure covering
 it until it adopts another, so a procedure its holders adopted never lets any
 one member act alone there (`community/tests/rooms.rs`).
 A sanction is a setting on one member for one adopted rule, on one thing: a

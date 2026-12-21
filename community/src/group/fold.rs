@@ -1240,8 +1240,8 @@ fn room_of(a: &Act, members: &[Act]) -> Option<Scope> {
 }
 
 impl Rooms {
-    /// Each room given in `kept`, read a level at a time from the house down: a room's grants are put to the
-    /// procedures of the rooms above it, each decided knowing who holds those.
+    /// Each room given in `kept`, read a level at a time from the house down: a room's grants are put to canon with
+    /// every procedure in force and every room given above, and canon puts them to the room that made it.
     fn read(kept: &[Act], members: &[Act], at: i64, canon: &Canon) -> Rooms {
         let mut rooms = Rooms::default();
         let scopes: BTreeSet<(usize, Scope)> = (kept.iter())
@@ -1260,15 +1260,13 @@ impl Rooms {
             };
             let decider = Decider::new(kept, members, at, holds, &rooms);
             let (mut found, mut unread) = (Vec::new(), false);
+            // Every procedure in force and every room given so far: which of them decides is canon's (Scope::given_by).
+            let procedures = (decider.adopted.iter())
+                .filter(|r| !decider.lapsed(r, at.saturating_add(1)))
+                .map(|r| (r.act, r.since));
+            let given = rooms.admitted.iter().map(|(a, t)| (a, *t));
+            let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
             for (_, room) in scopes.iter().filter(|(e, _)| *e == d) {
-                let above = |s: Option<&Scope>| s.is_none_or(|s| s.covers(room) && s != room);
-                let procedures = (decider.adopted.iter())
-                    .filter(|r| above(r.scope) && !decider.lapsed(r, at.saturating_add(1)))
-                    .map(|r| (r.act, r.since));
-                let given = (rooms.admitted.iter())
-                    .filter(|(a, _)| room_of(a, members).is_some_and(|s| above(Some(&s))))
-                    .map(|(a, t)| (a, *t));
-                let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
                 match admit(room, kept, members, &stated, at) {
                     Ok(admitted) => found.extend(admitted),
                     Err(_) => unread = true,
@@ -1321,8 +1319,8 @@ impl Rooms {
 }
 
 /// The grants and withdrawals of `room` canon-institution admits, and from when: read from who belongs, the procedures
-/// and rooms above it as `stated` (each from when it came into force), the room's own grants and withdrawals, and the
-/// answers to them, so a room's own procedure never decides who holds it.
+/// and rooms in force as `stated` (each from when it came into force), the room's own grants and withdrawals, and the
+/// answers to them; canon puts them to the room that made it, so a nested room's own procedure never decides its holders.
 fn admit(
     room: &Scope,
     kept: &[Act],

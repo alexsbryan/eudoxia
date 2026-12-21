@@ -480,8 +480,9 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", test) for labe
      "a_room_is_given_by_the_houses_procedure_never_by_one_member"),
     ("a room with no procedure of its own given by one member", "Some(v) => v.holders_at(scope, t),",
      "Some(_) => canon.holders_at(scope, t),", "a_room_with_no_procedure_of_its_own_is_given_and_taken_back_by_the_houses"),
-    ("who holds a room decided by the room's own procedure", "s.is_none_or(|s| s.covers(room) && s != room);",
-     "s.is_none_or(|s| s.covers(room));", "a_room_is_taken_back_by_the_houses_procedure_never_by_one_member"),
+    ("who holds a room read without the procedure above it", ".filter(|r| !decider.lapsed(r, at.saturating_add(1)))",
+     ".filter(|r| r.scope.is_some() && !decider.lapsed(r, at.saturating_add(1)))",
+     "a_room_is_taken_back_by_the_houses_procedure_never_by_one_member"),
     ("a room taken back keeps the procedure its holders had", "back.is_some_and(|m| r.since <= m)",
      "false && back.is_some_and(|m| r.since <= m)", "a_room_taken_back_is_decided_by_the_room_covering_it"),
 ]]

@@ -121,7 +121,7 @@ impl Put<'_> {
 }
 
 /// Where one filing stands here, kept as it is decided.
-#[derive(Default, Clone)]
+#[derive(Default, Clone, PartialEq)]
 struct Fate {
     inert: Option<Why>,
     agreed: Option<i64>,
@@ -130,15 +130,15 @@ struct Fate {
     ended: Option<(i64, Why)>,
 }
 
-/// What one reading holds: each setting's standing, each filing's moment in force, and when a value next lapses.
+/// What one reading holds: each setting's standing, where each filing stands, and when a value next lapses.
 struct Read {
     settings: Vec<Held>,
-    since: BTreeMap<String, Option<i64>>,
+    fates: BTreeMap<String, Fate>,
     lapses: Option<i64>,
 }
 
-/// A filing as one reading holds it, with the moment it came into force there.
-type Holds<'a> = (&'a Filing, Option<i64>);
+/// A filing as one reading holds it, with where it stands there.
+type Holds<'a> = (&'a Filing, Fate);
 
 /// The facts of a group's record at `at`, read every way `readings` hold it, from the evidence named `evidence`;
 /// `whole` is false where the record is known to be missing part of what it holds.
@@ -180,7 +180,7 @@ pub fn facts(
         .map(|act| {
             let held = (readings.iter().zip(&read)).map(|(r, x)| {
                 let f = r.filings.iter().find(|f| f.act == act)?;
-                Some((f, x.since.get(act).copied().flatten()))
+                Some((f, x.fates.get(act).cloned().unwrap_or_default()))
             });
             (act, held.collect())
         })
@@ -189,17 +189,16 @@ pub fn facts(
     let mut ends: Vec<(&str, i64)> = Vec::new();
     for (act, held) in &each {
         let first = held.iter().flatten().next().expect("one reading holds it");
-        let bare = |(f, s): &(&Filing, Option<i64>)| {
+        // Alike but for its answers, and standing alike here (agreed, ended or held out alike) in every reading.
+        let bare = |(f, s): &Holds| {
             let f = Filing {
                 answers: Vec::new(),
                 ..(*f).clone()
             };
-            (f, *s)
+            (f, s.clone())
         };
-        let alike = held
-            .iter()
-            .all(|h| h.is_some_and(|h| bare(&h) == bare(first)));
-        let since = first.1.filter(|_| alike);
+        let alike = (held.iter()).all(|h| h.as_ref().is_some_and(|h| bare(h) == bare(first)));
+        let since = first.1.agreed.filter(|_| alike);
         let f = first.0;
         if let Some(since) = since {
             let targets = f.removes.iter().chain(&f.replaces);
@@ -335,10 +334,10 @@ fn reading(r: &Filings, at: i64, institution: &impl Institution) -> Read {
         }
     }
     let mut settings = Vec::new();
-    let mut since = BTreeMap::new();
+    let mut kept = BTreeMap::new();
     let mut lapses = None::<i64>;
     for (p, f) in puts.iter().zip(&fates) {
-        since.insert(p.f.act.clone(), f.agreed);
+        kept.insert(p.f.act.clone(), f.clone());
         if p.f.removes.is_some() {
             continue;
         }
@@ -385,7 +384,7 @@ fn reading(r: &Filings, at: i64, institution: &impl Institution) -> Read {
     }
     Read {
         settings,
-        since,
+        fates: kept,
         lapses,
     }
 }

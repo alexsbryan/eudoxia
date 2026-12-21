@@ -154,3 +154,27 @@ fn a_handing_reaches_what_is_inside_its_room_until_it_is_taken_back() {
     assert_eq!((h.from, h.until), (1001, Some(1501)));
     assert_eq!(h.reaches, ["lab".to_string()].into());
 }
+
+/// Removed in one reading and not the other, a setting's moment in force is unsure: neither reading's is the facts'.
+#[test]
+fn a_setting_one_reading_ends_has_no_sure_moment() {
+    let mine = put("a", None, limit(None), Stands::Agreed(1001));
+    let kept = Filings {
+        filings: vec![mine.clone()],
+        ..Filings::default()
+    };
+    let ended = Filings {
+        filings: vec![mine, removal("r", "a", Stands::Agreed(1501))],
+        ..Filings::default()
+    };
+    let f = facts(
+        &[kept.clone(), kept.clone()],
+        2000,
+        "d".into(),
+        true,
+        &Names,
+    );
+    assert_eq!(f.decided["a"].since, Some(1001));
+    let f = facts(&[kept, ended], 2000, "d".into(), true, &Names);
+    assert_eq!(f.decided["a"].since, None);
+}

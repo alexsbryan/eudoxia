@@ -646,6 +646,8 @@ cases += [(f"group: filings: {label}", filings, needle, replacement, "filings", 
      "a_value_lapses_at_its_own_end"),
     ("taking a handing back never ends it", "let targets = f.removes.iter().chain(&f.replaces);",
      "let targets = f.replaces.iter();", "a_handing_reaches_what_is_inside_its_room_until_it_is_taken_back"),
+    ("a setting one reading ends given a sure moment", "(f, s.clone())", "(f, Fate::default())",
+     "a_setting_one_reading_ends_has_no_sure_moment"),
     ("a handing reaches a room beside its own", "|x: &Decided| x.room.is_some() && institution.within(x.room.as_deref(), Some(room));",
      "|x: &Decided| x.room.is_some();", "a_handing_reaches_what_is_inside_its_room_until_it_is_taken_back"),
 ]]

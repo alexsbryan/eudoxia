@@ -88,3 +88,34 @@ fn a_room_taken_back_is_decided_by_the_room_covering_it() {
     let mos = h.propose(Some(ROOM), no_guests(), 3000, "mo");
     assert_eq!(state_of(&h.state(5100), &mos), State::Agreed);
 }
+
+/// With no procedure of the room's own, the house's majority decides its grant and its taking back: Ana's grant to Mo
+/// alone gives him nothing, and with most of the house it does; Ana alone then takes nothing back.
+#[test]
+fn a_room_with_no_procedure_of_its_own_is_given_and_taken_back_by_the_houses() {
+    let mut h = House::new(&["ana", "bo", "kim", "mo"]);
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    let bos = h.propose(Some(ROOM), no_guests(), 3000, "bo");
+    let s = h.state(3100);
+    assert_ne!(
+        state_of(&s, &bos),
+        State::NotInEffect(Why::NotHolder),
+        "Mo holds nothing yet"
+    );
+    h.yeses(&grant, 3200, &["bo", "kim"]);
+    let bos = h.propose(Some(ROOM), no_guests(), 3300, "bo");
+    let s = h.state(3400);
+    assert_eq!(
+        state_of(&s, &bos),
+        State::NotInEffect(Why::NotHolder),
+        "most of the house gave it"
+    );
+    h.withdraw(ROOM, "mo", 4000, "ana");
+    let bos = h.propose(Some(ROOM), no_guests(), 5000, "bo");
+    let s = h.state(5100);
+    assert_eq!(
+        state_of(&s, &bos),
+        State::NotInEffect(Why::NotHolder),
+        "Ana alone took nothing back"
+    );
+}

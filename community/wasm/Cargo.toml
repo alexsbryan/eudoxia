@@ -1,5 +1,5 @@
-# The lean group engine (`group::group_json`) for wasm32, JSON in and JSON out over three exports (src/lib.rs), so a
-# page that may run no WebAssembly runs it as plain JavaScript (build.sh).
+# The lean group engine over decided facts (`group::facts_json`) for wasm32, JSON in and JSON out over three exports
+# (src/lib.rs), so a page that may run no WebAssembly runs it as plain JavaScript (build.sh).
 [package]
 name = "eudoxia-decide"
 version = "0.1.0"
@@ -11,7 +11,7 @@ license = "AGPL-3.0-or-later"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-eudoxia-community = { path = "..", features = ["canon"] }
+eudoxia-community = { path = ".." }
 
 # Small first: a page downloads this. Panics abort, as a trap.
 [profile.release]

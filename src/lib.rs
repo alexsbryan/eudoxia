@@ -23,9 +23,6 @@ mod scaffold;
 mod statement;
 mod vocabulary;
 
-#[cfg(feature = "canon")]
-pub mod canon;
-
 pub use context::{
     Actor, AuthorityContext, AuthorityUse, Ingress, IngressMismatch, KeyIngress, Request, Subject,
 };

@@ -1468,18 +1468,3 @@ fn handed(mut said: Vec<Decides>, lend: &Lend, states: &BTreeMap<String, Facts>)
     }
     said
 }
-
-/// [`walk_facts`] on the facts each group's state holds.
-#[cfg(feature = "canon")]
-pub fn walk(lend: &Lend, states: &BTreeMap<String, super::GroupState>, sent: &Sent) -> Walk {
-    let facts = (states.iter())
-        .map(|(g, s)| (g.clone(), Facts::of(s)))
-        .collect();
-    walk_facts(lend, &facts, sent)
-}
-
-/// [`answer_facts`] on the facts `state` holds.
-#[cfg(feature = "canon")]
-pub fn answer(state: &super::GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answer {
-    answer_facts(&Facts::of(state), lend, sent, group)
-}

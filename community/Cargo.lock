@@ -27,27 +27,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "canon-core"
-version = "0.8.0"
-source = "git+https://github.com/alexsbryan/canon?rev=091dd63c87921e310da8fa6889b67f1b83d95113#091dd63c87921e310da8fa6889b67f1b83d95113"
-dependencies = [
- "ed25519-compact",
- "serde",
- "serde_json",
- "sha2 0.10.9",
-]
-
-[[package]]
-name = "canon-institution"
-version = "0.8.0"
-source = "git+https://github.com/alexsbryan/canon?rev=091dd63c87921e310da8fa6889b67f1b83d95113#091dd63c87921e310da8fa6889b67f1b83d95113"
-dependencies = [
- "canon-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -164,12 +143,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ed25519-compact"
-version = "2.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9547879431a90e352a35863a54416d92898a787b9af09e6ae2e09a96bd78be80"
-
-[[package]]
 name = "ed25519-dalek"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -188,8 +161,6 @@ dependencies = [
 name = "eudoxia"
 version = "0.1.0"
 dependencies = [
- "canon-core",
- "canon-institution",
  "ed25519-dalek",
  "serde",
  "serde_json",
@@ -200,8 +171,6 @@ dependencies = [
 name = "eudoxia-community"
 version = "0.1.0"
 dependencies = [
- "canon-core",
- "canon-institution",
  "ed25519-dalek",
  "eudoxia",
  "serde",

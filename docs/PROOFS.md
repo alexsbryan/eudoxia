@@ -524,7 +524,7 @@ keeps 48 bits (`canon-core/id.rs`), while its signed `refs` deliberately pin ful
 SHA-256 (`canon-core/sign.rs::{canonical,digest,prepare}`). A hash of the short
 label does not recover lost entropy. Use the actual verified full pin/anchor
 semantics at authority boundaries and preserve distinct objects/conflicts.
-The canon adapter (`canon` feature) validates the original set before constructing
+The canon profile (octavia's `canon`, once this crate's `canon` feature) validates the original set before constructing
 Log, rejects conflicting content/signature variants and carries canon-produced
 full canonical SHA-256 pins. A caller must supply the held originals; feeding an
 already lossy set cannot recover discarded conflicts. These preconditions are

@@ -32,15 +32,14 @@ probe = root / "target/boundary-probe"
 (probe / "src").mkdir(parents=True, exist_ok=True)
 (probe / "Cargo.toml").write_text(
     '[package]\nname = "eudoxia-boundary-probe"\nversion = "0.0.0"\nedition = "2024"\n'
-    '[workspace]\n[features]\ncanon = ["eudoxia/canon"]\n'
+    '[workspace]\n'
     '[dependencies]\neudoxia = { path = "../..", default-features = false }\n')
 (probe / "src/lib.rs").write_text('#![no_std]\npub use eudoxia;\n')
 (probe / "Cargo.lock").write_bytes((root / "Cargo.lock").read_bytes())
 
-for platform, flags in [(p, f) for p in [[], ["--filter-platform", "wasm32-unknown-unknown"]]
-                        for f in [[], ["--features", "canon"]]]:
+for platform in [[], ["--filter-platform", "wasm32-unknown-unknown"]]:
     command = ["cargo", "metadata", "--offline", "--manifest-path", str(probe / "Cargo.toml"), "--format-version", "1",
-               "--no-default-features", *platform, *flags]
+               "--no-default-features", *platform]
     metadata = json.loads(subprocess.check_output(command, cwd=root))
     packages = {p["id"]: p for p in metadata["packages"]}
     nodes = {n["id"]: n for n in metadata["resolve"]["nodes"]}
@@ -55,4 +54,4 @@ for platform, flags in [(p, f) for p in [[], ["--filter-platform", "wasm32-unkno
         visited.add(package_id)
         assert not feature_errors(node["features"]), (package["name"], node["features"])
         pending += [d["pkg"] for d in node["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
-    print(f"passed: {'wasm' if platform else 'native'} {'canon' if flags else 'core'} runtime closure, {len(visited)} packages; no std/preserve_order features")
+    print(f"passed: {'wasm' if platform else 'native'} core runtime closure, {len(visited)} packages; no std/preserve_order features")

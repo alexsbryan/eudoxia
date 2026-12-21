@@ -1,9 +1,9 @@
-//! The lean group engine for a page or an app: a request ([`group_json`]: fold, layers, check, walk) written at
-//! [`group_input`], answered by [`group_call`], read at [`group_output`]. It moves bytes and nothing else; every answer
-//! is `group`'s.
+//! The lean group engine for a page or an app: a request over a group's decided facts ([`facts_json`]: layers, check,
+//! check_lend, walk) written at [`group_input`], answered by [`group_call`], read at [`group_output`]. It moves bytes
+//! and nothing else; every answer is `group`'s. The facts come from the group's institution, read outside Eudoxia.
 use std::cell::RefCell;
 
-use eudoxia_community::group::group_json;
+use eudoxia_community::group::facts_json;
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -19,11 +19,11 @@ pub extern "C" fn group_input(len: usize) -> *mut u8 {
     })
 }
 
-/// Answer the group request written at [`group_input`] ([`group_json`]); the answer's length. Bytes that are not UTF-8
-/// are read lossily, and refused as `group_json` refuses anything it can't read.
+/// Answer the group request written at [`group_input`] ([`facts_json`]); the answer's length. Bytes that are not UTF-8
+/// are read lossily, and refused as `facts_json` refuses anything it can't read.
 #[no_mangle]
 pub extern "C" fn group_call() -> usize {
-    let out = INPUT.with_borrow(|b| group_json(&String::from_utf8_lossy(b)));
+    let out = INPUT.with_borrow(|b| facts_json(&String::from_utf8_lossy(b)));
     OUTPUT.with_borrow_mut(|o| {
         *o = out.into_bytes();
         o.len()

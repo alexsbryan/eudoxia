@@ -9,32 +9,17 @@ description = "Eudoxia's community profile: one interpreter of group history, an
 # Its own root, like integration/: the kernel's manifest stays untouched.
 [workspace]
 
-[features]
-# The lean group engine (group: fold, layers, check), read by canon.
-canon = ["eudoxia/canon", "dep:canon-core", "dep:canon-institution"]
-
 [dependencies]
 eudoxia = { path = "..", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "091dd63c87921e310da8fa6889b67f1b83d95113", optional = true }
-canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "091dd63c87921e310da8fa6889b67f1b83d95113", optional = true }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
-# A record's evidence digest run one entry at a time (group::advance), the hash canon-core's digest_hex runs.
+# A lend's offer named by its digest (group::door).
 sha2 = { version = "0.10", default-features = false }
 
 [dev-dependencies]
-eudoxia = { path = "..", features = ["canon"] }
-canon-core = { git = "https://github.com/alexsbryan/canon", rev = "091dd63c87921e310da8fa6889b67f1b83d95113" }
-canon-institution = { git = "https://github.com/alexsbryan/canon", rev = "091dd63c87921e310da8fa6889b67f1b83d95113" }
+eudoxia = { path = ".." }
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
-
-# The sweep folds each generated record twice per ask, thousands of asks; unoptimized it takes 72 s, optimized 8 s.
-[profile.dev]
-opt-level = 1
-
-[profile.dev.package."*"]
-opt-level = 3
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -42,46 +27,3 @@ unsafe_code = "forbid"
 [lints.clippy]
 all = "warn"
 
-[[test]]
-name = "group"
-required-features = ["canon"]
-
-[[test]]
-name = "group_rbac"
-required-features = ["canon"]
-
-[[test]]
-name = "canon_proof_spike"
-required-features = ["canon"]
-
-[[test]]
-name = "group_spelling"
-required-features = ["canon"]
-
-[[test]]
-name = "group_commands"
-required-features = ["canon"]
-
-[[test]]
-name = "group_sweep"
-required-features = ["canon"]
-
-[[test]]
-name = "rooms"
-required-features = ["canon"]
-
-[[test]]
-name = "sanctions"
-required-features = ["canon"]
-
-[[test]]
-name = "disputes"
-required-features = ["canon"]
-
-[[test]]
-name = "access"
-required-features = ["canon"]
-
-[[test]]
-name = "names"
-required-features = ["canon"]

@@ -14,9 +14,8 @@ commands = [
     [sys.executable, "scripts/check_contract.py"],
     [sys.executable, "scripts/check_api.py"],
     [sys.executable, "scripts/check_boundary.py", "--self-test"],
-    ["cargo", "clippy", "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"],
-    ["cargo", "test", "--locked", "--all-features"],
-    ["cargo", "test", "--locked", "--no-default-features"],
+    ["cargo", "clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
+    ["cargo", "test", "--locked"],
     ["cargo", "run", "--locked", "--example", "owned_resource"],
     [sys.executable, "scripts/check_extensions.py"],
 ]
@@ -24,18 +23,15 @@ commands = [
 community = ["--manifest-path", "community/Cargo.toml"]
 commands += [
     ["cargo", "fmt", *community, "--all", "--check"],
-    ["cargo", "clippy", *community, "--locked", "--all-targets", "--all-features", "--", "-D", "warnings"],
-    ["cargo", "test", *community, "--locked", "--all-features"],
+    ["cargo", "clippy", *community, "--locked", "--all-targets", "--", "-D", "warnings"],
+    ["cargo", "test", *community, "--locked"],
     ["cargo", "check", *community, "--locked", "--lib", "--target", "wasm32-unknown-unknown"],
-    # The one judgment of a house's lend rules, as the House rules page runs it.
-    ["cargo", "check", *community, "--locked", "--lib", "--features", "canon", "--target", "wasm32-unknown-unknown"],
     # Its wrapper for a page or an app (community/wasm/build.sh turns it into JavaScript and runs the vectors).
     ["cargo", "fmt", "--manifest-path", "community/wasm/Cargo.toml", "--check"],
     ["cargo", "clippy", "--manifest-path", "community/wasm/Cargo.toml", "--locked", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"],
 ]
 for target in [[], ["--target", "wasm32-unknown-unknown"]]:
-    for features in [["--no-default-features"], ["--all-features"]]:
-        commands.append(["cargo", "check", "--locked", "--lib", *features, *target])
+    commands.append(["cargo", "check", "--locked", "--lib", *target])
 for command in commands:
     print("check:", " ".join(command), flush=True)
     subprocess.run(command, cwd=root, check=True)

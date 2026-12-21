@@ -1,7 +1,7 @@
-// The lean engine (src/lib.rs `group_*`) over either build's exports: the wasm instance's, or the module wasm2js
-// wrote. `{fold: {record, at, learned, caution}}` to `{state, learned}`, `{layers: {state, offer}}` to the two layers,
-// `{check: {state, offer, use}}` to the decision. The answer's `ok`, or eudoxia's refusal thrown, never defaulted. It
-// moves bytes and nothing else; every answer is eudoxia's `group::group_json`.
+// The lean group engine (src/lib.rs `group_*`) over either build's exports: the wasm instance's, or the module wasm2js
+// wrote. `{layers: {facts, offer}}` to the two layers, `{check: {facts, offer, use}}` to the decision,
+// `{check_lend: {facts, lend, group, use}}`, `{walk: {lend, facts, sent}}`. The answer's `ok`, or eudoxia's refusal
+// thrown, never defaulted. It moves bytes and nothing else; every answer is eudoxia's `group::facts_json`.
 export function bindGroup(exports) {
   const enc = new TextEncoder();
   const dec = new TextDecoder();

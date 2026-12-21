@@ -2,8 +2,6 @@
 //! in-memory resource behind every lock, and the log of what it answered and did.
 pub mod model;
 pub mod outside;
-#[cfg(feature = "canon")]
-mod record;
 pub mod story;
 
 use crate::profiles::native::{self, Body, Envelope};
@@ -31,8 +29,6 @@ pub const CHECK_WITHIN: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kept {
     ByHand,
-    #[cfg(feature = "canon")]
-    InCanon,
 }
 
 /// What the lock said, and what the resource then did about it.
@@ -294,12 +290,9 @@ impl House {
     pub fn new() -> Self {
         Self::default()
     }
-    /// A house whose seats are decided in a canon record, read through the
-    /// library's canon adapter when that feature is built; by hand otherwise.
+    /// A house whose seats are decided: here by hand, as a record's reader
+    /// would hand them over (octavia runs these stories on a canon record).
     pub fn decided() -> Self {
-        #[cfg(feature = "canon")]
-        return Self::kept(Kept::InCanon);
-        #[cfg(not(feature = "canon"))]
         Self::new()
     }
     pub fn in_canon(&self) -> bool {
@@ -539,14 +532,6 @@ impl House {
         }
         let source = match self.kept {
             Kept::ByHand => reference(key.as_bytes()),
-            #[cfg(feature = "canon")]
-            Kept::InCanon => {
-                let binding = record::binding(rule, scope(&rule.terms));
-                let alone = record::establish(&self.story.borrow(), 0, vec![binding]);
-                alone.expect("a record's own rule").policies()[0]
-                    .source
-                    .clone()
-            }
         };
         self.sources.borrow_mut().insert(key, source.clone());
         source
@@ -715,11 +700,6 @@ impl House {
                 let codecs = vec![native::codec()];
                 Basis::interpreted(id("house-book"), read_at, policies, facts, codecs, recheck)
                     .expect("a well-formed book")
-            }
-            #[cfg(feature = "canon")]
-            Kept::InCanon => {
-                let bindings = rules.iter().map(|r| record::binding(r, scope(&r.terms)));
-                record::establish(&story, read_at, bindings.collect()).expect("a readable record")
             }
         };
         basis.observed_at(at).map_err(|_| STALE)

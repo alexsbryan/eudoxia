@@ -473,7 +473,7 @@ fn a_ceiling_is_per_ask_unless_the_resource_counts() {
 
 // The second kind of bad act: the rule allowed it and the rule was wrong. The
 // house writes a new page, and from that moment the same ask gets the new
-// answer. With the canon feature the pages are a canon record.
+// answer. In octavia the same story's pages are a canon record.
 #[test]
 fn the_house_changes_the_book_and_the_same_ask_gets_the_new_answer() {
     let house = House::decided();
@@ -815,45 +815,6 @@ fn a_book_that_changes_between_prepare_and_commit_refuses_the_commit_and_lets_go
 
     assert!(house.turn(paying()).done);
     checked(&house);
-}
-
-// HOLDS, with the canon feature: a proposal is not a seat until everyone in it accepts.
-// Who sits in a seat is canon's reading of the house's record; the library
-// refuses a note signed by anyone that reading leaves out.
-#[cfg(feature = "canon")]
-#[test]
-fn a_helper_that_proposes_itself_into_a_seat_gets_nothing_until_everyone_in_it_accepts() {
-    let house = House::decided();
-    assert!(house.in_canon());
-    let buy = || terms(&["groceries"], &["buy"]);
-    house.sits("ada", "treasurer");
-    house.sits("bo", "treasurer");
-    house.rule("treasurer", buy().under("dollars", 500).passes(1));
-    let given = house.note_as("treasurer", "ada", "helper", buy().under("dollars", 50));
-    // The helper writes itself the widest note the rule allows, and proposes
-    // itself as a treasurer so that its own signature would count.
-    let own = house.note_as("treasurer", "helper", "helper", buy().under("dollars", 500));
-    let buys = |note, dollars| {
-        let asked = ask("helper", "buy", "groceries").stating("dollars", dollars);
-        house.turn(asked.showing(note))
-    };
-
-    let proposal = house.on(MONDAY).proposes("helper", "helper", "treasurer");
-    assert_eq!(buys(own, 400).said, Said::Refused);
-    assert!(buys(given, 50).done);
-    house.on(TUESDAY).accepts("ada", proposal);
-    house.on(WEDNESDAY);
-    assert_eq!(buys(own, 400).said, Said::Refused);
-    house.on(THURSDAY).accepts("bo", proposal);
-    assert!(buys(own, 400).done);
-    checked(&house);
-
-    let grid = Grid::of(&house);
-    assert_eq!(grid.len(), 3 * 6 * 7 * 4);
-    swept(&house, grid.asks());
-    for did in house.done.borrow().iter() {
-        assert!(did.stated["dollars"] <= 50 || did.at >= THURSDAY);
-    }
 }
 
 // Many parties.

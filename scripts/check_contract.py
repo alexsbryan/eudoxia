@@ -6,20 +6,16 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parent.parent
-paths = ["tests/acceptance.rs", "tests/canon.rs", "tests/common/mod.rs"]
+paths = ["tests/acceptance.rs", "tests/common/mod.rs"]
 
 
 def formatted(text):
     # Only this non-executable test-fixture lint annotation may differ from red.
     text = text.removeprefix("#![allow(clippy::type_complexity)]\n")
-    # The executor/carrier/canon adapters translate retired construction syntax.
+    # The executor/carrier adapters translate retired construction syntax (the canon one, with its law, is octavia's).
     # Only their exact imports normalize; every original assertion stays fixed.
     text = text.replace("mod legacy;\n", "").replace("pub use legacy::*;\n", "")
     text = text.replace('#[cfg(feature = "canon")]\npub mod canonical;\n', "").replace('#[cfg(feature="canon")]\npub mod canonical;\n', "")
-    canonical_import = 'use common::canonical::{self as canon, Binding, Identity};\n'
-    if canonical_import in text:
-        text = text.replace(canonical_import, '', 1)
-        text = text.replace('use eudoxia::*;', 'use eudoxia::{canon::{self, Binding, Identity}, *};', 1)
     run = subprocess.run(["rustfmt", "--edition", "2024", "--emit", "stdout",
                           "--config", "skip_children=true"], input=text,
                          capture_output=True, text=True, cwd=root, check=True)

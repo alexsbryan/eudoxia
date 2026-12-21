@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! A page's answer to a use: [`check`] projects the one walk ([`super::walk`]) in [`Reason`]'s order, so a page and
-//! the door never answer a use otherwise, and [`layers`] says what it counts under. A check naming no lend reads every
-//! setting in force as binding, as every check did before lends were stated; [`check_lend`] reads the lend's terms.
+//! A page's answer to a use: [`check_facts`] projects the one walk ([`super::walk`]) in [`Reason`]'s order, so a page
+//! and the door never answer a use otherwise, and [`layers_facts`] says what it counts under. A check naming no lend
+//! reads every setting in force as binding, as every check did before lends were stated; [`check_lend_facts`] reads the
+//! lend's terms.
 use super::walk::{self, Ctx, Given, Quantity, Request};
 use super::{
     Decision, GroupLayer, Layers, Offer, Reason, Use, Who,
@@ -9,8 +10,6 @@ use super::{
     facts::Facts,
 };
 use alloc::{string::String, vec::Vec};
-#[cfg(feature = "canon")]
-use serde::{Deserialize, Serialize};
 
 /// The owner's layer and the group's for `offer`'s thing: every limit in force for it, met.
 pub fn layers_facts(facts: &Facts, offer: &Offer) -> Layers {
@@ -53,24 +52,6 @@ pub fn check_facts(facts: &Facts, offer: &Offer, use_: &Use) -> Decision {
 /// door and turns, what the lend gives it, and what the owner said yes to, as the door reads them.
 pub fn check_lend_facts(facts: &Facts, lend: &Lend, group: &str, use_: &Use) -> Decision {
     judged(facts, &lend.offer, Some((lend, group)), use_)
-}
-
-#[cfg(feature = "canon")]
-/// [`layers_facts`] on the facts `state` holds.
-pub fn layers(state: &super::GroupState, offer: &Offer) -> Layers {
-    layers_facts(&Facts::of(state), offer)
-}
-
-#[cfg(feature = "canon")]
-/// [`check_facts`] on the facts `state` holds.
-pub fn check(state: &super::GroupState, offer: &Offer, use_: &Use) -> Decision {
-    check_facts(&Facts::of(state), offer, use_)
-}
-
-#[cfg(feature = "canon")]
-/// [`check_lend_facts`] on the facts `state` holds.
-pub fn check_lend(state: &super::GroupState, lend: &Lend, group: &str, use_: &Use) -> Decision {
-    check_lend_facts(&Facts::of(state), lend, group, use_)
 }
 
 fn judged(facts: &Facts, offer: &Offer, lend: Option<(&Lend, &str)>, use_: &Use) -> Decision {
@@ -149,78 +130,4 @@ fn refused(reason: Reason) -> Decision {
         reason,
         instead: None,
     }
-}
-
-/// One command approval in the group's room, as the record holds it now.
-#[cfg(feature = "canon")]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Placed {
-    pub act: String,
-    pub command: super::Command,
-    pub status: Status,
-}
-
-/// Where an approval in the room stands: one closed set.
-#[cfg(feature = "canon")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Status {
-    Approved,
-    Waiting,
-    /// Agreed once and withdrawn or replaced since, or turned down.
-    Ended,
-    /// The record's readings hold it differently.
-    Unsure,
-}
-
-/// Each command approval placed in the group's room, by its lender: none if the room has no procedure of its own;
-/// why not, where something the approvals may rest on can't be known.
-#[cfg(feature = "canon")]
-pub fn room(state: &super::GroupState) -> Result<Option<Vec<Placed>>, Reason> {
-    use super::{COMMANDS, State, Value, Why};
-    let shut = (state.unknown.iter())
-        .filter(|u| u.commands || u.thing.is_none())
-        .map(|u| u.reason)
-        .min();
-    if let Some(reason) = shut {
-        return Err(reason);
-    }
-    let room = Some(COMMANDS);
-    if !(state.procedures.iter()).any(|(s, _)| s.as_deref() == room) {
-        return Ok(None);
-    }
-    let placed = state.proposals.iter().filter_map(|p| {
-        let Value::Command(command) = &p.setting.as_ref()?.value else {
-            return None;
-        };
-        let status = match p.state {
-            State::Agreed => Status::Approved,
-            State::Proposed => Status::Waiting,
-            State::Unsure => Status::Unsure,
-            State::NotInEffect(Why::Withdrawn | Why::Superseded | Why::Refused | Why::Lapsed) => {
-                Status::Ended
-            }
-            // Never put before the room, or the same submission again: no approval of the room's.
-            State::NotInEffect(
-                Why::NoProcedure
-                | Why::AlreadyProposed
-                | Why::OutsideHouse
-                | Why::NotHolder
-                | Why::Harsher
-                | Why::NoLadder
-                | Why::NotMember
-                | Why::BreachLater,
-            )
-            | State::Unfollowable => {
-                return None;
-            }
-        };
-        let (act, command) = (p.act.clone(), command.clone());
-        Some(Placed {
-            act,
-            command,
-            status,
-        })
-    });
-    Ok(Some(placed.collect()))
 }

@@ -1,6 +1,4 @@
 #![allow(dead_code)]
-#[cfg(feature = "canon")]
-pub mod canonical;
 mod legacy;
 use ed25519_dalek::{Signer, SigningKey};
 use eudoxia::*;

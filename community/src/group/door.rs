@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The door's one answer to a command sent to a lend: the lender's offer and each group on the lend's path are each an
 //! independent required owner in one kernel [`k::Basis`], so the kernel's every-owner agreement is their intersection.
-//! Each owner's answer is the one walk's ([`walk`]): a group the lend requires starts from none and lets in what an
-//! approval or a seat in a job keeping the verb covers; a group the lend reaches starts from all. Either is then
+//! Each owner's answer is the one walk's ([`walk_facts`]): a group the lend requires starts from none and lets in what
+//! an approval or a seat in a job keeping the verb covers; a group the lend reaches starts from all. Either is then
 //! narrowed by what it decides. Which groups are on the path, and which questions each decides beyond its door and its
 //! turns ([`Gives`]), is the lend's own declaration, never the record's, and a group's undetermined answer is missing,
 //! never a yes.
 //!
-//! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges
-//! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
+//! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges it
+//! against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 pub use super::walk::{
     Answer, Because, Bound, Decides, Gives, Holder, Kind, Missing, Offered, Part, Question,
     Refused, Unbound, Unenforced, Walk, answer_facts, decides, walk_facts,
 };
-#[cfg(feature = "canon")]
-pub use super::walk::{answer, walk};
 use super::{Active, Declared, Offer, facts::Facts};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
 use eudoxia as k;
@@ -231,18 +229,4 @@ pub fn door_facts(
         effect,
         walk,
     })
-}
-
-/// [`door_facts`] on the facts each group's state holds.
-#[cfg(feature = "canon")]
-pub fn door(
-    lend: &Lend,
-    states: &BTreeMap<String, super::GroupState>,
-    sent: &Sent,
-    at: i64,
-) -> Result<Door, Unbuilt> {
-    let facts = (states.iter())
-        .map(|(g, s)| (g.clone(), Facts::of(s)))
-        .collect();
-    door_facts(lend, &facts, sent, at)
 }

@@ -166,19 +166,13 @@ views are immutable and shared; evidence identity is captured once.
 Interpretation deadlines and observation time are separate. Historical approval
 is a distinct purpose, never a live-service grant.
 
-The optional `canon` feature uses [canon](https://github.com/alexsbryan/canon)'s
-pinned institutional interpreter under explicit arrangements and authenticated
-identity mappings. It receives original Acts before short-ID deduplication,
-preserves full native canonical pins, and rejects ambiguous source variants
-rather than selecting authority from them.
+Eudoxia depends on no institution's crate. A group's decisions arrive as plain
+facts; [octavia](https://github.com/alexsbryan/octavia) reads a
+[canon](https://github.com/alexsbryan/canon) record into them, and holds the
+canon profile that turns a canon log into a basis under explicit arrangements
+and authenticated identity mappings.
 
 ## Verify
-
-### Exhaustive Core RBAC comparison
-
-```sh
-cargo test --release --manifest-path community/Cargo.toml --features canon --test group_rbac -- --ignored --nocapture
-```
 
 ### Full gate
 
@@ -191,7 +185,7 @@ The gate runs fmt and Clippy, the frozen original acceptance assertions
 compiled behavioral fault plants (each must make its named witness fail),
 independent Python vectors, the production-only example, the community profile's
 own laws, and isolated native and
-`wasm32-unknown-unknown` production builds with and without `canon`. Test-only
+`wasm32-unknown-unknown` production builds. Test-only
 migration adapters preserve original assertions and signed fixtures; they are
 not production escape hatches. A missing tool or failed command is never skipped.
 

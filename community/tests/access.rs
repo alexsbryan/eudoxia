@@ -1226,6 +1226,48 @@ fn a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house() {
     assert_eq!(door.holder, main);
 }
 
+/// The kernel's verdict on the door's question, at the moment `s` was read.
+fn at_cut(lend: &Lend, s: GroupState, ask: &Sent) -> k::Decision {
+    let at = s.at;
+    let d = door::door(lend, &group_state(s), ask, at).unwrap();
+    k::inspect(&d.basis, &d.effect, &k::Evidence::default()).decision
+}
+
+/// A most the Lab put at 1450, before the house handed it anything, bound as the house's and binds still: a handing at
+/// 1500, of the door or of the turns, reaches only what is put from then, and taking it back changes nothing either.
+#[test]
+fn a_handing_reaches_only_what_is_put_from_when_it_holds() {
+    for kind in [Kind::NoGuests, Kind::Most] {
+        for back in [false, true] {
+            let (mut h, _) = department();
+            let lab = hottest(&mut h, Some(LAB), 200, 1450);
+            let hot = sent("kim", SET, Some(220), "g1");
+            let refused = |h: &House, at| at_cut(&sams_lend(), h.state(at), &hot);
+            assert_eq!(
+                refused(&h, 1460),
+                k::Decision::Refused,
+                "{kind:?}: before any handing"
+            );
+            let d = delegate(&mut h, &[kind], 1500);
+            if back {
+                let undo = h.retract(&d, 1700, "ana");
+                h.yeses(&undo, 1701, &["bo", "sam"]);
+            }
+            for at in [1502, 2000] {
+                let why = format!("{kind:?}, taken back {back}, at {at}");
+                assert_eq!(refused(&h, at), k::Decision::Refused, "{why}");
+                let ask = asked("kim", SET, Some(220), printer());
+                assert!(
+                    page(&h.state(at), &sams_lend(), &ask).is_err(),
+                    "{why}: on the page"
+                );
+            }
+            let w = door::walk(&sams_lend(), &group_state(h.state(2000)), &hot);
+            assert!(w.said.iter().all(|u| u.act != lab), "{kind:?}: {w:?}");
+        }
+    }
+}
+
 /// The house takes the turns back: what the Lab decided while it held them stands, and binds; what it decides after is
 /// said, never enforced, and the question is the house's again.
 #[test]

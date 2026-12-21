@@ -590,6 +590,8 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "who_could_sto
     ("whether a room can pass judged before its wait ends", "if rest { over } else { self.at }", "self.at"),
 ]]
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "access", test) for label, needle, replacement, test in [
+    ("a handing of one kind unbinds another", "*from <= *since && inside(r)", "*from <= i64::MAX && inside(r)",
+     "a_handing_reaches_only_what_is_put_from_when_it_holds"),
     ("a handing ignored", "if let Some(handed) = kind.and_then(|k| handed.binds(act, k)) {",
      "if let Some(handed) = kind.and_then(|k| handed.binds(act, k)).filter(|_| false) {", "a_labs_rule_within_what_the_house_handed_it_binds"),
     ("a room's say read beyond what it was handed", "return handed.then_some(Because::Delegated);",

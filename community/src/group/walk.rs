@@ -401,7 +401,10 @@ impl Handed {
         let inside = |r: &Scope| room.as_ref().is_some_and(|x| r.covers(x));
         match self.at(kind, *since) {
             Some(r) => Some(inside(r)),
-            None if self.rooms.iter().any(|(_, r, ..)| inside(r)) => Some(false),
+            // Another kind put in a room once it was handed questions is that room's words; what bound before stands.
+            None if (self.rooms.iter()).any(|(_, r, from, _)| *from <= *since && inside(r)) => {
+                Some(false)
+            }
             None => None,
         }
     }

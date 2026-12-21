@@ -244,7 +244,8 @@ the lend gives it) about a thing to one of its rooms by its own procedure
 and inside are canon's `Scope::over` and `covers`): while it holds, a setting of those
 kinds binds only from that room or one inside it (`Because::Delegated`), and
 any other is said, never enforced (`Unenforced::OtherRoom`), as is a setting
-of another kind put in that room; who decides names the room. Taken back, the
+of another kind put in that room once it was first handed a question; one put
+there before binds as it did. Who decides names the room. Taken back, the
 room's power ends and what it decided while it held it stands. The door builds one
 kernel owner per authority from it, and `check` projects it in `Reason`'s
 order, so the door and a page never answer a use differently

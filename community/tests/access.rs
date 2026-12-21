@@ -521,6 +521,45 @@ fn a_group_decides_its_door_and_turns_and_a_shrink_only_where_given() {
     assert_eq!(w.missing.len(), 1, "{w:?}");
 }
 
+/// Sam takes his printer back: his lend now offers nothing, and from then on nobody gets in, Kim's operator seat or
+/// not. Withdrawing is the owner's alone and immediate: no group's answer is asked to agree.
+#[test]
+fn an_unshared_thing_lets_no_one_in_seat_or_not() {
+    let (mut h, _, _) = makerspace();
+    let mut lend = sams_lend();
+    lend.offer.ops.clear();
+    let states = group_state(h.state(2000));
+    let owners =
+        |w: &door::Walk| -> Vec<Holder> { w.missing.iter().map(|m| m.holder.clone()).collect() };
+    for who in ["kim", "bo"] {
+        for (verb, celsius) in [(SET, Some(200)), (STATUS, None)] {
+            let x = sent(who, verb, celsius, "g1");
+            assert_eq!(
+                verdict(&lend, &states, &x),
+                k::Decision::Refused,
+                "{who} {verb}"
+            );
+            let w = door::walk(&lend, &states, &x);
+            assert_eq!(
+                w.owner,
+                Answer::No {
+                    why: [Refused::Offer {
+                        part: Offered::Action
+                    }]
+                    .into()
+                }
+            );
+            assert!(owners(&w).contains(&Holder::Owner { key: key("sam") }));
+        }
+    }
+    // The group agreeing anything after changes nothing.
+    let more = h.propose(None, Value::Limit(Limit::default()), 2100, "ana");
+    h.yeses(&more, 2101, &["bo", "kim"]);
+    let states = group_state(h.state(2200));
+    let kim = sent("kim", SET, Some(200), "g1");
+    assert_eq!(verdict(&lend, &states, &kim), k::Decision::Refused);
+}
+
 /// Each rule that binds on a lend says why, so a page can mark it: the group's door and turns are its own, a job binds
 /// because the lend gives who may ask, and a rule naming only some members because the owner said yes to it.
 #[test]

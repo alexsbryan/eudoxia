@@ -546,6 +546,10 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) fo
     ("a room taken back said given", "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),",
      "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::Given),"),
 ]]
+# Taking a thing back is the owner's alone and immediate: a lend that offers nothing lets no one in, seat or not.
+cases += [("group: access: an action the owner no longer offers let in by the group's yes", door,
+           "part: Offered::Guests | Offered::Action", "part: Offered::Guests", "access",
+           "an_unshared_thing_lets_no_one_in_seat_or_not")]
 # Each rule that binds on a lend says why (walk.rs Because), so a page marks what binds by the owner's yes.
 why_bound = "each_rule_that_binds_says_why"
 cases += [(f"group: access: {label}", walk, needle, replacement, "access", why_bound) for label, needle, replacement in [

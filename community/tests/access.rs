@@ -1389,3 +1389,71 @@ fn a_handing_to_a_room_canon_cannot_name_hands_nothing() {
         w.missing
     );
 }
+
+/// Sam's command to set the printer, put to the commands room by his placing it there; placed at once in another room
+/// too, it is in no one room, and neither the page nor the door lets Kim use it, however the room answers.
+#[test]
+fn no_command_without_a_unique_initial_room() {
+    let mut lend = sams_lend();
+    lend.requires = std::mem::take(&mut lend.narrows);
+    let mut request = sent("kim", SET, Some(240), "g1");
+    request.amount.as_mut().unwrap().name = "celsius".into();
+    let mut view = asked("kim", SET, Some(240), printer());
+    view.op.as_mut().unwrap().key = Some("celsius".into());
+    // The kernel's verdict on the door's question, at the moment `s` was read.
+    let at_door = |s: GroupState| {
+        let at = s.at;
+        let d = door::door(&lend, &group_state(s), &request, at).unwrap();
+        k::inspect(&d.basis, &d.effect, &k::Evidence::default()).decision
+    };
+    let mut let_in = vec![];
+    for other in [
+        None,
+        Some("house.a"),
+        Some("house.b"),
+        Some("house.c"),
+        Some("house.d"),
+    ]
+    .into_iter()
+    .chain(["house.e", "house.f", "house.g", "house.h"].map(Some))
+    {
+        let mut h = House::new(&["sam", "kim", "bo"]);
+        h.adopt(COMMANDS, json!({"rule":"majority"}), 1050, "sam");
+        let c = Command {
+            v: 1,
+            lender: key("sam"),
+            resource: "printer".into(),
+            verb: SET.into(),
+            names: vec![],
+            key: Some(Key {
+                name: "celsius".into(),
+                unit: "celsius".into(),
+                min: 0,
+                max: 260,
+            }),
+            people: [key("kim")].into(),
+        };
+        let p = h.propose(Some(COMMANDS), Value::Command(c), 1300, "sam");
+        h.place(&p, COMMANDS, 1300, "sam");
+        if let Some(room) = other {
+            h.place(&p, room, 1300, "sam");
+        }
+        h.yes(&p, 1301, "bo");
+        let state = h.state(1301);
+        let shown = page(&state, &lend, &view).is_ok();
+        let passed = at_door(state) == k::Decision::Permitted;
+        match other {
+            None => {
+                assert!(
+                    shown && passed,
+                    "placed in the one room with a majority, it works"
+                );
+                assert!(page(&h.state(1300), &lend, &view).is_err());
+                assert_ne!(at_door(h.state(1300)), k::Decision::Permitted);
+            }
+            Some(room) if shown || passed => let_in.push((room, shown, passed)),
+            Some(_) => {}
+        }
+    }
+    assert_eq!(let_in, vec![], "(room, on the page, at the door)");
+}

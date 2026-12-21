@@ -662,12 +662,6 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         .iter()
         .filter(|a| a.ts_unix <= at && !members.contains(a))
         .collect();
-    // Where each commitment was placed, by canon's reading of the placing acts alone: a command counts only in its room.
-    let placing: Vec<Act> = (held.iter())
-        .filter(|a| matches!(a.kind, ActKind::Scoped { .. }))
-        .map(|a| (*a).clone())
-        .collect();
-    let placed = (!placing.is_empty()).then(|| Log::from_acts(placing).derive_at(at));
     // Each setting proposal, then each removal of one.
     let mut puts: Vec<Put> = Vec::new();
     for a in &held {
@@ -681,15 +675,15 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         let Some(setting) = Setting::read(text) else {
             continue;
         };
-        // Only its lender puts a command forward, and only in the room: by another, or elsewhere, it is words.
+        // Only its lender puts a command forward, and only by placing it first in the room alone: by another, first
+        // placed elsewhere or in two rooms at once, it is words.
         if let Ok(Setting {
             value: Value::Command(c),
             ..
         }) = &setting
         {
-            let room = (placed.as_ref()).and_then(|l| l.scope_of(&a.id));
             let theirs = key(&a.actor).as_deref() == Some(c.lender.as_str());
-            if room.map(Scope::as_str) != Some(super::COMMANDS) || !theirs {
+            if first_room(&held, a).map(Scope::as_str) != Some(super::COMMANDS) || !theirs {
                 continue;
             }
         }
@@ -1517,6 +1511,27 @@ fn until(v: &Value) -> Option<i64> {
         Value::Limit(l) => l.until,
         _ => None,
     }
+}
+
+/// The one room `a`'s author first placed it in, as canon files a proposal: none where that first placing names two.
+fn first_room<'a>(held: &[&'a Act], a: &Act) -> Option<&'a Scope> {
+    let mine = |s: &&&'a Act| s.actor == a.actor && s.ts_unix >= a.ts_unix;
+    let placings: Vec<(i64, &Scope)> = (held.iter().filter(mine))
+        .filter_map(|s| match &s.kind {
+            ActKind::Scoped { commitment, scope } if *commitment == a.id => {
+                Some((s.ts_unix, scope))
+            }
+            _ => None,
+        })
+        .collect();
+    let first = placings.iter().map(|(t, _)| *t).min()?;
+    let rooms: BTreeSet<&Scope> = (placings.iter())
+        .filter(|(t, _)| *t == first)
+        .map(|(_, r)| *r)
+        .collect();
+    (rooms.len() == 1)
+        .then(|| rooms.into_iter().next())
+        .flatten()
 }
 
 /// The room that decides a removal its author placed in `placed`, of a setting in `target` (none: the main room), as

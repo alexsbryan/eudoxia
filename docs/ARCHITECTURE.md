@@ -142,7 +142,9 @@ it. Its writer may also place it, in the same second, in the room its words
 name (canon's `scoped`), so canon's own group reader, canon-institution, reads
 it in that room; one placed elsewhere is set aside with its placement, so a
 writer voids only their own setting, and an unplaced setting reads by its words,
-as every record before placing did. It is decided by canon under the procedure adopted for its own
+as every record before placing did. A command counts only when its lender
+first placed it in the commands room alone: placed in two rooms in that first
+second, it is in no one room and is words. It is decided by canon under the procedure adopted for its own
 scope before it was filed, as the record stood at each moment: settled once,
 never reopened.
 Who holds a room inside the house is canon-institution's reading of each grant

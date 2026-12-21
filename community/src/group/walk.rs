@@ -69,6 +69,8 @@ pub enum Part {
     Sanction,
     /// A sanction agreed with no ladder in force: said, never enforced.
     NoLadder,
+    /// A handing of questions to a room ([`super::Delegates`]).
+    Delegates,
 }
 
 impl From<Kind> for Part {
@@ -96,6 +98,9 @@ pub enum Unenforced {
     /// A seat on someone outside the house when it was put: who from outside comes in is the group's door question
     /// (guests), its own to decide within the owner's offer. Seat them once they belong, or let them in as a guest.
     NotMember,
+    /// The question is another room's: the group handed it to a room and this was put elsewhere, or this was put in
+    /// a room the group handed other questions, or none then.
+    OtherRoom,
 }
 
 /// A part of a setting a group has in force on the thing, in some reading of its record, that doesn't bind on this
@@ -123,6 +128,8 @@ pub enum Because {
     Given,
     /// The owner said yes to it in the group's record.
     OwnersYes,
+    /// Put in the room the group handed this question to, while it held it.
+    Delegated,
 }
 
 /// A part of a setting a group has in force on the thing that binds on this request, and why.
@@ -273,7 +280,8 @@ pub fn decides(lend: &Lend) -> Vec<Decides> {
             because,
         };
         for (kind, comes) in kinds {
-            let given = Given::new(lend, group, comes.unwrap_or(Comes::Member), BTreeSet::new());
+            let comes_as = comes.unwrap_or(Comes::Member);
+            let given = Given::new(lend, group, comes_as, BTreeSet::new(), Handed::default());
             let because = match kind {
                 Kind::Job => given.jobs_because("", required),
                 _ => given.because("", Some(kind)),
@@ -340,21 +348,86 @@ pub(crate) enum Given {
         acts: BTreeSet<String>,
         /// The acts the owner said yes to.
         yes: BTreeSet<String>,
+        /// What the group handed its rooms, and where and when each setting was put.
+        handed: Handed,
     },
+}
+
+/// Each kind of question the group handed one of its rooms on the thing, and when, of those it decides itself; and
+/// each setting's room (none: the main one) and the moment it was agreed.
+#[derive(Default)]
+pub(crate) struct Handed {
+    rooms: Vec<(Kind, String, i64, Option<i64>)>,
+    placed: BTreeMap<String, (Option<String>, i64)>,
+}
+
+impl Handed {
+    /// Every handing of a question about `thing` in `state`, and every setting's room and moment.
+    fn of(state: &GroupState, thing: &str) -> Self {
+        let mut out = Handed::default();
+        for p in &state.proposals {
+            let (Some(s), Some(since)) = (&p.setting, p.since) else {
+                continue;
+            };
+            out.placed.insert(p.act.clone(), (s.scope.clone(), since));
+            let Value::Delegates(d) = &s.value else {
+                continue;
+            };
+            if d.thing.0 != thing || !above(s.scope.as_deref(), &d.room) {
+                continue;
+            }
+            let ends = (state.proposals.iter())
+                .filter(|q| q.removes.as_ref() == Some(&p.act) || q.replaces.contains(&p.act))
+                .filter_map(|q| q.since)
+                .min();
+            for k in &d.kinds {
+                out.rooms.push((*k, d.room.clone(), since, ends));
+            }
+        }
+        out
+    }
+    /// The room `kind` was handed to at `t`, if any.
+    fn at(&self, kind: Kind, t: i64) -> Option<&str> {
+        let holds = |(k, _, from, to): &&(Kind, String, i64, Option<i64>)| {
+            *k == kind && *from <= t && to.is_none_or(|e| t < e)
+        };
+        self.rooms.iter().find(holds).map(|(_, r, ..)| r.as_str())
+    }
+    /// Whether `act`'s part of kind `kind` binds as its room's (some), is another room's question (none), or neither.
+    fn binds(&self, act: &str, kind: Kind) -> Option<bool> {
+        let (room, since) = self.placed.get(act)?;
+        let inside = |r: &str| room.as_deref().is_some_and(|x| within(r, x));
+        match self.at(kind, *since) {
+            Some(r) => Some(inside(r)),
+            None if self.rooms.iter().any(|(_, r, ..)| inside(r)) => Some(false),
+            None => None,
+        }
+    }
+}
+
+/// Whether a handing put in `placed` (none: the main room) is the group's, from above the room it hands to: never the
+/// room's own, or one inside it.
+fn above(placed: Option<&str>, room: &str) -> bool {
+    placed.is_none_or(|r| r != room && within(r, room))
+}
+
+/// Whether room `inner` is `outer` or inside it.
+fn within(outer: &str, inner: &str) -> bool {
+    inner == outer
+        || inner
+            .strip_prefix(outer)
+            .is_some_and(|r| r.starts_with('.'))
 }
 
 impl Given {
     /// What `lend` lets `group` (read as `state`) decide on a request that comes as `comes`.
     pub(crate) fn of_lend(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> Self {
-        Given::new(
-            lend,
-            group,
-            comes,
-            owners_yes(state, &lend.lender).collect(),
-        )
+        let yes = owners_yes(state, &lend.lender).collect();
+        Given::new(lend, group, comes, yes, Handed::of(state, &lend.resource))
     }
-    /// What `lend` lets `group` decide on a request that comes as `comes`, with the owner's yes to `yes`.
-    fn new(lend: &Lend, group: &str, comes: Comes, yes: BTreeSet<String>) -> Self {
+    /// What `lend` lets `group` decide on a request that comes as `comes`, with the owner's yes to `yes` and what the
+    /// group handed its rooms: only kinds it decides itself are handed.
+    fn new(lend: &Lend, group: &str, comes: Comes, yes: BTreeSet<String>, handed: Handed) -> Self {
         // The group's door and turns: guests, the most one asking may ask, and how many guests at once.
         let mut floor: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
         if comes == Comes::Guest {
@@ -364,11 +437,48 @@ impl Given {
             Some(g) => (g.kinds.clone(), g.acts.clone()),
             None => Default::default(),
         };
+        let mut handed = handed;
+        handed
+            .rooms
+            .retain(|(k, ..)| floor.contains(k) || kinds.contains(k));
         Given::Lend {
             floor,
             kinds,
             acts,
             yes,
+            handed,
+        }
+    }
+    /// Whether the group decides questions of `kind` itself: its door and turns, or the lend's gift.
+    fn decides(&self, kind: Kind) -> bool {
+        match self {
+            Given::Whole => true,
+            Given::Lend { floor, kinds, .. } => floor.contains(&kind) || kinds.contains(&kind),
+        }
+    }
+    /// Whether `act`, handing questions to `room`, was put above it, by the group.
+    fn handed_above(&self, act: &str, room: &str) -> bool {
+        match self {
+            Given::Whole => true,
+            Given::Lend { handed, .. } => {
+                (handed.placed.get(act)).is_none_or(|(r, _)| above(r.as_deref(), room))
+            }
+        }
+    }
+    /// The room the group hands `kind` to at `t`, if any.
+    fn room(&self, kind: Kind, t: i64) -> Option<&str> {
+        match self {
+            Given::Whole => None,
+            Given::Lend { handed, .. } => handed.at(kind, t),
+        }
+    }
+    /// Why the part of kind `kind` of `act` is said, never enforced: another room's question, or not the group's.
+    fn unbound(&self, act: &str, kind: Option<Kind>) -> Unenforced {
+        match (self, kind) {
+            (Given::Lend { handed, .. }, Some(k)) if handed.binds(act, k).is_some() => {
+                Unenforced::OtherRoom
+            }
+            _ => Unenforced::NotGiven,
         }
     }
     pub(crate) fn binds(&self, act: &str, kind: Option<Kind>) -> bool {
@@ -382,10 +492,15 @@ impl Given {
             kinds,
             acts,
             yes,
+            handed,
         } = self
         else {
             return None;
         };
+        // A question handed to a room is that room's while it held it, and none other's.
+        if let Some(handed) = kind.and_then(|k| handed.binds(act, k)) {
+            return handed.then_some(Because::Delegated);
+        }
         let has = |set: &BTreeSet<Kind>| kind.is_some_and(|k| set.contains(&k));
         match kind {
             None => Some(Because::Door),
@@ -1230,6 +1345,13 @@ fn said(
                     vec![(Part::NoLadder, None, Unenforced::NoLadder)]
                 }
                 None => vec![(Part::Unreadable, given.because(&h.act, None), NotGiven)],
+                Some(Value::Delegates(d)) if !given.handed_above(&h.act, &d.room) => {
+                    vec![(Part::Delegates, None, Unenforced::OtherRoom)]
+                }
+                Some(Value::Delegates(d)) => match d.kinds.iter().all(|k| given.decides(*k)) {
+                    true => vec![],
+                    false => vec![(Part::Delegates, None, NotGiven)],
+                },
                 Some(Value::Limit(l)) => [
                     (l.at_once.is_some(), Kind::AtOnce),
                     (l.no_guests, Kind::NoGuests),
@@ -1238,13 +1360,21 @@ fn said(
                 ]
                 .into_iter()
                 .filter(|(set, _)| *set)
-                .map(|(_, k)| (k.into(), given.because(&h.act, Some(k)), NotGiven))
+                .map(|(_, k)| {
+                    (
+                        k.into(),
+                        given.because(&h.act, Some(k)),
+                        given.unbound(&h.act, Some(k)),
+                    )
+                })
                 .collect(),
                 Some(Value::Job(_)) => {
-                    vec![(Part::Job, given.jobs_because(&h.act, required), NotGiven)]
+                    let why = given.unbound(&h.act, Some(Kind::Job));
+                    vec![(Part::Job, given.jobs_because(&h.act, required), why)]
                 }
                 Some(Value::Seat(s)) => {
-                    vec![(Part::Seat, given.jobs_because(&s.job, required), NotGiven)]
+                    let why = given.unbound(&s.job, Some(Kind::Job));
+                    vec![(Part::Seat, given.jobs_because(&s.job, required), why)]
                 }
                 Some(Value::Together(_)) => {
                     vec![(
@@ -1255,7 +1385,8 @@ fn said(
                 }
                 Some(Value::Sanction(s)) if s.step != Step::Word => {
                     let bound = given.because(&h.act, Some(Kind::Sanction));
-                    vec![(Part::Sanction, bound, NotGiven)]
+                    let why = given.unbound(&h.act, Some(Kind::Sanction));
+                    vec![(Part::Sanction, bound, why)]
                 }
                 Some(
                     Value::Command(_) | Value::Sanction(_) | Value::Repair(_) | Value::Ladder(_),
@@ -1358,6 +1489,34 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
         missing,
         said: told,
         bound,
-        decides: decides(lend),
+        decides: handed(decides(lend), lend, states),
     }
+}
+
+/// `said` with each question a group handed one of its rooms named as that room's, as the group's state now reads.
+fn handed(
+    mut said: Vec<Decides>,
+    lend: &Lend,
+    states: &BTreeMap<String, GroupState>,
+) -> Vec<Decides> {
+    for d in &mut said {
+        let Question::Rule { group, kind, comes } = &d.question else {
+            continue;
+        };
+        let (Some(state), Some(Because::Door | Because::Turns | Because::Given)) =
+            (states.get(group), d.because)
+        else {
+            continue;
+        };
+        let given = Given::of_lend(state, lend, group, comes.unwrap_or(Comes::Member));
+        if let Some(room) = given.room(*kind, state.at) {
+            let room = Some(String::from(room));
+            d.holder = Holder::Group {
+                group: group.clone(),
+                room,
+            };
+            d.because = Some(Because::Delegated);
+        }
+    }
+    said
 }

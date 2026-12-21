@@ -224,7 +224,13 @@ would change it (`Missing`), the owner or a group's room, and who decides
 every part of the lend, rule in force or not (`Decides`, from `decides(lend)`):
 the owner's offer, each group's door and turns, each kind and act the lend
 gives, the rest the owner's, and a required group's approvals in its commands
-room. The door builds one
+room. A group hands questions it decides itself (its door and turns, or what
+the lend gives it) about a thing to one of its rooms by its own procedure
+(`Value::Delegates`, put above that room): while it holds, a setting of those
+kinds binds only from that room or one inside it (`Because::Delegated`), and
+any other is said, never enforced (`Unenforced::OtherRoom`), as is a setting
+of another kind put in that room; who decides names the room. Taken back, the
+room's power ends and what it decided while it held it stands. The door builds one
 kernel owner per authority from it, and `check` projects it in `Reason`'s
 order, so the door and a page never answer a use differently
 (`community/tests/access.rs`: the printer a member lends a makerspace, a

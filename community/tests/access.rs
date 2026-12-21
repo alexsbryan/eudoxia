@@ -10,8 +10,8 @@ mod house;
 use canon_core::Act;
 use eudoxia as k;
 use eudoxia_community::group::{
-    self, Active, Amount, Asked, Command, Decision, Declared, GroupState, Job, Key, Limit, Offer,
-    Reason, Seat, Slice, Starts, Takes, ThingId, Use, Value, Who,
+    self, Active, Amount, Asked, Command, Decision, Declared, Delegates, GroupState, Job, Key,
+    Limit, Offer, Reason, Seat, Slice, Starts, Takes, ThingId, Use, Value, Who,
     door::{
         self, Answer, Because, Comes, Decides, Gives, Holder, Kind, Lend, Missing, Offered, Part,
         Question, Refused, Sent, Stated, Unenforced, Using,
@@ -1071,4 +1071,242 @@ fn a_seat_ends_when_its_member_leaves_and_is_not_restored_on_return() {
         (held(&seat), held(&again)),
         (group::Standing::Ended, group::Standing::In)
     );
+}
+
+/// The Lab: a room inside Makerspace that Kim holds, deciding by one holder's yes, as the house agreed.
+const LAB: &str = "house.lab";
+
+/// Makerspace, with the Lab given to Kim by the house's procedure.
+fn department() -> (House, String) {
+    let (mut h, job, _) = makerspace();
+    h.adopt(LAB, json!({"rule":"standing"}), 1400, "ana");
+    let lab = h.grant(LAB, "kim", 1410, "ana");
+    h.yeses(&lab, 1411, &["bo", "sam"]);
+    (h, job)
+}
+
+/// The house hands `kinds` of question about the printer to the Lab, by its own procedure, at `at`.
+fn delegate(h: &mut House, kinds: &[Kind], at: i64) -> String {
+    let d = Value::Delegates(Delegates {
+        thing: printer(),
+        kinds: kinds.iter().copied().collect(),
+        room: LAB.into(),
+    });
+    let d = h.propose(None, d, at, "ana");
+    h.yeses(&d, at + 1, &["bo", "sam"]);
+    d
+}
+
+/// The most the temperature may be set to, put in `room` (none: the house's main one).
+fn hottest(h: &mut House, room: Option<&str>, celsius: i64, at: i64) -> String {
+    let most = Value::Limit(Limit {
+        thing: Some(printer()),
+        most: [(
+            SET.to_string(),
+            Amount {
+                value: celsius,
+                unit: "celsius".into(),
+            },
+        )]
+        .into(),
+        ..Limit::default()
+    });
+    let id = h.propose(room, most, at, "kim");
+    if room.is_none() {
+        h.yeses(&id, at + 1, &["bo", "ana"]);
+    }
+    id
+}
+
+/// Each part said, never enforced, by act: its part and why.
+fn said_of(w: &door::Walk) -> BTreeSet<(String, Part, Unenforced)> {
+    (w.said.iter())
+        .map(|u| (u.act.clone(), u.part, u.why))
+        .collect()
+}
+
+/// The house hands the Lab its turns on the printer: the Lab's most binds, and a refusal names the Lab's room as who
+/// decides it, as the walk's "who decides" does.
+#[test]
+fn a_labs_rule_within_what_the_house_handed_it_binds() {
+    let (mut h, _) = department();
+    delegate(&mut h, &[Kind::Most], 1500);
+    let lab = hottest(&mut h, Some(LAB), 200, 1600);
+    let s = h.state(2000);
+    let states = group_state(s.clone());
+    let lend = sams_lend();
+    let hot = sent("kim", SET, Some(220), "g1");
+    let w = door::walk(&lend, &states, &hot);
+    let over = Refused::Setting {
+        act: lab.clone(),
+        part: Part::Most,
+    };
+    let room = Holder::Group {
+        group: "g1".into(),
+        room: Some(LAB.into()),
+    };
+    assert_eq!(
+        w.missing,
+        vec![Missing {
+            refused: over,
+            holder: room.clone()
+        }]
+    );
+    assert!(
+        w.bound
+            .iter()
+            .any(|b| b.act == lab && b.because == Because::Delegated),
+        "{w:?}"
+    );
+    assert_eq!(verdict(&lend, &states, &hot), k::Decision::Refused);
+    let cool = sent("kim", SET, Some(180), "g1");
+    assert_eq!(verdict(&lend, &states, &cool), k::Decision::Permitted);
+    let turns = (w.decides.iter())
+        .find(|d| {
+            matches!(
+                &d.question,
+                Question::Rule {
+                    kind: Kind::Most,
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    assert_eq!(
+        (&turns.holder, turns.because),
+        (&room, Some(Because::Delegated))
+    );
+}
+
+/// What the house didn't hand the Lab stays the house's: the Lab's own no-guests rule is said, never enforced, and who
+/// decides it is the house's main room, even after the Lab hands it to itself; while the Lab holds the turns, a most
+/// the house puts after is said too.
+#[test]
+fn a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house() {
+    let (mut h, _) = department();
+    delegate(&mut h, &[Kind::Most], 1500);
+    // The Lab handing itself the door hands it nothing: only the house, from above, hands its questions on.
+    let itself = Value::Delegates(Delegates {
+        thing: printer(),
+        kinds: [Kind::NoGuests].into(),
+        room: LAB.into(),
+    });
+    let itself = h.propose(Some(LAB), itself, 1550, "kim");
+    let closed = Value::Limit(Limit {
+        thing: Some(printer()),
+        no_guests: true,
+        ..Limit::default()
+    });
+    let closed = h.propose(Some(LAB), closed, 1600, "kim");
+    let house = hottest(&mut h, None, 150, 1700);
+    let states = group_state(h.state(2000));
+    let w = door::walk(&sams_lend(), &states, &sent("kim", SET, Some(220), "g1"));
+    assert!(matches!(w.groups["g1"], Answer::Yes { .. }), "{w:?}");
+    let want = [
+        (itself, Part::Delegates, Unenforced::OtherRoom),
+        (closed, Part::NoGuests, Unenforced::OtherRoom),
+        (house, Part::Most, Unenforced::OtherRoom),
+    ];
+    assert_eq!(said_of(&w), want.into());
+    let door = (w.decides.iter())
+        .find(|d| {
+            matches!(
+                &d.question,
+                Question::Rule {
+                    kind: Kind::NoGuests,
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    let main = Holder::Group {
+        group: "g1".into(),
+        room: None,
+    };
+    assert_eq!(door.holder, main);
+}
+
+/// The house takes the turns back: what the Lab decided while it held them stands, and binds; what it decides after is
+/// said, never enforced, and the question is the house's again.
+#[test]
+fn taking_back_what_the_house_handed_the_lab_ends_its_power_not_its_decisions() {
+    let (mut h, _) = department();
+    let d = delegate(&mut h, &[Kind::Most], 1500);
+    let before = hottest(&mut h, Some(LAB), 200, 1600);
+    let back = h.retract(&d, 1700, "ana");
+    h.yeses(&back, 1701, &["bo", "sam"]);
+    let after = hottest(&mut h, Some(LAB), 150, 1800);
+    let states = group_state(h.state(2000));
+    let lend = sams_lend();
+    let w = door::walk(&lend, &states, &sent("kim", SET, Some(180), "g1"));
+    assert!(matches!(w.groups["g1"], Answer::Yes { .. }), "{w:?}");
+    assert_eq!(
+        said_of(&w),
+        [(after, Part::Most, Unenforced::OtherRoom)].into()
+    );
+    let hot = sent("kim", SET, Some(220), "g1");
+    let w = door::walk(&lend, &states, &hot);
+    let stands = Refused::Setting {
+        act: before,
+        part: Part::Most,
+    };
+    assert_eq!(
+        w.groups["g1"],
+        Answer::No {
+            why: [stands].into()
+        }
+    );
+    let turns = (w.decides.iter())
+        .find(|d| {
+            matches!(
+                &d.question,
+                Question::Rule {
+                    kind: Kind::Most,
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    let main = Holder::Group {
+        group: "g1".into(),
+        room: None,
+    };
+    assert_eq!(
+        (&turns.holder, turns.because),
+        (&main, Some(Because::Turns))
+    );
+}
+
+/// The house can hand on only what it decides itself: Sam's lend gives it no say over which members may use the
+/// printer, so handing that to the Lab hands nothing. The handing is said, never enforced, and the Lab's rule on it is
+/// Sam's question still.
+#[test]
+fn the_house_cannot_hand_the_lab_what_the_lend_never_gave_it() {
+    let (mut h, _) = department();
+    let d = delegate(&mut h, &[Kind::Members], 1500);
+    let only = Value::Limit(Limit {
+        thing: Some(printer()),
+        members: Some([key("kim")].into()),
+        ..Limit::default()
+    });
+    let only = h.propose(Some(LAB), only, 1600, "kim");
+    let states = group_state(h.state(2000));
+    let w = door::walk(&sams_lend(), &states, &sent("bo", SET, Some(220), "g1"));
+    let want = [
+        (d, Part::Delegates, Unenforced::NotGiven),
+        (only, Part::Members, Unenforced::NotGiven),
+    ];
+    assert_eq!(said_of(&w), want.into());
+    let members = (w.decides.iter())
+        .find(|d| {
+            matches!(
+                &d.question,
+                Question::Rule {
+                    kind: Kind::Members,
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    assert_eq!(members.holder, Holder::Owner { key: key("sam") });
 }

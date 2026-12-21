@@ -69,6 +69,19 @@ pub enum Value {
     /// How mild a sanction must be: by how many were in force on the same member and rule when its breach happened,
     /// since their last repair then.
     Ladder(Ladder),
+    /// Questions about a thing the group hands to one of its rooms ([`Delegates`]).
+    Delegates(Delegates),
+}
+
+/// Kinds of question about one thing the group hands to one of its rooms, by its own procedure: while it holds, a
+/// setting of those kinds binds only from that room or one inside it. Only what the group decides itself is handed
+/// (its door and turns, or what the lend gives it); taking it back ends the room's power, not what it decided.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Delegates {
+    pub thing: ThingId,
+    pub kinds: BTreeSet<super::walk::Kind>,
+    pub room: String,
 }
 
 /// A step on one member (by first key), for a breach of one adopted rule (`cites`, by act id), on one thing. Its
@@ -300,6 +313,7 @@ impl Value {
             Value::Job(j) => j.thing.as_ref(),
             Value::Together(t) => t.thing.as_ref(),
             Value::Sanction(s) => Some(&s.thing),
+            Value::Delegates(d) => Some(&d.thing),
             Value::Seat(_) | Value::Command(_) | Value::Repair(_) | Value::Ladder(_) => None,
         }
     }

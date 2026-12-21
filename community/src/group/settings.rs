@@ -81,8 +81,38 @@ pub enum Value {
 pub struct Delegates {
     pub thing: ThingId,
     pub kinds: BTreeSet<super::walk::Kind>,
-    /// The room, as canon names one: a name canon refuses makes the setting unreadable, never a room.
-    pub room: canon_core::Scope,
+    /// The room, by name: a name with an empty part makes the setting unreadable, never a room.
+    pub room: Room,
+}
+
+/// A room's name: parts separated by dots, none of them empty. Which room is inside which is the institution's to say.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Room(String);
+
+impl Room {
+    /// A name as written, trimmed; none where a part of it is empty, never repaired.
+    pub fn new(name: &str) -> Option<Self> {
+        let name = name.trim();
+        let empty = name.is_empty() || name.split('.').any(|part| part.trim().is_empty());
+        (!empty).then(|| Room(name.into()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Room {
+    type Error = String;
+    fn try_from(name: String) -> Result<Self, String> {
+        Room::new(&name).ok_or(name)
+    }
+}
+
+impl From<Room> for String {
+    fn from(room: Room) -> String {
+        room.0
+    }
 }
 
 /// A step on one member (by first key), for a breach of one adopted rule (`cites`, by act id), on one thing. Its

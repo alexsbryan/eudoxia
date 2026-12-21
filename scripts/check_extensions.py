@@ -433,11 +433,12 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) fo
 chosen = "a_groups_door_and_turns_bind_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
     ("a group shrinks a member's offer without their yes", "        if comes == Comes::Guest {\n", "        if true {\n"),
-    ("the lender's yes ignored", "let yes = owners_yes(state, &lend.lender).collect();",
-     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();"),
+    ("the lender's yes ignored", "let yes = owners_yes(facts, &lend.lender).collect();",
+     "let yes = owners_yes(facts, &lend.lender).filter(|_| false).collect();"),
     ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
     ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
-    ("someone else's assent counted as the lender's", ".filter(|a| theirs(&a.by))", ".filter(|_| true)"),
+    ("someone else's assent counted as the lender's", ".filter(move |(_, d)| d.yes.contains(owner))",
+     ".filter(move |(_, d)| !d.yes.is_empty())"),
 ]]
 # One decider for each entry: what the state says an entry came to is the fold's own accounting, so one said counted
 # reached canon's fold, and a setting outside the house is said to bind nothing, never dropped.
@@ -593,7 +594,7 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "who_could_sto
 cases += [("group: a door yes on readings that differ on why", walk, "Answer::Yes { .. } => each.iter().all(|a| a == first),",
            "Answer::Yes { .. } => each.iter().all(|a| kind(a) == kind(first)),", "access", "two_different_appointments_for_the_same_person")]
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "access", test) for label, needle, replacement, test in [
-    ("a handing of one kind unbinds another", "*from <= *since && inside(r)", "*from <= i64::MAX && inside(r)",
+    ("a handing of one kind unbinds another", "h.from <= since && inside(h)", "h.from <= i64::MAX && inside(h)",
      "a_handing_reaches_only_what_is_put_from_when_it_holds"),
     ("a handing ignored", "if let Some(handed) = kind.and_then(|k| handed.binds(act, k)) {",
      "if let Some(handed) = kind.and_then(|k| handed.binds(act, k)).filter(|_| false) {", "a_labs_rule_within_what_the_house_handed_it_binds"),
@@ -603,18 +604,34 @@ cases += [(f"group: delegation: {label}", walk, needle, replacement, "access", t
      "            d.because = Some(Because::Delegated);\n            d.holder = Holder::Group { group: group.clone(), room: None };\n", "a_labs_rule_within_what_the_house_handed_it_binds"),
     ("another room's question said not given", "Some(k)) if handed.binds(act, k).is_some() => {\n                Unenforced::OtherRoom",
      "Some(k)) if handed.binds(act, k).is_some() => {\n                Unenforced::NotGiven", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
-    ("a room handing itself a question", "if d.thing.0 != thing || !above(placed.as_ref(), &d.room) {",
-     "if d.thing.0 != thing {", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
-    ("a room's own handing read as from above", "p.over(Some(room), false) == Ok(canon_core::Decides::Placed)",
-     "p.covers(room)", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
-    ("a room's handing to itself left unsaid", "Some(Value::Delegates(d)) if !given.handed_above(&h.act, &d.room) => {",
-     "Some(Value::Delegates(d)) if false && !given.handed_above(&h.act, &d.room) => {", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
-    ("taking a handing back never ends it", ".filter(|q| q.removes.as_ref() == Some(&p.act) || q.replaces.contains(&p.act))",
-     ".filter(|_| false)", "taking_back_what_the_house_handed_the_lab_ends_its_power_not_its_decisions"),
-    ("a room's past decisions read as of now", "match self.at(kind, *since) {", "match self.at(kind, i64::MAX) {", "taking_back_what_the_house_handed_the_lab_ends_its_power_not_its_decisions"),
+    ("a room's handing to itself left unsaid", "Some(Value::Delegates(_)) if !given.handed_above(&h.act) => {",
+     "Some(Value::Delegates(_)) if false && !given.handed_above(&h.act) => {", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
+    ("a room's past decisions read as of now", "match self.at(kind, since) {", "match self.at(kind, i64::MAX) {", "taking_back_what_the_house_handed_the_lab_ends_its_power_not_its_decisions"),
     ("a group hands on what it never decided", ".retain(|(k, ..)| floor.contains(k) || kinds.contains(k));",
      ".retain(|_| true);", "the_house_cannot_hand_the_lab_what_the_lend_never_gave_it"),
     ("a handing beyond the group left unsaid", "false => vec![(Part::Delegates, None, NotGiven)],", "false => vec![],", "the_house_cannot_hand_the_lab_what_the_lend_never_gave_it"),
+]]
+# Where each setting sits and from when, as this crate reads a record into plain facts until the institution's reader
+# hands them over: the same faults, now in that reading.
+facts = "community/src/group/facts.rs"
+cases += [(f"group: delegation: {label}", facts, needle, replacement, "access", test) for label, needle, replacement, test in [
+    ("a room handing itself a question", "if !placed(&p.act).as_ref().is_none_or(above) {", "if false {",
+     "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
+    ("a room's own handing read as from above", "p.over(Some(&room), false) == Ok(canon_core::Decides::Placed)",
+     "p.covers(&room)", "a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house"),
+    ("taking a handing back never ends it", ".filter(|q| q.removes.as_ref() == Some(&p.act) || q.replaces.contains(&p.act))",
+     ".filter(|_| false)", "taking_back_what_the_house_handed_the_lab_ends_its_power_not_its_decisions"),
+    ("a handing read as reaching a room outside it", ".filter(|a| placed(a).is_some_and(|x| room.covers(&x)))",
+     ".filter(|a| placed(a).is_some())", "a_rule_from_a_room_beside_the_one_handed_the_question_is_said"),
+    ("a person's first answer read as their latest", "if latest.get(by).is_none_or(|(at, _)| a.at >= *at) {",
+     "if latest.get(by).is_none_or(|(at, _)| a.at < *at) {", "a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes"),
+]]
+# The walk on plain facts alone: what a handing reaches is the reader's fact, never reworked here.
+cases += [(f"group: facts: {label}", walk, needle, replacement, "facts", test) for label, needle, replacement, test in [
+    ("a handing binds what it doesn't reach", "let inside = |h: &Handing| h.reaches.contains(act);",
+     "let inside = |_: &Handing| true;", "a_handing_binds_only_what_it_reaches_from_when_it_holds"),
+    ("a reading in doubt read as the first", "let each: Vec<Answer> = (facts.alternatives.iter())",
+     "let each: Vec<Answer> = (facts.alternatives.iter().take(1))", "a_limit_in_force_binds_and_a_reading_in_doubt_is_no_yes"),
 ]]
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_join_is_decided_by_the_houses_procedure_and_never_makes_a_member") for label, needle, replacement in [
     ("a join never read", "        ActKind::Grant { scope, .. } => Some(scope.clone()),",
@@ -676,13 +693,13 @@ cases += [(f"group: access: {label}", name, needle, replacement, "access", test)
      "            holder: Holder::Owner {\n                key: lend.lender.clone(),\n            },",
      "            holder: Holder::Group {\n                group: lend.narrows.iter().next().cloned().unwrap_or_default(),\n"
      "                room: None,\n            },", "the_printer_table"),
-    ("a page reads a lend's terms as binding every setting", check_rs, "Some((l, g)) => Given::of_lend(state, l, g, comes),",
+    ("a page reads a lend's terms as binding every setting", check_rs, "Some((l, g)) => Given::of_lend(facts, l, g, comes),",
      "Some(_) => Given::Whole,", "a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes"),
     ("a job's holder let past the group's own most", walk, "    j.findings.extend(seated);\n    j\n}",
      "    if granted {\n        j.findings.retain(|f| !matches!(f.stage, Stage::Over | Stage::Units));\n    }\n"
      "    j.findings.extend(seated);\n    j\n}", "a_jobs_holder_is_held_to_the_groups_own_most"),
-    ("the owner's yes to a job never read", walk, "let yes = owners_yes(state, &lend.lender).collect();",
-     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();",
+    ("the owner's yes to a job never read", walk, "let yes = owners_yes(facts, &lend.lender).collect();",
+     "let yes = owners_yes(facts, &lend.lender).filter(|_| false).collect();",
      "taking_back_a_gift_ends_the_power_not_the_decision"),
     ("a group decides at once for its own members by default", walk, "[Kind::NoGuests, Kind::Most].into()",
      "[Kind::NoGuests, Kind::Most, Kind::AtOnce].into()", "a_group_decides_its_door_and_turns_and_a_shrink_only_where_given"),

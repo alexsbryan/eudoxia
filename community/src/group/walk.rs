@@ -16,9 +16,10 @@
 //! yes. A check that names no lend reads as every check before lends were stated: every setting the group has in force
 //! binds, so it never lets in what the owner's terms would keep out.
 use super::{
-    Active, Amount, COMMANDS, Command, Decision, Declared, GroupLayer, GroupState, Held, Job,
-    Limit, Offer, Reason, Seated, Standing, Step, ThingId, Value, View,
+    Active, Amount, COMMANDS, Command, Decision, Declared, GroupLayer, Held, Job, Limit, Offer,
+    Reason, Seated, Standing, Step, ThingId, Value,
     door::{Comes, Lend, Sent, Using},
+    facts::{Alternative, Facts, Handing},
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -26,7 +27,6 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use canon_core::Scope;
 use serde::{Deserialize, Serialize};
 
 /// Each kind of question about a lend a group's setting can decide, as the walk tells them apart.
@@ -339,7 +339,7 @@ pub struct Walk {
 
 /// Which of a group's settings bind: every one (a check naming no lend), or those its door and turns, the lend's gift
 /// and the owner's yes reach.
-pub(crate) enum Given {
+pub(crate) enum Given<'a> {
     Whole,
     Lend {
         /// The group's door and turns.
@@ -350,81 +350,66 @@ pub(crate) enum Given {
         /// The acts the owner said yes to.
         yes: BTreeSet<String>,
         /// What the group handed its rooms, and where and when each setting was put.
-        handed: Handed,
+        handed: Handed<'a>,
     },
 }
 
-/// Each kind of question the group handed one of its rooms on the thing, and when, of those it decides itself; and
-/// each setting's room (none: the main one) and the moment it was agreed.
+/// Each kind of question the group handed one of its rooms on the thing, of those it decides itself, by the handing;
+/// each setting's moment it came into force, by act; and every handing from above, by act.
 #[derive(Default)]
-pub(crate) struct Handed {
-    rooms: Vec<(Kind, Scope, i64, Option<i64>)>,
-    placed: BTreeMap<String, (Option<Scope>, i64)>,
+pub(crate) struct Handed<'a> {
+    rooms: Vec<(Kind, &'a Handing)>,
+    since: BTreeMap<&'a str, i64>,
+    above: BTreeSet<&'a str>,
 }
 
-impl Handed {
-    /// Every handing of a question about `thing` in `state`, and every setting's room and moment.
-    fn of(state: &GroupState, thing: &str) -> Self {
-        let mut out = Handed::default();
-        for p in &state.proposals {
-            let (Some(s), Some(since)) = (&p.setting, p.since) else {
-                continue;
-            };
-            let placed = s.scope.as_deref().and_then(Scope::new);
-            out.placed.insert(p.act.clone(), (placed.clone(), since));
-            let Value::Delegates(d) = &s.value else {
-                continue;
-            };
-            if d.thing.0 != thing || !above(placed.as_ref(), &d.room) {
-                continue;
-            }
-            let ends = (state.proposals.iter())
-                .filter(|q| q.removes.as_ref() == Some(&p.act) || q.replaces.contains(&p.act))
-                .filter_map(|q| q.since)
-                .min();
-            for k in &d.kinds {
-                out.rooms.push((*k, d.room.clone(), since, ends));
-            }
+impl<'a> Handed<'a> {
+    /// Every handing of a question about `thing` in `facts`, and every setting's moment.
+    fn of(facts: &'a Facts, thing: &str) -> Self {
+        let since = (facts.decided.iter()).filter_map(|(a, d)| Some((a.as_str(), d.since?)));
+        let handings = facts.handings.iter();
+        Handed {
+            rooms: (handings.clone().filter(|h| h.thing.0 == thing))
+                .flat_map(|h| h.kinds.iter().map(move |k| (*k, h)))
+                .collect(),
+            since: since.collect(),
+            above: handings.map(|h| h.act.as_str()).collect(),
         }
-        out
     }
-    /// The room `kind` was handed to at `t`, if any.
-    fn at(&self, kind: Kind, t: i64) -> Option<&Scope> {
-        let holds = |(k, _, from, to): &&(Kind, Scope, i64, Option<i64>)| {
-            *k == kind && *from <= t && to.is_none_or(|e| t < e)
-        };
-        self.rooms.iter().find(holds).map(|(_, r, ..)| r)
+    /// The handing of `kind` in force at `t`, if any.
+    fn at(&self, kind: Kind, t: i64) -> Option<&'a Handing> {
+        let holds =
+            |(k, h): &&(Kind, &Handing)| *k == kind && h.from <= t && h.until.is_none_or(|e| t < e);
+        self.rooms.iter().find(holds).map(|(_, h)| *h)
     }
     /// Whether `act`'s part of kind `kind` binds as its room's (some), is another room's question (none), or neither.
     fn binds(&self, act: &str, kind: Kind) -> Option<bool> {
-        let (room, since) = self.placed.get(act)?;
-        let inside = |r: &Scope| room.as_ref().is_some_and(|x| r.covers(x));
-        match self.at(kind, *since) {
-            Some(r) => Some(inside(r)),
+        let since = *self.since.get(act)?;
+        let inside = |h: &Handing| h.reaches.contains(act);
+        match self.at(kind, since) {
+            Some(h) => Some(inside(h)),
             // Another kind put in a room once it was handed questions is that room's words; what bound before stands.
-            None if (self.rooms.iter()).any(|(_, r, from, _)| *from <= *since && inside(r)) => {
-                Some(false)
-            }
+            None if (self.rooms.iter()).any(|(_, h)| h.from <= since && inside(h)) => Some(false),
             None => None,
         }
     }
 }
 
-/// Whether a handing put in `placed` (none: the main room) is the group's, from above the room it hands to, as canon's
-/// `Scope::over` says the higher of two nested rooms decides: never the room's own, or one inside it.
-fn above(placed: Option<&Scope>, room: &Scope) -> bool {
-    placed.is_none_or(|p| p.over(Some(room), false) == Ok(canon_core::Decides::Placed))
-}
-
-impl Given {
-    /// What `lend` lets `group` (read as `state`) decide on a request that comes as `comes`.
-    pub(crate) fn of_lend(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> Self {
-        let yes = owners_yes(state, &lend.lender).collect();
-        Given::new(lend, group, comes, yes, Handed::of(state, &lend.resource))
+impl<'a> Given<'a> {
+    /// What `lend` lets `group` (read as `facts`) decide on a request that comes as `comes`.
+    pub(crate) fn of_lend(facts: &'a Facts, lend: &Lend, group: &str, comes: Comes) -> Self {
+        let yes = owners_yes(facts, &lend.lender).collect();
+        Given::new(lend, group, comes, yes, Handed::of(facts, &lend.resource))
     }
     /// What `lend` lets `group` decide on a request that comes as `comes`, with the owner's yes to `yes` and what the
     /// group handed its rooms: only kinds it decides itself are handed.
-    fn new(lend: &Lend, group: &str, comes: Comes, yes: BTreeSet<String>, handed: Handed) -> Self {
+    fn new(
+        lend: &Lend,
+        group: &str,
+        comes: Comes,
+        yes: BTreeSet<String>,
+        handed: Handed<'a>,
+    ) -> Self {
         // The group's door and turns: guests, the most one asking may ask, and how many guests at once.
         let mut floor: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
         if comes == Comes::Guest {
@@ -453,12 +438,12 @@ impl Given {
             Given::Lend { floor, kinds, .. } => floor.contains(&kind) || kinds.contains(&kind),
         }
     }
-    /// Whether `act`, handing questions to `room`, was put above it, by the group.
-    fn handed_above(&self, act: &str, room: &Scope) -> bool {
+    /// Whether `act`, handing questions to a room, was put above it, by the group: one never in force hands nothing.
+    fn handed_above(&self, act: &str) -> bool {
         match self {
             Given::Whole => true,
             Given::Lend { handed, .. } => {
-                (handed.placed.get(act)).is_none_or(|(r, _)| above(r.as_ref(), room))
+                !handed.since.contains_key(act) || handed.above.contains(act)
             }
         }
     }
@@ -466,7 +451,7 @@ impl Given {
     fn room(&self, kind: Kind, t: i64) -> Option<&str> {
         match self {
             Given::Whole => None,
-            Given::Lend { handed, .. } => handed.at(kind, t).map(Scope::as_str),
+            Given::Lend { handed, .. } => handed.at(kind, t).map(|h| h.room.as_str()),
         }
     }
     /// Why the part of kind `kind` of `act` is said, never enforced: another room's question, or not the group's.
@@ -537,19 +522,12 @@ impl Given {
     }
 }
 
-/// Each setting `owner` said yes to in the record: they put it, or their latest answer to it is yes. The state says an
-/// answer only where every reading holds it, so one not tied to their key is never theirs.
-fn owners_yes<'a>(state: &'a GroupState, owner: &'a str) -> impl Iterator<Item = String> + 'a {
-    let theirs = move |by: &Option<String>| by.as_deref() == Some(owner);
-    (state.proposals.iter())
-        .filter(move |p| {
-            theirs(&p.by)
-                || (p.answers.iter())
-                    .filter(|a| theirs(&a.by))
-                    .max_by_key(|a| a.at)
-                    .is_some_and(|a| a.agrees)
-        })
-        .map(|p| p.act.clone())
+/// Each setting `owner` said yes to in the record: they put it, or their latest answer to it is yes. The facts say
+/// a yes only where every reading holds it, so one not tied to their key is never theirs.
+fn owners_yes<'a>(facts: &'a Facts, owner: &'a str) -> impl Iterator<Item = String> + 'a {
+    (facts.decided.iter())
+        .filter(move |(_, d)| d.yes.contains(owner))
+        .map(|(act, _)| act.clone())
 }
 
 /// An amount a request states: the name of its key, where a command states one, its unit and value, never converted.
@@ -594,7 +572,7 @@ pub(crate) struct Ctx<'a> {
     pub offer: &'a Offer,
     pub lend: Option<&'a Lend>,
     pub group: &'a str,
-    pub given: &'a Given,
+    pub given: &'a Given<'a>,
     pub required: bool,
     pub using: Option<&'a Using>,
 }
@@ -668,7 +646,7 @@ pub(crate) fn sets(of: Option<&ThingId>, thing: &ThingId) -> bool {
     of.is_none_or(|t| t == thing)
 }
 
-impl View {
+impl Alternative {
     pub(crate) fn held(&self) -> impl Iterator<Item = (&Held, &Value)> {
         (self.settings.iter()).filter_map(|h| Some((h, h.value.as_ref()?)))
     }
@@ -808,7 +786,7 @@ fn covers(c: &Command, lend: &Lend, r: &Request) -> bool {
 /// One reading's walk for one group, every step in [`Stage`]'s order and none skipped, so every finding is said: what
 /// can't be read, the group's door, its members, sanctions, its jobs, its mosts, its counts, and its approvals where
 /// the lend requires it. Only the parts `c.given` binds are judged.
-pub(crate) fn judge(v: &View, c: &Ctx, r: &Request) -> Judged {
+pub(crate) fn judge(v: &Alternative, c: &Ctx, r: &Request) -> Judged {
     let thing = c.thing;
     let mut j = Judged::default();
     let held = (v.settings.iter()).filter(|h| h.standing == Standing::In);
@@ -971,7 +949,13 @@ pub(crate) fn judge(v: &View, c: &Ctx, r: &Request) -> Judged {
 /// taken up; a job named in a together only with every job it names. Whether one grants it, and what keeps it out;
 /// the seats it stood on into `seats`. Where no job keeps `op`, nothing here decides it: a page's whole check says
 /// it can't judge that.
-fn jobs(v: &View, c: &Ctx, r: &Request, op: &str, seats: &mut Vec<Seated>) -> (bool, Vec<Finding>) {
+fn jobs(
+    v: &Alternative,
+    c: &Ctx,
+    r: &Request,
+    op: &str,
+    seats: &mut Vec<Seated>,
+) -> (bool, Vec<Finding>) {
     let thing = c.thing;
     let mut out = Vec::new();
     let deciding = |h: &Held| h.standing == Standing::In && c.given.jobs(&h.act, c.required);
@@ -1104,7 +1088,7 @@ fn nearest(why: &[Reason]) -> Reason {
 /// Whether member `k` holds job revision `(h, j)`, taken up as `named` (or not named): the seat it stands on, or why
 /// not.
 fn standing(
-    v: &View,
+    v: &Alternative,
     (h, j): (&Held, &Job),
     k: &str,
     named: Option<&Active>,
@@ -1201,10 +1185,10 @@ fn answered(j: Judged) -> Answer {
     }
 }
 
-/// What can't be known in `state` that shuts its answer on `thing`: where the lend requires the group, what hides its
+/// What can't be known in `facts` that shuts its answer on `thing`: where the lend requires the group, what hides its
 /// approvals too. A check naming no lend reads only what shuts the thing's settings.
 pub(crate) fn shut(
-    state: &GroupState,
+    facts: &Facts,
     thing: &ThingId,
     given: &Given,
     required: bool,
@@ -1213,16 +1197,16 @@ pub(crate) fn shut(
         Given::Whole => !u.commands && sets(u.thing.as_ref(), thing),
         Given::Lend { .. } => (required && u.commands) || sets(u.thing.as_ref(), thing),
     };
-    state.unknown.iter().filter(shuts).map(|u| u.reason).min()
+    facts.unknown.iter().filter(shuts).map(|u| u.reason).min()
 }
 
-/// `state`'s answer for `group` to `sent` on `lend`: what every reading of its record answers, unknown where they
+/// `facts`'s answer for `group` to `sent` on `lend`: what every reading of its record answers, unknown where they
 /// differ or where something it rests on can't be known.
-pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answer {
+pub fn answer_facts(facts: &Facts, lend: &Lend, sent: &Sent, group: &str) -> Answer {
     let thing = ThingId(lend.resource.clone());
     let required = lend.requires.contains(group);
-    let given = Given::of_lend(state, lend, group, sent.comes);
-    if let Some(reason) = shut(state, &thing, &given, required) {
+    let given = Given::of_lend(facts, lend, group, sent.comes);
+    if let Some(reason) = shut(facts, &thing, &given, required) {
         return Answer::Unknown { reason };
     }
     let r = Request::sent(sent);
@@ -1235,7 +1219,7 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answ
         required,
         using: Some(&sent.using),
     };
-    let each: Vec<Answer> = (state.views.iter())
+    let each: Vec<Answer> = (facts.alternatives.iter())
         .map(|v| answered(judge(v, &c, &r)))
         .collect();
     let Some(first) = each.first() else {
@@ -1270,21 +1254,21 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answ
     }
 }
 
-/// Each part of a setting `state` has in force on `lend`'s thing, for `group` on a request that comes as `comes`: those
+/// Each part of a setting `facts` has in force on `lend`'s thing, for `group` on a request that comes as `comes`: those
 /// that don't bind (a limit's parts, a sanction and a job, its seats and togethers with it, the lend leaves with the
 /// owner; a setting put outside the house; a sanction with no ladder), and those that do, each with why. An approval is
 /// read wherever the group is required and lets in nothing more where it only narrows, so it is in neither.
 fn said(
-    state: &GroupState,
+    facts: &Facts,
     lend: &Lend,
     group: &str,
     comes: Comes,
 ) -> (BTreeSet<Unbound>, BTreeSet<Bound>) {
     let thing = ThingId(lend.resource.clone());
-    let given = Given::of_lend(state, lend, group, comes);
+    let given = Given::of_lend(facts, lend, group, comes);
     let required = lend.requires.contains(group);
     let (mut out, mut bound) = (BTreeSet::new(), BTreeSet::new());
-    for v in &state.views {
+    for v in &facts.alternatives {
         // A seat sets its job's thing; a job this reading doesn't hold names none, so every thing.
         let job = |id: &str| {
             (v.settings.iter())
@@ -1317,7 +1301,7 @@ fn said(
                     vec![(Part::NoLadder, None, Unenforced::NoLadder)]
                 }
                 None => vec![(Part::Unreadable, given.because(&h.act, None), NotGiven)],
-                Some(Value::Delegates(d)) if !given.handed_above(&h.act, &d.room) => {
+                Some(Value::Delegates(_)) if !given.handed_above(&h.act) => {
                     vec![(Part::Delegates, None, Unenforced::OtherRoom)]
                 }
                 Some(Value::Delegates(d)) => match d.kinds.iter().all(|k| given.decides(*k)) {
@@ -1386,14 +1370,10 @@ fn said(
     (out, bound)
 }
 
-/// Who holds the decision `r` names, for `group` (read as `state`) on `lend`: the owner, for its offer; the group's
+/// Who holds the decision `r` names, for `group` (read as `facts`) on `lend`: the owner, for its offer; the group's
 /// commands room, for an approval; the room a setting or the job deciding the action was put in.
-fn holder(state: &GroupState, lend: &Lend, group: &str, r: &Refused) -> Holder {
-    let room = |act: &str| {
-        (state.proposals.iter())
-            .find(|p| p.act == act)
-            .and_then(|p| p.setting.as_ref()?.scope.clone())
-    };
+fn holder(facts: &Facts, lend: &Lend, group: &str, r: &Refused) -> Holder {
+    let room = |act: &str| facts.decided.get(act).and_then(|d| d.room.clone());
     let group = |room| Holder::Group {
         group: group.into(),
         room,
@@ -1409,9 +1389,9 @@ fn holder(state: &GroupState, lend: &Lend, group: &str, r: &Refused) -> Holder {
 }
 
 /// The walk for `sent` on `lend`: the owner's answer by its offer, then each group on the lend's path by `states` (a
-/// group with no state here is missing, never a yes), each refusal with who holds what would change it, and what is
+/// group with no facts here is missing, never a yes), each refusal with who holds what would change it, and what is
 /// said, never enforced.
-pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> Walk {
+pub fn walk_facts(lend: &Lend, states: &BTreeMap<String, Facts>, sent: &Sent) -> Walk {
     let r = Request::sent(sent);
     let (found, uncounted, most) = offered(&lend.offer, &r, Some(&sent.using), None);
     let owner = answered(Judged {
@@ -1436,15 +1416,15 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
             continue;
         }
         let answer = match states.get(group) {
-            Some(state) => {
-                let (unbound, binding) = said(state, lend, group, sent.comes);
+            Some(facts) => {
+                let (unbound, binding) = said(facts, lend, group, sent.comes);
                 told.extend(unbound);
                 bound.extend(binding);
-                let a = answer(state, lend, sent, group);
+                let a = answer_facts(facts, lend, sent, group);
                 if let Answer::No { why } = &a {
                     missing.extend(why.iter().map(|w| Missing {
                         refused: w.clone(),
-                        holder: holder(state, lend, group, w),
+                        holder: holder(facts, lend, group, w),
                     }));
                 }
                 a
@@ -1465,23 +1445,19 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
     }
 }
 
-/// `said` with each question a group handed one of its rooms named as that room's, as the group's state now reads.
-fn handed(
-    mut said: Vec<Decides>,
-    lend: &Lend,
-    states: &BTreeMap<String, GroupState>,
-) -> Vec<Decides> {
+/// `said` with each question a group handed one of its rooms named as that room's, as the group's facts now read.
+fn handed(mut said: Vec<Decides>, lend: &Lend, states: &BTreeMap<String, Facts>) -> Vec<Decides> {
     for d in &mut said {
         let Question::Rule { group, kind, comes } = &d.question else {
             continue;
         };
-        let (Some(state), Some(Because::Door | Because::Turns | Because::Given)) =
+        let (Some(facts), Some(Because::Door | Because::Turns | Because::Given)) =
             (states.get(group), d.because)
         else {
             continue;
         };
-        let given = Given::of_lend(state, lend, group, comes.unwrap_or(Comes::Member));
-        if let Some(room) = given.room(*kind, state.at) {
+        let given = Given::of_lend(facts, lend, group, comes.unwrap_or(Comes::Member));
+        if let Some(room) = given.room(*kind, facts.at) {
             let room = Some(String::from(room));
             d.holder = Holder::Group {
                 group: group.clone(),
@@ -1491,4 +1467,19 @@ fn handed(
         }
     }
     said
+}
+
+/// [`walk_facts`] on the facts each group's state holds.
+#[cfg(feature = "canon")]
+pub fn walk(lend: &Lend, states: &BTreeMap<String, super::GroupState>, sent: &Sent) -> Walk {
+    let facts = (states.iter())
+        .map(|(g, s)| (g.clone(), Facts::of(s)))
+        .collect();
+    walk_facts(lend, &facts, sent)
+}
+
+/// [`answer_facts`] on the facts `state` holds.
+#[cfg(feature = "canon")]
+pub fn answer(state: &super::GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answer {
+    answer_facts(&Facts::of(state), lend, sent, group)
 }

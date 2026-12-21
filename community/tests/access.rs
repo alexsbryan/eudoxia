@@ -420,7 +420,7 @@ fn a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes() {
     let w = door::walk(&lend, &states, &sent("kim", STATUS, None, "g1"));
     let missing = Missing {
         refused: Refused::Setting {
-            act: only,
+            act: only.clone(),
             part: Part::Members,
         },
         holder: Holder::Group {
@@ -431,6 +431,11 @@ fn a_group_rule_naming_only_some_members_binds_only_on_the_owners_yes() {
     assert_eq!(w.missing, vec![missing]);
     let sam = sent("sam", STATUS, None, "g1");
     assert_eq!(verdict(&lend, &states, &sam), k::Decision::Permitted);
+
+    // Her latest answer is hers: a no after her yes leaves the rule said again, never enforced.
+    h.answer(&only, false, 2300, "ana");
+    let s = h.state(2400);
+    assert_eq!(page(&s, &lend, &kim), Ok(()));
 }
 
 /// Found in play: on a thing that needs a job, the group's own most was dropped once the job let someone in (a limit
@@ -1090,7 +1095,7 @@ fn delegate(h: &mut House, kinds: &[Kind], at: i64) -> String {
     let d = Value::Delegates(Delegates {
         thing: printer(),
         kinds: kinds.iter().copied().collect(),
-        room: canon_core::Scope::new(LAB).unwrap(),
+        room: group::Room::new(LAB).unwrap(),
     });
     let d = h.propose(None, d, at, "ana");
     h.yeses(&d, at + 1, &["bo", "sam"]);
@@ -1178,6 +1183,37 @@ fn a_labs_rule_within_what_the_house_handed_it_binds() {
     );
 }
 
+/// The house hands the Lab its turns: a most the Shop beside it puts after, in a room the handing never reaches, is
+/// said, never enforced, and 220 °C goes through.
+#[test]
+fn a_rule_from_a_room_beside_the_one_handed_the_question_is_said() {
+    let (mut h, _) = department();
+    h.adopt("house.shop", json!({"rule":"standing"}), 1420, "ana");
+    let shop = h.grant("house.shop", "bo", 1430, "ana");
+    h.yeses(&shop, 1431, &["kim", "sam"]);
+    delegate(&mut h, &[Kind::Most], 1500);
+    let most = Value::Limit(Limit {
+        thing: Some(printer()),
+        most: [(
+            SET.to_string(),
+            Amount {
+                value: 200,
+                unit: "celsius".into(),
+            },
+        )]
+        .into(),
+        ..Limit::default()
+    });
+    let beside = h.propose(Some("house.shop"), most, 1600, "bo");
+    let states = group_state(h.state(2000));
+    let hot = sent("kim", SET, Some(220), "g1");
+    let w = door::walk(&sams_lend(), &states, &hot);
+    let other = (beside.clone(), Part::Most, Unenforced::OtherRoom);
+    assert!(said_of(&w).contains(&other), "{w:?}");
+    assert!(w.bound.iter().all(|b| b.act != beside), "{w:?}");
+    assert_eq!(verdict(&sams_lend(), &states, &hot), k::Decision::Permitted);
+}
+
 /// What the house didn't hand the Lab stays the house's: the Lab's own no-guests rule is said, never enforced, and who
 /// decides it is the house's main room, even after the Lab hands it to itself; while the Lab holds the turns, a most
 /// the house puts after is said too.
@@ -1189,7 +1225,7 @@ fn a_labs_rule_beyond_what_the_house_handed_it_is_said_naming_the_house() {
     let itself = Value::Delegates(Delegates {
         thing: printer(),
         kinds: [Kind::NoGuests].into(),
-        room: canon_core::Scope::new(LAB).unwrap(),
+        room: group::Room::new(LAB).unwrap(),
     });
     let itself = h.propose(Some(LAB), itself, 1550, "kim");
     let closed = Value::Limit(Limit {
@@ -1363,7 +1399,7 @@ fn a_handing_to_a_room_canon_cannot_name_hands_nothing() {
         value: Value::Delegates(Delegates {
             thing: printer(),
             kinds: [Kind::Most].into(),
-            room: canon_core::Scope::new(LAB).unwrap(),
+            room: group::Room::new(LAB).unwrap(),
         }),
     };
     let text = d

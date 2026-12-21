@@ -7,27 +7,37 @@
 //!
 //! The engine holds no policy. A setting is decided by the procedure the group adopted for the setting's own scope
 //! (canon's), a job is what its value says, and the friction a group wants it writes as data ([`settings`]).
-use alloc::{
-    boxed::Box,
-    string::{String, ToString},
-    vec::Vec,
-};
+#[cfg(feature = "canon")]
+use alloc::string::ToString;
+use alloc::{boxed::Box, string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 mod check;
 pub mod door;
+pub mod facts;
+#[cfg(feature = "canon")]
 mod fold;
+#[cfg(feature = "canon")]
 mod record;
+#[cfg(feature = "canon")]
 pub mod replay;
 pub mod settings;
 pub mod walk;
+#[cfg(feature = "canon")]
 pub use check::{Placed, Status, check, check_lend, layers, room};
+pub use check::{check_facts, check_lend_facts, layers_facts};
+pub use facts::Facts;
+#[cfg(feature = "canon")]
 pub use fold::{Caution, Folded, Learned, advance, fold, fold_kept, fold_slice, handed};
+#[cfg(feature = "canon")]
 pub use record::*;
 pub use settings::*;
-pub use walk::{Walk, walk};
+#[cfg(feature = "canon")]
+pub use walk::walk;
+pub use walk::{Walk, walk_facts};
 
 /// A group's record read at one moment: everything [`check`] and a page need, and nothing about any one request.
+#[cfg(feature = "canon")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GroupState {
     /// The evidence it was read from, as one digest: equal digests, equal states (at the same moment).
@@ -445,6 +455,7 @@ pub enum Decision {
 /// The JSON a surface sends: `{"fold": {record, at, learned, caution}}`, `{"layers": {state, offer}}`,
 /// `{"check": {state, offer, use}}`, `{"check_lend": {state, lend, group, use}}` or `{"walk": {lend, states, sent}}`;
 /// `{"ok": …}` back, or `{"error": …}` for anything not exactly one of them.
+#[cfg(feature = "canon")]
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Call {
@@ -481,6 +492,7 @@ enum Call {
 }
 
 /// [`fold`], [`layers`], [`check`], [`check_lend`] or [`walk`] over JSON.
+#[cfg(feature = "canon")]
 pub fn group_json(input: &str) -> String {
     let said = |e: serde_json::Error| {
         let e = e.to_string();

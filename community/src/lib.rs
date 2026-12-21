@@ -10,7 +10,6 @@ extern crate alloc;
 pub mod app;
 pub mod binding;
 pub mod db;
-#[cfg(feature = "canon")]
 pub mod group;
 mod history;
 pub mod lend;

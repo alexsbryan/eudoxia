@@ -11,9 +11,11 @@
 //! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 pub use super::walk::{
     Answer, Because, Bound, Decides, Gives, Holder, Kind, Missing, Offered, Part, Question,
-    Refused, Unbound, Unenforced, Walk, answer, decides, walk,
+    Refused, Unbound, Unenforced, Walk, answer_facts, decides, walk_facts,
 };
-use super::{Active, Declared, GroupState, Offer};
+#[cfg(feature = "canon")]
+pub use super::walk::{answer, walk};
+use super::{Active, Declared, Offer, facts::Facts};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
 use eudoxia as k;
 use serde::{Deserialize, Serialize};
@@ -109,10 +111,10 @@ fn source(namespace: &str, algorithm: &str, digest: &[u8]) -> Result<k::SourceRe
 }
 
 /// The door's Basis and effect for `sent` on `lend` at `at`: the lender's offer, then each group on the lend's path,
-/// by `states` (a group with no state here is missing, never a yes).
-pub fn door(
+/// by `states` (a group with no facts here is missing, never a yes).
+pub fn door_facts(
     lend: &Lend,
-    states: &BTreeMap<String, GroupState>,
+    states: &BTreeMap<String, Facts>,
     sent: &Sent,
     at: i64,
 ) -> Result<Door, Unbuilt> {
@@ -142,7 +144,7 @@ pub fn door(
         source: source.clone(),
         state,
     };
-    let walk = walk(lend, states, sent);
+    let walk = walk_facts(lend, states, sent);
     // The lender's set: anyone its lend reaches may send the verb it offers, in its declared unit, up to its most; the
     // walk says whether it reaches this command, and the kernel holds its most and its count as ceilings.
     let offer = serde_json::to_vec(&lend.offer).expect("an offer serializes");
@@ -229,4 +231,18 @@ pub fn door(
         effect,
         walk,
     })
+}
+
+/// [`door_facts`] on the facts each group's state holds.
+#[cfg(feature = "canon")]
+pub fn door(
+    lend: &Lend,
+    states: &BTreeMap<String, super::GroupState>,
+    sent: &Sent,
+    at: i64,
+) -> Result<Door, Unbuilt> {
+    let facts = (states.iter())
+        .map(|(g, s)| (g.clone(), Facts::of(s)))
+        .collect();
+    door_facts(lend, &facts, sent, at)
 }

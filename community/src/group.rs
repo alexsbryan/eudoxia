@@ -132,12 +132,13 @@ pub struct Proposal {
     pub allows: Option<Allowed>,
 }
 
-/// What a ladder allowed a sanction when it came into force: how many came before it on the same member and rule
-/// since their last repair, and the rung that count reaches.
+/// What a ladder allowed a sanction, and why: the sanctions it counted (the member's on the rule, in force before the
+/// breach, since their last repair in force then), oldest first, the ladder it was held to, and the rung reached.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Allowed {
-    pub prior: u32,
+    pub counted: Vec<String>,
+    pub ladder: String,
     pub rung: Rung,
 }
 
@@ -192,6 +193,8 @@ pub enum Why {
     NoLadder,
     /// A sanction on someone not a member when it was put (a guest's visit key, say): words.
     NotMember,
+    /// A sanction for a breach dated after it was put: nothing is sanctioned before it happens, so words.
+    BreachLater,
     /// Past its own `until`.
     Lapsed,
 }

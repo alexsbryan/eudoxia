@@ -186,6 +186,8 @@ pub enum NoEffect {
     NotHolder,
     /// A sanction on someone not a member when it was put.
     NotMember,
+    /// A sanction for a breach dated after it was put.
+    BreachLater,
 }
 
 /// How one House rules entry or correction was read.

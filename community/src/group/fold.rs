@@ -604,6 +604,18 @@ struct Put<'a> {
     filed: i64,
 }
 
+impl Put<'_> {
+    fn sanction(&self) -> Option<&super::Sanction> {
+        match &self.setting {
+            Some(Ok(Setting {
+                value: Value::Sanction(s),
+                ..
+            })) => Some(s),
+            _ => None,
+        }
+    }
+}
+
 /// Where one proposal stands, kept as it is decided.
 #[derive(Default, Clone)]
 struct Fate {
@@ -852,15 +864,13 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         |a: &Act, scope: Option<&Scope>, t: i64| holders(scope, t).contains(a.actor.as_str());
     // A sanction is only ever on a member: on anyone else (a guest's visit key) it is words.
     let house = Scope::new(MEMBERS).expect("a scope");
-    let stranger = |p: &Put| match &p.setting {
-        Some(Ok(Setting {
-            value: Value::Sanction(s),
-            ..
-        })) => {
+    let stranger = |p: &Put| {
+        p.sanction().is_some_and(|s| {
             !holders(Some(&house), p.filed).contains(alloc::format!("human:{}", s.person).as_str())
-        }
-        _ => false,
+        })
     };
+    // Nor for a breach after it was put: a sanction answers what happened, never what might.
+    let later = |p: &Put| p.sanction().is_some_and(|s| s.breach > p.filed);
     let words_of: Vec<Option<NoEffect>> = (puts.iter())
         .map(|p| {
             let (scope, t) = (p.scope.as_ref(), p.filed);
@@ -870,6 +880,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
                 }
                 _ if !holds(p.act, scope, t) => Some(NoEffect::NotHolder),
                 _ if stranger(p) => Some(NoEffect::NotMember),
+                _ if later(p) => Some(NoEffect::BreachLater),
                 _ => None,
             }
         })
@@ -906,6 +917,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
                 NoEffect::OutsideHouse => Why::OutsideHouse,
                 NoEffect::NotHolder => Why::NotHolder,
                 NoEffect::NotMember => Why::NotMember,
+                NoEffect::BreachLater => Why::BreachLater,
             }),
             ..Fate::default()
         })
@@ -1367,12 +1379,13 @@ fn removal_room(placed: &Scope, target: Option<&Scope>) -> Option<Option<Scope>>
 
 /// One sanction or repair as canon's ladder counts a decision: the rule it cites, a sanction as a conflict, a repair as
 /// support.
-struct Counts {
+struct Counts<'a> {
+    act: &'a ActId,
     citing: Vec<ActId>,
     outcome: canon_core::Outcome,
 }
 
-impl canon_core::Counted for Counts {
+impl canon_core::Counted for Counts<'_> {
     fn about(&self) -> &str {
         ""
     }
@@ -1417,8 +1430,9 @@ fn in_force(puts: &[Put], fates: &[Fate], j: usize, t: i64) -> bool {
 
 /// Each sanction agreed, in the order they came into force, held to the ladder in force before it was filed: counted
 /// by canon's ladder over this member's sanctions in force (conflicts) and repairs (support) on the cited rule's
-/// lineage, agreed strictly before it. One harder or longer than its rung allows is held out of force; with no ladder
-/// in force it is said, never enforced. Returns the rung each was allowed, so a page says what would carry.
+/// lineage, in force strictly before its breach, so a second decision on one breach climbs no rung. One harder or
+/// longer than its rung allows is held out of force; with no ladder in force it is said, never enforced. Returns what
+/// each was allowed and why, so a page says what would carry.
 fn ladder(puts: &[Put], fates: &mut [Fate], all: &[Act]) -> Vec<Option<super::Allowed>> {
     let value = |i: usize| match &puts[i].setting {
         Some(Ok(s)) => Some(&s.value),
@@ -1451,12 +1465,13 @@ fn ladder(puts: &[Put], fates: &mut [Fate], all: &[Act]) -> Vec<Option<super::Al
                 let depth = puts[*j].scope.as_ref().map_or(0, Scope::depth);
                 (depth, fates[*j].agreed, puts[*j].act.id.clone())
             });
-        let Some((_, ladder)) = ladder else {
+        let Some((at, ladder)) = ladder else {
             fates[i].held = Some(Why::NoLadder);
             continue;
         };
-        let mut prior: Vec<(i64, &ActId, Counts)> = Vec::new();
-        for j in (0..puts.len()).filter(|&j| j != i && in_force(puts, fates, j, since)) {
+        // What canon counts is Eudoxia's to choose: what was in force on the member when the breach happened.
+        let mut prior: Vec<(i64, Counts)> = Vec::new();
+        for j in (0..puts.len()).filter(|&j| j != i && in_force(puts, fates, j, s.breach)) {
             let (cites, outcome) = match value(j) {
                 Some(Value::Sanction(o)) if o.person == s.person => {
                     (&o.cites, canon_core::Outcome::Conflicts)
@@ -1468,19 +1483,28 @@ fn ladder(puts: &[Put], fates: &mut [Fate], all: &[Act]) -> Vec<Option<super::Al
             };
             let citing = alloc::vec![ActId::from_raw(cites)];
             let agreed = fates[j].agreed.expect("in force");
-            prior.push((agreed, &puts[j].act.id, Counts { citing, outcome }));
+            let act = &puts[j].act.id;
+            prior.push((
+                agreed,
+                Counts {
+                    act,
+                    citing,
+                    outcome,
+                },
+            ));
         }
         // canon's ladder reads decisions in time order.
-        prior.sort_by(|x, y| (x.0, x.1).cmp(&(y.0, y.1)));
+        prior.sort_by(|x, y| (x.0, x.1.act).cmp(&(y.0, y.1.act)));
         let lineage = lineage(&s.cites, all);
         let keyed = canon_core::Keyed::Cited(&lineage);
-        let n = canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, true).len();
+        let counted = canon_core::ladder(prior.iter().map(|(_, c)| c), keyed, true);
+        let n = counted.len();
         let rung = ladder
             .rungs
             .get(n.min(ladder.rungs.len().saturating_sub(1)));
-        let prior = u32::try_from(n).unwrap_or(u32::MAX);
         out[i] = rung.map(|r| super::Allowed {
-            prior,
+            counted: counted.iter().map(|c| c.act.to_string()).collect(),
+            ladder: puts[at].act.id.to_string(),
             rung: r.clone(),
         });
         if !rung.is_some_and(|r| r.allows(&s.step, since)) {

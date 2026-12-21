@@ -481,8 +481,8 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", test) for labe
      "false && back.is_some_and(|m| r.since <= m)", "a_room_taken_back_is_decided_by_the_room_covering_it"),
 ]]
 # Mild first (community/tests/sanctions.rs): a sanction is held to the ladder its group adopted, counted by canon's
-# ladder on the member and the rule's every wording since their last repair; it lapses at its own end and the door and
-# the rules page give one answer on it.
+# ladder on the member and the rule's every wording, of what was in force when its breach happened, since their last
+# repair then; it lapses at its own end and the door and the rules page give one answer on it.
 story = "dana_leaves_the_printer_hot"
 cases += [(f"group: sanctions: {label}", name, needle, replacement, "sanctions", test) for label, name, needle, replacement, test in [
     ("a sanction harder than its rung comes into force", fold, "if !rung.is_some_and(|r| r.allows(&s.step, since))",
@@ -491,8 +491,17 @@ cases += [(f"group: sanctions: {label}", name, needle, replacement, "sanctions",
     ("a sanction never lapses", fold, "let lapsed = live && until.is_some_and(|u| u <= at);",
      "let lapsed = false && until.is_some_and(|u| u <= at);", story),
     ("a sanction's end never read again", fold, "deadlines.extend(until.filter(|u| live && *u > at));", "let _ = live;", story),
-    ("a repair resets no count", fold, "canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, true)",
-     "canon_core::ladder(prior.iter().map(|(.., c)| c), keyed, false)", story),
+    ("a repair resets no count", fold, "canon_core::ladder(prior.iter().map(|(_, c)| c), keyed, true)",
+     "canon_core::ladder(prior.iter().map(|(_, c)| c), keyed, false)", story),
+    ("a second decision on one breach climbs a rung", fold, "in_force(puts, fates, j, s.breach)",
+     "in_force(puts, fates, j, since)", "a_second_decision_on_one_breach_is_no_harsher_than_the_first"),
+    ("a repair agreed after the breach resets its count", fold, "in_force(puts, fates, j, s.breach)",
+     "in_force(puts, fates, j, if matches!(value(j), Some(Value::Repair(_))) { since } else { s.breach })",
+     "a_repair_before_the_breach_resets_and_one_after_it_does_not"),
+    ("a sanction for a breach after it decided", fold, "_ if later(p) => Some(NoEffect::BreachLater),",
+     "_ if false && later(p) => Some(NoEffect::BreachLater),", "a_sanction_for_a_breach_after_it_is_words"),
+    ("a held sanction names nothing it counted", fold, "counted: counted.iter().map(|c| c.act.to_string()).collect(),",
+     "counted: Vec::new(),", story),
     ("a reworded rule starts a new ladder", fold, "while let Some(id) = ids.get(i).cloned() {",
      "while let Some(id) = None::<ActId> {", "a_reworded_rule_keeps_its_ladder"),
     ("a sanction on a guest key decided", fold, "_ if stranger(p) => Some(NoEffect::NotMember),",

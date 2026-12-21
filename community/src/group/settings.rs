@@ -65,7 +65,8 @@ pub enum Value {
     Sanction(Sanction),
     /// A member's repair of a breach of one adopted rule: the ladder on that rule counts from it again.
     Repair(Repair),
-    /// How mild a sanction must be: by how many came before it on the same member and rule since their last repair.
+    /// How mild a sanction must be: by how many were in force on the same member and rule when its breach happened,
+    /// since their last repair then.
     Ladder(Ladder),
 }
 
@@ -76,6 +77,8 @@ pub enum Value {
 pub struct Sanction {
     pub person: String,
     pub cites: String,
+    /// When the breach happened, as the group decides it: its ladder counts what was in force on the member then.
+    pub breach: i64,
     pub thing: ThingId,
     pub step: Step,
 }
@@ -129,8 +132,8 @@ pub struct Repair {
     pub cites: String,
 }
 
-/// The rungs a sanction climbs: the first with no sanction before it on the same member and rule since their last
-/// repair, the next with one, and so on; past the last, the last.
+/// The rungs a sanction climbs: the first with no sanction in force on the same member and rule when its breach
+/// happened, since their last repair then; the next with one, and so on; past the last, the last.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ladder {

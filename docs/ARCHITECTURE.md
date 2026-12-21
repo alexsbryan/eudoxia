@@ -148,13 +148,17 @@ it until it adopts another, so a procedure its holders adopted never lets any
 one member act alone there (`community/tests/rooms.rs`).
 A sanction is a setting on one member for one adopted rule, on one thing: a
 word, a lower most or a pause, every step past a word ending on its own
-`until`. A repair and a ladder are settings too; the engine holds no ladder of
-its own. A sanction agreed is held to the ladder in force before it was filed:
-canon's own `ladder` counts that member's sanctions in force (conflicts) and
-repairs (support) on the cited rule and every wording it replaced, agreed
-strictly before. One harder or longer than the rung that count reaches never
-comes into force (`Harsher`, with the rung it allowed for a page); with no
-ladder in force it is said, never enforced (`Standing::Said`). A setting past
+`until`. It states when the breach happened (`breach`), the group's decided
+fact; one for a breach after it was put is words (`BreachLater`). A repair and
+a ladder are settings too; the engine holds no ladder of its own. A sanction
+agreed is held to the ladder in force before it was filed: canon's own `ladder`
+counts that member's sanctions (conflicts) and repairs (support) on the cited
+rule and every wording it replaced, of those in force strictly before the
+breach. So the next rung answers a new breach after a sanction, never a second
+decision on the same one. One harder or longer than the rung that count reaches
+never comes into force (`Harsher`, with what it counted, the ladder and the rung
+for a page); with no ladder in force it is said, never enforced
+(`Standing::Said`). A setting past
 its `until` has lapsed, and its end feeds `recheck`. A repair resets the count
 and ends nothing. The door refuses with `Part::Sanction` only where the lend's
 `Binds` names `Kind::Sanction` or the act, and `check` refuses the same use

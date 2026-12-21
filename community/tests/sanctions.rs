@@ -1,5 +1,6 @@
 //! Mild first: a sanction is a setting the group decided, held to the ladder it adopted, counted by canon's own ladder
-//! on the member and the rule's every wording since their last repair; the door and the rules page give one answer.
+//! on the member and the rule's every wording, of what was in force when the breach happened, since their last repair
+//! then: the next rung answers a new breach, never a second decision on the same one. The door and the page agree.
 mod house;
 use eudoxia::Principal;
 use eudoxia_community::group::{
@@ -51,10 +52,12 @@ fn ladder(h: &mut House) -> String {
     id
 }
 
-fn sanction(cites: &str, who: &str, step: Step) -> Value {
+/// `step` on `who` for breaking the rule `cites` at `breach`.
+fn sanction(cites: &str, who: &str, breach: i64, step: Step) -> Value {
     Value::Sanction(Sanction {
         person: key(who),
         cites: cites.into(),
+        breach,
         thing: printer(),
         step,
     })
@@ -185,24 +188,21 @@ fn denied(d: &Decision) -> Option<Reason> {
 
 const PAUSE: Kind = Kind::Sanction;
 
-/// Dana leaves the printer hot. The house agrees a word; three days on, thirty days paused is agreed but never comes
-/// into force, its ladder allowing the second time a week; a week is; the door refuses Dana's print citing it, and the
-/// rules page says the same; on day 12 she is let in by the recheck alone; her repair is agreed, and the next sanction
-/// starts at a word again.
+/// Dana leaves the printer hot and the house agrees a word. On day 3, after the word, she leaves it hot again: thirty
+/// days paused is agreed but never comes into force, her ladder allowing a second breach a week; a week is; the door
+/// refuses Dana's print citing it, and the rules page says the same; on day 12 she is let in by the recheck alone; her
+/// repair is agreed, and a sanction for her next breach starts at a word again.
 #[test]
 fn dana_leaves_the_printer_hot() {
     let mut h = House::new(&PEOPLE);
     let rule = rule(&mut h);
     ladder(&mut h);
     printing(&mut h);
-    let word = agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
+    let word = agree(&mut h, sanction(&rule, "dana", DAY - 600, Step::Word), DAY);
     let month = Step::Pause { until: 34 * DAY };
-    let month = agree(&mut h, sanction(&rule, "dana", month), 4 * DAY);
-    let week = agree(
-        &mut h,
-        sanction(&rule, "dana", Step::Pause { until: 12 * DAY }),
-        5 * DAY,
-    );
+    let month = agree(&mut h, sanction(&rule, "dana", 3 * DAY, month), 4 * DAY);
+    let week = Step::Pause { until: 12 * DAY };
+    let week = agree(&mut h, sanction(&rule, "dana", 3 * DAY, week), 5 * DAY);
 
     let s = h.state(6 * DAY);
     assert_eq!(state_of(&s, &word), State::Agreed);
@@ -214,11 +214,11 @@ fn dana_leaves_the_printer_hot() {
     let allows = proposal(&s, &month)
         .allows
         .clone()
-        .map(|a| (a.prior, a.rung));
+        .map(|a| (a.counted, a.rung));
     assert_eq!(
         allows,
-        Some((1, second.clone())),
-        "the second time allows a week"
+        Some((vec![word.clone()], second.clone())),
+        "a breach after the word allows a week"
     );
     assert_eq!(state_of(&s, &week), State::Agreed);
     assert_eq!(s.recheck, Some(12 * DAY), "read again when the week ends");
@@ -249,11 +249,8 @@ fn dana_leaves_the_printer_hot() {
     });
     let repair = h.propose(None, repair, 14 * DAY, "dana");
     h.yeses(&repair, 14 * DAY + 1, &["ana", "bo"]);
-    let again = agree(
-        &mut h,
-        sanction(&rule, "dana", Step::Pause { until: 21 * DAY }),
-        20 * DAY,
-    );
+    let again = Step::Pause { until: 21 * DAY };
+    let again = agree(&mut h, sanction(&rule, "dana", 19 * DAY, again), 20 * DAY);
     let s = h.state(20 * DAY + 10);
     assert_eq!(state_of(&s, &repair), State::Agreed);
     assert_eq!(state_of(&s, &again), State::NotInEffect(Why::Harsher));
@@ -264,7 +261,7 @@ fn dana_leaves_the_printer_hot() {
     let allows = proposal(&s, &again)
         .allows
         .clone()
-        .map(|a| (a.prior, a.rung));
+        .map(|a| (a.counted.len(), a.rung));
     assert_eq!(allows, Some((0, first)), "after the repair, a word again");
 }
 
@@ -275,21 +272,16 @@ fn a_reworded_rule_keeps_its_ladder() {
     let mut h = House::new(&PEOPLE);
     let old = rule(&mut h);
     ladder(&mut h);
-    agree(&mut h, sanction(&old, "dana", Step::Word), DAY);
+    let word = agree(&mut h, sanction(&old, "dana", DAY - 600, Step::Word), DAY);
     let v = json!({"op":"supersede","old":[old],"text":"Leave the printer cool, clean and empty.","rationale":""});
     let new = h.put(v, 2 * DAY, "kim");
     h.yeses(&new, 2 * DAY + 1, &["ana", "bo"]);
-    let month = agree(
-        &mut h,
-        sanction(&new, "dana", Step::Pause { until: 40 * DAY }),
-        4 * DAY,
-    );
+    let month = Step::Pause { until: 40 * DAY };
+    let month = agree(&mut h, sanction(&new, "dana", 3 * DAY, month), 4 * DAY);
     let s = h.state(5 * DAY);
     assert_eq!(state_of(&s, &month), State::NotInEffect(Why::Harsher));
-    assert_eq!(
-        proposal(&s, &month).allows.as_ref().map(|a| a.prior),
-        Some(1)
-    );
+    let counted = proposal(&s, &month).allows.clone().map(|a| a.counted);
+    assert_eq!(counted, Some(vec![word]));
 }
 
 /// A sanction is only ever on a member: on a guest's visit key it is words, said and never decided.
@@ -298,7 +290,11 @@ fn a_sanction_on_a_guest_key_is_words() {
     let mut h = House::new(&PEOPLE);
     let rule = rule(&mut h);
     ladder(&mut h);
-    let guest = agree(&mut h, sanction(&rule, "visit-7f3a", Step::Word), DAY);
+    let guest = agree(
+        &mut h,
+        sanction(&rule, "visit-7f3a", DAY - 600, Step::Word),
+        DAY,
+    );
     let s = h.state(2 * DAY);
     assert_eq!(state_of(&s, &guest), State::NotInEffect(Why::NotMember));
 }
@@ -310,11 +306,8 @@ fn with_no_ladder_a_sanction_is_said_never_enforced() {
     let mut h = House::new(&PEOPLE);
     let rule = rule(&mut h);
     printing(&mut h);
-    let pause = agree(
-        &mut h,
-        sanction(&rule, "dana", Step::Pause { until: 9 * DAY }),
-        DAY,
-    );
+    let pause = Step::Pause { until: 9 * DAY };
+    let pause = agree(&mut h, sanction(&rule, "dana", DAY - 600, pause), DAY);
     let s = h.state(2 * DAY);
     assert_eq!(state_of(&s, &pause), State::NotInEffect(Why::NoLadder));
     let held = s.views[0].settings.iter().find(|x| x.act == pause).unwrap();
@@ -332,12 +325,9 @@ fn a_repair_never_ends_a_sanction_in_force() {
     let mut h = House::new(&PEOPLE);
     let rule = rule(&mut h);
     ladder(&mut h);
-    agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
-    let pause = agree(
-        &mut h,
-        sanction(&rule, "dana", Step::Pause { until: 9 * DAY }),
-        3 * DAY,
-    );
+    agree(&mut h, sanction(&rule, "dana", DAY - 600, Step::Word), DAY);
+    let pause = Step::Pause { until: 9 * DAY };
+    let pause = agree(&mut h, sanction(&rule, "dana", 2 * DAY, pause), 3 * DAY);
     let repair = Value::Repair(Repair {
         person: key("dana"),
         cites: rule,
@@ -359,7 +349,7 @@ fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
     let rule = rule(&mut h);
     ladder(&mut h);
     printing(&mut h);
-    agree(&mut h, sanction(&rule, "dana", Step::Word), DAY);
+    agree(&mut h, sanction(&rule, "dana", DAY - 600, Step::Word), DAY);
     let most = BTreeMap::from([(
         VERB.to_string(),
         Amount {
@@ -371,7 +361,11 @@ fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
         most,
         until: 8 * DAY,
     };
-    let lower = agree(&mut h, sanction(&rule, "dana", lower), 2 * DAY);
+    let lower = agree(
+        &mut h,
+        sanction(&rule, "dana", 2 * DAY - 600, lower),
+        2 * DAY,
+    );
     let s = h.state(3 * DAY);
     assert_eq!(state_of(&s, &lower), State::Agreed);
     assert!(matches!(
@@ -397,4 +391,95 @@ fn a_lower_most_refuses_over_it_and_binds_only_where_the_layer_says() {
         .map(|u| (u.act.clone(), u.part))
         .collect();
     assert!(said.contains(&(lower, Part::Sanction)), "{said:?}");
+}
+
+const HOUR: i64 = 3_600;
+
+/// A word, then a week paused agreed an hour later for `second`: on the record read at the end of that day.
+fn word_then_week(h: &mut House, rule: &str, second: i64) -> (String, String, GroupState) {
+    let word = agree(h, sanction(rule, "dana", DAY, Step::Word), DAY + HOUR);
+    let week = Step::Pause { until: 7 * DAY };
+    let week = agree(h, sanction(rule, "dana", second, week), DAY + 2 * HOUR);
+    let s = h.state(DAY + 3 * HOUR);
+    (word, week, s)
+}
+
+/// One breach, two decisions: a word agreed, and an hour later, nothing new broken, a week paused for the same breach.
+/// Dana had no sanction in force when it happened, so the pause is held to the first rung and never comes into force.
+#[test]
+fn a_second_decision_on_one_breach_is_no_harsher_than_the_first() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    let ladder = ladder(&mut h);
+    printing(&mut h);
+    let (word, week, s) = word_then_week(&mut h, &rule, DAY);
+    assert_eq!(state_of(&s, &word), State::Agreed);
+    assert_eq!(state_of(&s, &week), State::NotInEffect(Why::Harsher));
+    let first = Rung {
+        step: Severity::Word,
+        days: None,
+    };
+    let allows = proposal(&s, &week).allows.clone();
+    let why = allows.map(|a| (a.counted, a.ladder, a.rung));
+    assert_eq!(why, Some((vec![], ladder, first)), "nothing in force then");
+    assert!(matches!(
+        at_door(&s, "dana", 200, &[PAUSE]),
+        Answer::Yes { .. }
+    ));
+    assert_eq!(denied(&on_page(&s, "dana", 200)), None);
+}
+
+/// The same hour, but Dana leaves the printer hot again after the word came into force: a second breach, so the
+/// second rung, and the week stands.
+#[test]
+fn a_breach_after_the_word_reaches_the_next_rung() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    printing(&mut h);
+    let (word, week, s) = word_then_week(&mut h, &rule, DAY + HOUR + 60);
+    assert_eq!(state_of(&s, &week), State::Agreed);
+    let counted = proposal(&s, &week).allows.clone().map(|a| a.counted);
+    assert_eq!(counted, Some(vec![word]));
+    assert_eq!(
+        refused_by(&at_door(&s, "dana", 200, &[PAUSE])),
+        vec![(week, Part::Sanction)]
+    );
+}
+
+/// A sanction for a breach dated after it was put sanctions what hasn't happened: words, never decided.
+#[test]
+fn a_sanction_for_a_breach_after_it_is_words() {
+    let mut h = House::new(&PEOPLE);
+    let rule = rule(&mut h);
+    ladder(&mut h);
+    let ahead = agree(&mut h, sanction(&rule, "dana", 3 * DAY, Step::Word), DAY);
+    let s = h.state(4 * DAY);
+    assert_eq!(state_of(&s, &ahead), State::NotInEffect(Why::BreachLater));
+}
+
+/// A repair in force before the second breach starts the count again: the week is held to a word. One agreed only after
+/// that breach, though it came before the week was, leaves the word counted.
+#[test]
+fn a_repair_before_the_breach_resets_and_one_after_it_does_not() {
+    let repaired = |at: i64| {
+        let mut h = House::new(&PEOPLE);
+        let rule = rule(&mut h);
+        ladder(&mut h);
+        agree(&mut h, sanction(&rule, "dana", DAY, Step::Word), DAY + HOUR);
+        let repair = Value::Repair(Repair {
+            person: key("dana"),
+            cites: rule.clone(),
+        });
+        agree(&mut h, repair, at);
+        let week = Step::Pause { until: 10 * DAY };
+        let week = agree(&mut h, sanction(&rule, "dana", 3 * DAY, week), 4 * DAY);
+        let s = h.state(5 * DAY);
+        let counted = proposal(&s, &week).allows.clone().map(|a| a.counted.len());
+        (state_of(&s, &week), counted)
+    };
+    let before = repaired(2 * DAY);
+    assert_eq!(before, (State::NotInEffect(Why::Harsher), Some(0)));
+    let after = repaired(3 * DAY + HOUR);
+    assert_eq!(after, (State::Agreed, Some(1)));
 }

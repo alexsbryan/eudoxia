@@ -437,7 +437,8 @@ pub fn room(state: &GroupState) -> Result<Option<Vec<Placed>>, Reason> {
                 | Why::NotHolder
                 | Why::Harsher
                 | Why::NoLadder
-                | Why::NotMember,
+                | Why::NotMember
+                | Why::BreachLater,
             )
             | State::Unfollowable => {
                 return None;

@@ -3,7 +3,7 @@
 //! and the door never answer a use otherwise, and [`layers_facts`] says what it counts under. A check naming no lend
 //! reads every setting in force as binding, as every check did before lends were stated; [`check_lend_facts`] reads the
 //! lend's terms.
-use super::walk::{self, Ctx, Given, Quantity, Request};
+use super::walk::{self, Answer, Ctx, Given, Quantity, Request};
 use super::{
     Decision, GroupLayer, Layers, Offer, Reason, Use, Who,
     door::{Comes, Lend},
@@ -64,12 +64,13 @@ fn judged(facts: &Facts, offer: &Offer, lend: Option<(&Lend, &str)>, use_: &Use)
         Some((l, g)) => Given::of_lend(facts, l, g, comes),
     };
     let required = lend.is_some_and(|(l, g)| l.requires.contains(g));
-    let permit = |witness| Decision::Permit {
+    let permit = |witness, by| Decision::Permit {
         layers: layers_given(facts, offer, &given),
         witness,
+        by,
     };
     if use_.who == Who::Owner {
-        return permit(Vec::new());
+        return permit(Vec::new(), Vec::new());
     }
     if let Some(reason) = walk::shut(facts, &use_.thing, &given, required) {
         return Decision::Unknown { reason };
@@ -104,24 +105,33 @@ fn judged(facts: &Facts, offer: &Offer, lend: Option<(&Lend, &str)>, use_: &Use)
         required,
         using: None,
     };
-    let each: Vec<Decision> = (facts.alternatives.iter())
-        .map(|v| {
-            let j = walk::judge(v, &c, &r);
+    let judged: Vec<walk::Judged> = (facts.alternatives.iter())
+        .map(|v| walk::judge(v, &c, &r))
+        .collect();
+    let each: Vec<Decision> = (judged.iter())
+        .map(|j| {
             let (owner, ..) = walk::offered(offer, &r, None, j.least);
-            walk::project(&owner, &j, offer)
+            walk::project(&owner, j, offer)
         })
         .collect();
+    // Whether the group lets it in, and on what, is the door's answer, by the one function that gives it.
+    let group = walk::agreed(&judged.iter().map(walk::answered).collect::<Vec<_>>());
+    let unsure = Decision::Unknown {
+        reason: Reason::Unsure,
+    };
     match each.first() {
         None => Decision::Unknown {
             reason: Reason::Limit,
         },
-        Some(d) if each.iter().all(|e| e == d) => match d {
-            Decision::Permit { witness, .. } => permit(witness.clone()),
-            d => d.clone(),
+        Some(_) if each.iter().all(|d| matches!(d, Decision::Permit { .. })) => match group {
+            Answer::Yes { by, seats, .. } => permit(seats, by),
+            Answer::Unknown { reason } => Decision::Unknown { reason },
+            // A reading the door keeps out has a finding, so the page doesn't let it in there either.
+            Answer::No { .. } => unsure,
         },
-        Some(_) => Decision::Unknown {
-            reason: Reason::Unsure,
-        },
+        // Kept out, or unknown, the same way in every reading: as the page says it, in Reason's order.
+        Some(d) if each.iter().all(|e| e == d) => d.clone(),
+        Some(_) => unsure,
     }
 }
 

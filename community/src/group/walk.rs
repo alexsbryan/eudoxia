@@ -1161,14 +1161,19 @@ pub(crate) fn project(owner: &[Finding], j: &Judged, offer: &Offer) -> Decision 
                 basis: Vec::new(),
             },
             witness: j.seats.clone(),
+            by: j.by.clone(),
         },
     }
 }
 
 /// One reading's answer for the door: kept out by whatever it found, then unknown where a count is unsaid, then let
 /// in on what permitted it.
-fn answered(j: Judged) -> Answer {
-    let why: BTreeSet<Refused> = j.findings.into_iter().filter_map(|f| f.refused).collect();
+pub(crate) fn answered(j: &Judged) -> Answer {
+    let why: BTreeSet<Refused> = j
+        .findings
+        .iter()
+        .filter_map(|f| f.refused.clone())
+        .collect();
     if !why.is_empty() {
         return Answer::No { why };
     }
@@ -1178,10 +1183,73 @@ fn answered(j: Judged) -> Answer {
         };
     }
     Answer::Yes {
-        by: j.by,
+        by: j.by.clone(),
         most: j.most,
-        seats: j.seats,
-        limits: j.limits,
+        seats: j.seats.clone(),
+        limits: j.limits.clone(),
+    }
+}
+
+/// The one answer every reading of a record gives, for the door and a page's check alike. A yes names its warrant and
+/// the warrant holds in every reading, under the same binding terms in each (the limits it binds, its most): an
+/// approval, by act, that every reading lets it in on (each such one cited), or, where no reading rests on an approval,
+/// the same seats in every reading. Readings that all keep it out, or all can't count it, answer alike whatever each
+/// rests on; any other mix is unknown, so a reading in doubt is never a yes.
+pub(crate) fn agreed(each: &[Answer]) -> Answer {
+    let unsure = Answer::Unknown {
+        reason: Reason::Unsure,
+    };
+    let Some(first) = each.first() else {
+        return Answer::Unknown {
+            reason: Reason::Limit,
+        };
+    };
+    let yeses: Vec<_> = (each.iter())
+        .filter_map(|a| match a {
+            Answer::Yes {
+                by,
+                most,
+                seats,
+                limits,
+            } => Some((by, most, seats, limits)),
+            _ => None,
+        })
+        .collect();
+    if yeses.len() == each.len() {
+        let (by, most, seats, limits) = yeses[0];
+        let common: Vec<String> = (by.iter())
+            .filter(|a| yeses.iter().all(|(b, ..)| b.contains(a)))
+            .cloned()
+            .collect();
+        let terms = yeses.iter().all(|(_, m, _, l)| (*m, *l) == (most, limits));
+        let alike = yeses.iter().all(|(_, _, s, _)| *s == seats);
+        let none_approved = yeses.iter().all(|(b, ..)| b.is_empty());
+        if !terms || (common.is_empty() && !(none_approved && alike)) {
+            return unsure;
+        }
+        return Answer::Yes {
+            by: common,
+            most: *most,
+            seats: if alike { seats.clone() } else { Vec::new() },
+            limits: limits.clone(),
+        };
+    }
+    let kind = |a: &Answer| core::mem::discriminant(a);
+    if !each.iter().all(|a| kind(a) == kind(first)) {
+        return unsure;
+    }
+    match first {
+        // Kept out in every reading: by whatever kept it out in any.
+        Answer::No { .. } => {
+            let why = (each.iter())
+                .flat_map(|a| match a {
+                    Answer::No { why } => why.clone(),
+                    _ => BTreeSet::new(),
+                })
+                .collect();
+            Answer::No { why }
+        }
+        a => a.clone(),
     }
 }
 
@@ -1220,38 +1288,9 @@ pub fn answer_facts(facts: &Facts, lend: &Lend, sent: &Sent, group: &str) -> Ans
         using: Some(&sent.using),
     };
     let each: Vec<Answer> = (facts.alternatives.iter())
-        .map(|v| answered(judge(v, &c, &r)))
+        .map(|v| answered(&judge(v, &c, &r)))
         .collect();
-    let Some(first) = each.first() else {
-        return Answer::Unknown {
-            reason: Reason::Limit,
-        };
-    };
-    // Readings that all keep it out, or all can't count it, answer alike whichever terms each rests on. One lets it in
-    // only where every reading lets it in on the same terms, as the page's check: a reading in doubt is never a yes.
-    let kind = |a: &Answer| core::mem::discriminant(a);
-    let alike = match first {
-        Answer::Yes { .. } => each.iter().all(|a| a == first),
-        _ => each.iter().all(|a| kind(a) == kind(first)),
-    };
-    if !alike {
-        return Answer::Unknown {
-            reason: Reason::Unsure,
-        };
-    }
-    match first {
-        // Kept out in every reading: by whatever kept it out in any.
-        Answer::No { .. } => {
-            let why = (each.iter())
-                .flat_map(|a| match a {
-                    Answer::No { why } => why.clone(),
-                    _ => BTreeSet::new(),
-                })
-                .collect();
-            Answer::No { why }
-        }
-        a => a.clone(),
-    }
+    agreed(&each)
 }
 
 /// Each part of a setting `facts` has in force on `lend`'s thing, for `group` on a request that comes as `comes`: those
@@ -1394,7 +1433,7 @@ fn holder(facts: &Facts, lend: &Lend, group: &str, r: &Refused) -> Holder {
 pub fn walk_facts(lend: &Lend, states: &BTreeMap<String, Facts>, sent: &Sent) -> Walk {
     let r = Request::sent(sent);
     let (found, uncounted, most) = offered(&lend.offer, &r, Some(&sent.using), None);
-    let owner = answered(Judged {
+    let owner = answered(&Judged {
         findings: found,
         uncounted,
         most,

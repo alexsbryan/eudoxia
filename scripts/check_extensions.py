@@ -259,6 +259,20 @@ cases += [(f"group: facts_json: {label}", group, needle, replacement, "facts_jso
     ("a call it can't read answered as none", 'Err(e) => serde_json::json!({ "error": e }),', 'Err(_) => serde_json::json!({ "ok": null }),',
      "a_call_that_is_not_exactly_one_is_refused"),
 ]]
+# One answer for the door and a page (walk::agreed): a yes only on an approval every reading holds, cited, under the
+# same binding terms in every reading.
+check = "community/src/group/check.rs"
+matrix = "every_family_of_readings_answers_alike_and_only_on_a_common_approval"
+cases += [(f"group: warrant: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
+    ("an approval some reading lacks cited", walk, ".filter(|a| yeses.iter().all(|(b, ..)| b.contains(a)))",
+     ".filter(|a| yeses.iter().any(|(b, ..)| b.contains(a)))", "warrant", matrix),
+    ("the page lets in where the door finds no warrant", check, "Answer::Unknown { reason } => Decision::Unknown { reason },",
+     "Answer::Unknown { .. } => permit(Vec::new(), Vec::new()),", "warrant", matrix),
+    ("a yes cites nothing", walk, "            by: common,\n", "            by: Vec::new(),\n", "warrant",
+     "an_approval_every_reading_holds_warrants_the_yes_and_is_cited"),
+    ("readings under different limits let in", walk, "let terms = yeses.iter().all(|(_, m, _, l)| (*m, *l) == (most, limits));",
+     "let terms = true;", "facts", "a_limit_in_force_binds_and_a_reading_in_doubt_is_no_yes"),
+]]
 # What a setting means, from filings as the institution decided them: no record read, no institution's crate.
 filings = "community/src/group/filings.rs"
 cases += [(f"group: filings: {label}", filings, needle, replacement, "filings", test) for label, needle, replacement, test in [

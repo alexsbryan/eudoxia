@@ -199,10 +199,13 @@ pub struct Seated {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
-    /// Let in under these layers (the door counts each), on every seat the request was made under.
+    /// Let in under these layers (the door counts each), on every seat the request was made under, and where the lend
+    /// requires the group, on these approvals, by act: each held in every reading of the record.
     Permit {
         layers: Layers,
         witness: Vec<Seated>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by: Vec<String>,
     },
     Refused {
         reason: Reason,

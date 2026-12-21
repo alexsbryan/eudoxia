@@ -112,8 +112,13 @@ setting means about a thing is Eudoxia's: one limit replacing another of its
 kind, a sanction held to its ladder, a seat as a gate and its acceptance, a
 seat ending when its member leaves, a value lapsing at its own end
 (`community/tests/filings.rs`). Every reading of an unsure record is judged; a
-use they answer differently is `Unknown(Unsure)`, as is one they all let in on
-different terms: a reading in doubt is never a yes (`community/tests/facts.rs`).
+use they answer differently is `Unknown(Unsure)`, as is one they all let in under
+different limits: a reading in doubt is never a yes (`community/tests/facts.rs`).
+A yes names its warrant, held in every reading: where a lend requires the group,
+an approval every reading lets it in on, by act, cited in the page's `by` and
+the door's; readings that each hold a different one are `Unknown(Unsure)`. One
+function (`walk::agreed`) gives that answer to the door and the page alike
+(`community/tests/warrant.rs`).
 octavia (github.com/alexsbryan/octavia) reads a canon record into these facts;
 the canon profile, the record reader and the fold live there.
 

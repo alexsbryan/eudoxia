@@ -1243,44 +1243,19 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answ
             reason: Reason::Limit,
         };
     };
-    // Readings that all let it in, all keep it out, or all can't count it answer alike, whichever terms each rests
-    // on; one keeping it out where another can't count it is unsure.
+    // Readings that all keep it out, or all can't count it, answer alike whichever terms each rests on. One lets it in
+    // only where every reading lets it in on the same terms, as the page's check: a reading in doubt is never a yes.
     let kind = |a: &Answer| core::mem::discriminant(a);
-    if each.iter().any(|a| kind(a) != kind(first)) {
+    let alike = match first {
+        Answer::Yes { .. } => each.iter().all(|a| a == first),
+        _ => each.iter().all(|a| kind(a) == kind(first)),
+    };
+    if !alike {
         return Answer::Unknown {
             reason: Reason::Unsure,
         };
     }
     match first {
-        Answer::Yes { .. } => {
-            let (mut by, mut seats, mut limits, mut most) = (vec![], vec![], vec![], None::<i64>);
-            for a in &each {
-                if let Answer::Yes {
-                    by: b,
-                    most: m,
-                    seats: s,
-                    limits: l,
-                } = a
-                {
-                    by.extend(b.iter().cloned());
-                    seats.extend(s.iter().cloned());
-                    limits.extend(l.iter().cloned());
-                    most = m.map_or(most, |m| Some(most.map_or(m, |had| had.min(m))));
-                }
-            }
-            for v in [&mut by, &mut limits] {
-                v.sort();
-                v.dedup();
-            }
-            seats.sort();
-            seats.dedup();
-            Answer::Yes {
-                by,
-                most,
-                seats,
-                limits,
-            }
-        }
         // Kept out in every reading: by whatever kept it out in any.
         Answer::No { .. } => {
             let why = (each.iter())

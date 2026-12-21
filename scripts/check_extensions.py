@@ -590,6 +590,8 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "who_could_sto
      "let cannot_pass: Option<Nos> = None;"),
     ("whether a room can pass judged before its wait ends", "if rest { over } else { self.at }", "self.at"),
 ]]
+cases += [("group: a door yes on readings that differ on why", walk, "Answer::Yes { .. } => each.iter().all(|a| a == first),",
+           "Answer::Yes { .. } => each.iter().all(|a| kind(a) == kind(first)),", "access", "two_different_appointments_for_the_same_person")]
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "access", test) for label, needle, replacement, test in [
     ("a handing of one kind unbinds another", "*from <= *since && inside(r)", "*from <= i64::MAX && inside(r)",
      "a_handing_reaches_only_what_is_put_from_when_it_holds"),

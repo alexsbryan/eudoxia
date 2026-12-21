@@ -35,6 +35,8 @@
 //! - a key act whose signature a carrier dropped counts for nothing and changes nothing;
 //! - a group that keeps a use out says what did: no approval covering it where one is needed, and each part of each
 //!   limit it binds that keeps it out, judged alone; in any reading, where every reading keeps it out;
+//! - a group lets a use in only where every reading lets it in on the same terms (the approvals it needs, the limits
+//!   binding any part): readings that let it in on different ones leave it unknown;
 use super::story::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -557,15 +559,22 @@ fn group_once(
     ask: &Ask,
     required: bool,
     bound: &Bound,
-) -> (Verdict, BTreeSet<Why>) {
+) -> (Verdict, BTreeSet<Why>, BTreeSet<String>) {
     let (kinds, labels) = bound;
     let binds = |label: &str, kind: Kind| kinds.contains(&kind) || labels.contains(label);
     let terms = r.in_force();
     let mut why = BTreeSet::new();
-    let approved = terms.iter().any(|(_, t)| match t {
-        Term::Command { cmd, .. } => covers(cmd, lent, ask),
-        _ => false,
-    });
+    // What a let-in rests on: each approval covering it where one is needed, and each limit binding any part.
+    let mut rests = BTreeSet::new();
+    for (label, t) in &terms {
+        if let Term::Command { cmd, .. } = t
+            && required
+            && covers(cmd, lent, ask)
+        {
+            rests.insert(format!("approval {label}"));
+        }
+    }
+    let approved = !rests.is_empty();
     if required && !approved {
         why.insert(Why::Unapproved);
     }
@@ -594,6 +603,14 @@ fn group_once(
         };
         if !reaches(thing) {
             continue;
+        }
+        let some = |on: bool, k| on && binds(label, k);
+        if some(members.is_some(), Kind::Members)
+            || some(*no_guests, Kind::NoGuests)
+            || some(most.is_some(), Kind::Most)
+            || some(at_once.is_some(), Kind::AtOnce)
+        {
+            rests.insert(format!("limit {label}"));
         }
         let part = |k| Why::Part(label.to_string(), Some(k));
         let members = members.as_ref().filter(|_| binds(label, Kind::Members));
@@ -631,7 +648,7 @@ fn group_once(
     } else {
         Verdict::Permit
     };
-    (verdict, why)
+    (verdict, why, rests)
 }
 
 /// The group's answer to `ask`: every way of reading its unbound entries alike, or unknown.
@@ -646,13 +663,19 @@ pub fn why(h: &History, lent: &Lent, ask: &Ask, required: bool) -> BTreeSet<Why>
 
 fn judged(h: &History, lent: &Lent, ask: &Ask, required: bool) -> (Verdict, BTreeSet<Why>) {
     let bound = bound(h, lent, ask);
-    let each: Vec<(Verdict, BTreeSet<Why>)> = (asides(h).iter())
+    let each: Vec<(Verdict, BTreeSet<Why>, BTreeSet<String>)> = (asides(h).iter())
         .map(|aside| group_once(&Reading::new(h, aside, ask.at), lent, ask, required, &bound))
         .collect();
-    if !each.iter().all(|(v, _)| *v == each[0].0) {
+    // A let-in stands only where every reading lets it in on the same terms: a reading in doubt is never a yes.
+    let alike = |(v, _, rests): &(Verdict, _, BTreeSet<String>)| {
+        *v == each[0].0 && (*v != Verdict::Permit || *rests == each[0].2)
+    };
+    if !each.iter().all(alike) {
         return (Verdict::Unknown, BTreeSet::new());
     }
-    let why = (each.iter()).flat_map(|(_, w)| w.iter().cloned()).collect();
+    let why = (each.iter())
+        .flat_map(|(_, w, _)| w.iter().cloned())
+        .collect();
     (each[0].0, why)
 }
 

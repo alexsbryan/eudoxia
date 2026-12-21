@@ -210,7 +210,9 @@ waits on and whose yes carries it (`needs`), and each answer canon counts with
 its writer, reason and, where an entry was written on another's computer, whose
 (`via`). Every reading of an unsure record is judged; a proposal they hold
 differently is `Unsure`, and a use they answer differently is
-`Unknown(Unsure)`. `GroupState::evidence` digests the record whole with what
+`Unknown(Unsure)`, as is one they all let in on different terms (other
+approvals, seats or limits): at the door and on the page alike, a reading in
+doubt is never a yes. `GroupState::evidence` digests the record whole with what
 was learned, so equal digests mean equal states at the same moment.
 
 The walk (`community/src/group/walk.rs`) answers a request (who, the thing,

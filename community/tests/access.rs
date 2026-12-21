@@ -1457,3 +1457,63 @@ fn no_command_without_a_unique_initial_room() {
     }
     assert_eq!(let_in, vec![], "(room, on the page, at the door)");
 }
+
+/// Kim's seat as an operator, read two ways: the record can't tell which of two appointments made it. Each reading alone
+/// lets her set the printer; the two together disagree on why, so neither the page nor the door lets her in on them.
+#[test]
+fn two_different_appointments_for_the_same_person() {
+    let mut h = House::new(&["kim"]);
+    let job = h.propose(
+        None,
+        Value::Job(Job {
+            thing: Some(printer()),
+            name: "operators".into(),
+            may: [SET.to_string()].into(),
+            starts: Starts::OnDecision,
+            takes: Takes::Held,
+        }),
+        1100,
+        "kim",
+    );
+    let seat = Value::Seat(Seat {
+        job,
+        member: key("kim"),
+    });
+    let mut choices = Vec::new();
+    for t in [1200, 1300] {
+        h.propose(None, seat.clone(), t, "kim");
+        choices.push(h.acts.pop().unwrap());
+    }
+    let mut lend = sams_lend();
+    lend.requires = std::mem::take(&mut lend.narrows);
+    let query = asked("kim", SET, Some(240), printer());
+    let ask = sent("kim", SET, Some(240), "g1");
+    let read = |alts: Vec<Act>| {
+        let slice = Slice {
+            members: h.members(),
+            acts: h.acts.clone(),
+            complete: true,
+            unsure: vec![alts],
+        };
+        group::fold_slice(&slice, 2000)
+    };
+    // The kernel's verdict on the door's question, at the moment `s` was read.
+    let at_door = |s: GroupState| {
+        let at = s.at;
+        let d = door::door(&lend, &group_state(s), &ask, at).unwrap();
+        k::inspect(&d.basis, &d.effect, &k::Evidence::default()).decision
+    };
+    for option in &choices {
+        let one = read(vec![option.clone()]);
+        assert!(page(&one, &lend, &query).is_ok());
+        assert_eq!(at_door(one), k::Decision::Permitted);
+    }
+    let s = read(choices);
+    assert_eq!(s.views.len(), 2);
+    assert!(page(&s, &lend, &query).is_err());
+    assert_ne!(
+        at_door(s),
+        k::Decision::Permitted,
+        "the door lets her in on an unsure reading"
+    );
+}

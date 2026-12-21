@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 mod check;
 pub mod door;
 pub mod facts;
+pub mod filings;
 #[cfg(feature = "canon")]
 mod fold;
 #[cfg(feature = "canon")]

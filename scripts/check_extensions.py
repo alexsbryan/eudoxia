@@ -633,6 +633,22 @@ cases += [(f"group: facts: {label}", walk, needle, replacement, "facts", test) f
     ("a reading in doubt read as the first", "let each: Vec<Answer> = (facts.alternatives.iter())",
      "let each: Vec<Answer> = (facts.alternatives.iter().take(1))", "a_limit_in_force_binds_and_a_reading_in_doubt_is_no_yes"),
 ]]
+# What a setting means, from filings as the institution decided them: no record read, no institution's crate.
+filings = "community/src/group/filings.rs"
+cases += [(f"group: filings: {label}", filings, needle, replacement, "filings", test) for label, needle, replacement, test in [
+    ("an agreed removal ends nothing", "if fates[t].ended.is_none_or(|(s, _)| since < s) {", "if false {",
+     "an_agreed_removal_ends_its_target_and_a_waiting_one_does_not"),
+    ("a seat on someone away when it was put enforced", "            && p.f.away == Some(Away::AtFiling)", "            && false",
+     "a_seat_holds_only_while_its_member_belongs"),
+    ("a seat kept after its member left", "&& p.f.away == Some(Away::SinceAgreement);", "&& false;",
+     "a_seat_holds_only_while_its_member_belongs"),
+    ("a value's own end never read again", ".flat_map(|(r, x)| [r.next, x.lapses])", ".flat_map(|(r, _)| [r.next, None])",
+     "a_value_lapses_at_its_own_end"),
+    ("taking a handing back never ends it", "let targets = f.removes.iter().chain(&f.replaces);",
+     "let targets = f.replaces.iter();", "a_handing_reaches_what_is_inside_its_room_until_it_is_taken_back"),
+    ("a handing reaches a room beside its own", "|x: &Decided| x.room.is_some() && institution.within(x.room.as_deref(), Some(room));",
+     "|x: &Decided| x.room.is_some();", "a_handing_reaches_what_is_inside_its_room_until_it_is_taken_back"),
+]]
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_join_is_decided_by_the_houses_procedure_and_never_makes_a_member") for label, needle, replacement in [
     ("a join never read", "        ActKind::Grant { scope, .. } => Some(scope.clone()),",
      "        ActKind::Grant { scope, .. } if scope.as_str() != MEMBERS => Some(scope.clone()),"),

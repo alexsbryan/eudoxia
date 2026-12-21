@@ -106,10 +106,11 @@ pub fn establish(
         let source = SourceRef {
             namespace: profile.clone(),
             algorithm: Id::new("eudoxia-frame4-sha256").expect("constant"),
-            digest: crate::model::fingerprint(
+            digest: Fingerprint::of(
                 b"canon-mapping/v1",
                 &(arrangements_id, &binding, &identities),
             )
+            .expect("closed authority schema")
             .0
             .to_vec(),
         };

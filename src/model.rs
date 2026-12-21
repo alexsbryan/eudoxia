@@ -82,6 +82,14 @@ pub(crate) fn fingerprint<T: Serialize>(domain: &[u8], value: &T) -> Fingerprint
     crate::encoding::fingerprint(domain, value).expect("closed authority schema")
 }
 
+impl Fingerprint {
+    /// The kernel's frame-4 digest of `value` under `domain`, as a profile outside the kernel names a source it derives;
+    /// none where the value has a shape the encoding refuses.
+    pub fn of<T: Serialize>(domain: &[u8], value: &T) -> Option<Fingerprint> {
+        crate::encoding::fingerprint(domain, value).ok()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "(i64, i64)", into = "(i64, i64)")]
 pub struct Interval {

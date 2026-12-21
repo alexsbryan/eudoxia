@@ -425,8 +425,8 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) fo
 chosen = "a_groups_door_and_turns_bind_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
     ("a group shrinks a member's offer without their yes", "        if comes == Comes::Guest {\n", "        if true {\n"),
-    ("the lender's yes ignored", "let yes = owners_yes(state, &lend.lender).collect();",
-     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();"),
+    ("the lender's yes ignored", "owners_yes(state, &lend.lender).collect(),",
+     "owners_yes(state, &lend.lender).filter(|_| false).collect(),"),
     ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
     ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
     ("someone else's assent counted as the lender's", ".filter(|a| theirs(&a.by))", ".filter(|_| true)"),
@@ -545,6 +545,15 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) fo
     ("who holds each room left unsaid", "rooms: rooms.changes(members),", "rooms: Vec::new(),"),
     ("a room taken back said given", "(holder, scope, Change::TakenBack, None)", "(holder, scope, Change::Given, None)"),
 ]]
+cases += [(label, walk, needle, replacement, "access", "who_decides_each_part_of_a_lend_is_said_before_any_rule") for label, needle, replacement in [
+    ("who decides a lend left unsaid by the walk", "decides: decides(lend),", "decides: Vec::new(),"),
+    ("a group's door and turns said the owner's", '_ => given.because("", Some(kind)),', "_ => None,"),
+    ("a required group's jobs said the owner's", 'Kind::Job => given.jobs_because("", required),',
+     'Kind::Job => given.because("", Some(Kind::Job)),'),
+    ("guests at once said as members'", "comes.unwrap_or(Comes::Member)", "Comes::Member"),
+    ("a required group's approvals said in its main room", "Some(Because::Required), Some(COMMANDS)));",
+     "Some(Because::Required), None));"),
+]]
 cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
            ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
           ("group: a room turned down said as of the reading, not its refusal", fold,
@@ -599,8 +608,8 @@ cases += [(f"group: access: {label}", name, needle, replacement, "access", test)
     ("a job's holder let past the group's own most", walk, "    j.findings.extend(seated);\n    j\n}",
      "    if granted {\n        j.findings.retain(|f| !matches!(f.stage, Stage::Over | Stage::Units));\n    }\n"
      "    j.findings.extend(seated);\n    j\n}", "a_jobs_holder_is_held_to_the_groups_own_most"),
-    ("the owner's yes to a job never read", walk, "let yes = owners_yes(state, &lend.lender).collect();",
-     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();",
+    ("the owner's yes to a job never read", walk, "owners_yes(state, &lend.lender).collect(),",
+     "owners_yes(state, &lend.lender).filter(|_| false).collect(),",
      "taking_back_a_gift_ends_the_power_not_the_decision"),
     ("a group decides at once for its own members by default", walk, "[Kind::NoGuests, Kind::Most].into()",
      "[Kind::NoGuests, Kind::Most, Kind::AtOnce].into()", "a_group_decides_its_door_and_turns_and_a_shrink_only_where_given"),

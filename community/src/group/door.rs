@@ -10,8 +10,8 @@
 //! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges
 //! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 pub use super::walk::{
-    Answer, Because, Bound, Gives, Holder, Kind, Missing, Offered, Part, Refused, Unbound,
-    Unenforced, Walk, answer, walk,
+    Answer, Because, Bound, Decides, Gives, Holder, Kind, Missing, Offered, Part, Question,
+    Refused, Unbound, Unenforced, Walk, answer, decides, walk,
 };
 use super::{Active, Declared, GroupState, Offer};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};
@@ -54,7 +54,7 @@ pub struct Sent {
 }
 
 /// How the door let the sender in: as a member of the group the lend reaches, or as a guest, by their visit's key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Comes {
     Member,

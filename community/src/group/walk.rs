@@ -199,6 +199,110 @@ pub enum Holder {
     Group { group: String, room: Option<String> },
 }
 
+/// A question about a lend that one institution decides, whether or not a rule on it is in force yet.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "question", rename_all = "snake_case")]
+pub enum Question {
+    /// A part of the owner's offer: whom it welcomes, its actions, its most, how many at once.
+    Offer { part: Offered },
+    /// A kind of rule `group` may put on the thing: for those who come in as `comes`, where that changes who decides
+    /// (how many at once: guests are the group's door, its own members the owner's offer).
+    Rule {
+        group: String,
+        kind: Kind,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        comes: Option<Comes>,
+    },
+    /// A setting of `group`'s, by act, that the lend gives it.
+    Act { group: String, act: String },
+    /// Where the lend requires `group`: its approval of each exact command.
+    Approval { group: String },
+}
+
+/// Who decides one question about a lend, and why a group does (none: the owner's, as theirs to begin with).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Decides {
+    pub question: Question,
+    pub holder: Holder,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<Because>,
+}
+
+/// Who decides every part of `lend`, from the lend alone: the owner's offer, then for each group on its path each kind
+/// of rule, each act it gives, and, where it requires the group, the approval of each command. What a page draws "who
+/// decides" from before any rule exists.
+pub fn decides(lend: &Lend) -> Vec<Decides> {
+    let owner = || Holder::Owner {
+        key: lend.lender.clone(),
+    };
+    let parts = [
+        Offered::Guests,
+        Offered::Action,
+        Offered::Most,
+        Offered::AtOnce,
+    ];
+    let mut out: Vec<Decides> = (parts.into_iter())
+        .map(|part| Decides {
+            question: Question::Offer { part },
+            holder: owner(),
+            because: None,
+        })
+        .collect();
+    let groups: BTreeSet<&String> = lend.requires.iter().chain(&lend.narrows).collect();
+    // Each kind once, how many at once twice: a guest's is the group's door, a member's the owner's offer.
+    let kinds = [
+        (Kind::NoGuests, None),
+        (Kind::AtOnce, Some(Comes::Guest)),
+        (Kind::AtOnce, Some(Comes::Member)),
+        (Kind::Most, None),
+        (Kind::Members, None),
+        (Kind::Sanction, None),
+        (Kind::Job, None),
+    ];
+    for group in groups {
+        let required = lend.requires.contains(group);
+        let decided = |question, because: Option<Because>, room: Option<&str>| Decides {
+            question,
+            holder: match because {
+                Some(_) => Holder::Group {
+                    group: group.clone(),
+                    room: room.map(String::from),
+                },
+                None => owner(),
+            },
+            because,
+        };
+        for (kind, comes) in kinds {
+            let given = Given::new(lend, group, comes.unwrap_or(Comes::Member), BTreeSet::new());
+            let because = match kind {
+                Kind::Job => given.jobs_because("", required),
+                _ => given.because("", Some(kind)),
+            };
+            let group = group.clone();
+            out.push(decided(
+                Question::Rule { group, kind, comes },
+                because,
+                None,
+            ));
+        }
+        for act in lend.gives.get(group).into_iter().flat_map(|g| &g.acts) {
+            let (group, act) = (group.clone(), act.clone());
+            out.push(decided(
+                Question::Act { group, act },
+                Some(Because::Given),
+                None,
+            ));
+        }
+        if required {
+            let question = Question::Approval {
+                group: group.clone(),
+            };
+            out.push(decided(question, Some(Because::Required), Some(COMMANDS)));
+        }
+    }
+    out
+}
+
 /// One refusal and the institution holding the decision that would let the request in.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Missing {
@@ -219,6 +323,9 @@ pub struct Walk {
     /// Each part in force that binds, and why: what a page marks as the owner's yes or the lend's gift.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound: BTreeSet<Bound>,
+    /// Who decides every part of the lend, rule in force or not ([`decides`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decides: Vec<Decides>,
 }
 
 /// Which of a group's settings bind: every one (a check naming no lend), or those its door and turns, the lend's gift
@@ -239,6 +346,15 @@ pub(crate) enum Given {
 impl Given {
     /// What `lend` lets `group` (read as `state`) decide on a request that comes as `comes`.
     pub(crate) fn of_lend(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> Self {
+        Given::new(
+            lend,
+            group,
+            comes,
+            owners_yes(state, &lend.lender).collect(),
+        )
+    }
+    /// What `lend` lets `group` decide on a request that comes as `comes`, with the owner's yes to `yes`.
+    fn new(lend: &Lend, group: &str, comes: Comes, yes: BTreeSet<String>) -> Self {
         // The group's door and turns: guests, the most one asking may ask, and how many guests at once.
         let mut floor: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
         if comes == Comes::Guest {
@@ -248,7 +364,6 @@ impl Given {
             Some(g) => (g.kinds.clone(), g.acts.clone()),
             None => Default::default(),
         };
-        let yes = owners_yes(state, &lend.lender).collect();
         Given::Lend {
             floor,
             kinds,
@@ -1243,5 +1358,6 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
         missing,
         said: told,
         bound,
+        decides: decides(lend),
     }
 }

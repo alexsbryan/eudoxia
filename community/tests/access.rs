@@ -13,8 +13,8 @@ use eudoxia_community::group::{
     self, Active, Amount, Asked, Command, Decision, Declared, GroupState, Job, Key, Limit, Offer,
     Reason, Seat, Slice, Starts, Takes, ThingId, Use, Value, Who,
     door::{
-        self, Answer, Because, Comes, Gives, Holder, Kind, Lend, Missing, Offered, Part, Refused,
-        Sent, Stated, Unenforced, Using,
+        self, Answer, Because, Comes, Decides, Gives, Holder, Kind, Lend, Missing, Offered, Part,
+        Question, Refused, Sent, Stated, Unenforced, Using,
     },
 };
 use house::{House, key};
@@ -931,4 +931,82 @@ fn the_walk_is_plain_data_over_json() {
     let back: door::Walk = serde_json::from_value(out["ok"].clone()).unwrap();
     assert_eq!(back, door::walk(&sams_lend(), &states, &sent));
     assert_eq!(out["ok"]["missing"][0]["holder"]["holder"], "group");
+}
+
+/// Who decides each part of a lend, from the lend alone, before any rule exists: Sam his offer, and members at once,
+/// which his lend keeps; Makerspace its door, its turns, and who may set the temperature, which the lend gives it. A
+/// lend that requires the club gives it its jobs and the approval of each command, in its commands room.
+#[test]
+fn who_decides_each_part_of_a_lend_is_said_before_any_rule() {
+    let sam = || Holder::Owner { key: key("sam") };
+    let group = |g: &str, room: Option<&str>| Holder::Group {
+        group: g.into(),
+        room: room.map(String::from),
+    };
+    let offer = |part| Decides {
+        question: Question::Offer { part },
+        holder: sam(),
+        because: None,
+    };
+    let rule = |g: &str, kind, comes, holder, because| Decides {
+        question: Question::Rule {
+            group: g.into(),
+            kind,
+            comes,
+        },
+        holder,
+        because,
+    };
+    let g1 = || group("g1", None);
+    let mut said = vec![
+        offer(Offered::Guests),
+        offer(Offered::Action),
+        offer(Offered::Most),
+        offer(Offered::AtOnce),
+        rule("g1", Kind::NoGuests, None, g1(), Some(Because::Door)),
+        rule(
+            "g1",
+            Kind::AtOnce,
+            Some(Comes::Guest),
+            g1(),
+            Some(Because::Door),
+        ),
+        rule("g1", Kind::AtOnce, Some(Comes::Member), sam(), None),
+        rule("g1", Kind::Most, None, g1(), Some(Because::Turns)),
+        rule("g1", Kind::Members, None, sam(), None),
+        rule("g1", Kind::Sanction, None, sam(), None),
+        rule("g1", Kind::Job, None, g1(), Some(Because::Given)),
+    ];
+    assert_eq!(door::decides(&sams_lend()), said);
+    // The walk says it too, on a group with no rule at all.
+    let h = House::new(&["sam", "kim", "bo", "ana"]);
+    let w = door::walk(
+        &sams_lend(),
+        &group_state(h.state(2000)),
+        &sent("kim", SET, Some(240), "g1"),
+    );
+    assert_eq!(w.decides, said);
+
+    // Required, the club decides who may ask an action, and each command's approval; an act given is the club's too.
+    let mut lend = sams_lend();
+    lend.requires = ["g1".to_string()].into();
+    lend.gives.get_mut("g1").unwrap().kinds.clear();
+    lend.gives.get_mut("g1").unwrap().acts = ["can-x".to_string()].into();
+    said[10] = rule("g1", Kind::Job, None, g1(), Some(Because::Required));
+    said.extend([
+        Decides {
+            question: Question::Act {
+                group: "g1".into(),
+                act: "can-x".into(),
+            },
+            holder: g1(),
+            because: Some(Because::Given),
+        },
+        Decides {
+            question: Question::Approval { group: "g1".into() },
+            holder: group("g1", Some(COMMANDS)),
+            because: Some(Because::Required),
+        },
+    ]);
+    assert_eq!(door::decides(&lend), said);
 }

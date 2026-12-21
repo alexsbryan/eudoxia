@@ -213,7 +213,11 @@ someone outside the house when it was put is said, never enforced
 question. The walk's `Walk` is
 plain data: each authority's answer, with the approvals, seats and limits it
 stood on, or each refusal with the institution that holds the decision that
-would change it (`Missing`), the owner or a group's room. The door builds one
+would change it (`Missing`), the owner or a group's room, and who decides
+every part of the lend, rule in force or not (`Decides`, from `decides(lend)`):
+the owner's offer, each group's door and turns, each kind and act the lend
+gives, the rest the owner's, and a required group's approvals in its commands
+room. The door builds one
 kernel owner per authority from it, and `check` projects it in `Reason`'s
 order, so the door and a page never answer a use differently
 (`community/tests/access.rs`: the printer a member lends a makerspace, a

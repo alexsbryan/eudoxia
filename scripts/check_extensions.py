@@ -401,18 +401,20 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", replayed
 # What binds (walk.rs Given): a group decides its door and turns, and what the lend gives it or its owner said yes to;
 # the walk composes exactly that and says the rest.
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) for label, name, needle, replacement in [
-    ("a limit part the lend leaves with its owner applied", walk, "|k| kinds.contains(&k))", "|_| true)"),
-    ("a limit the lend gives by its act dropped", walk, "acts.contains(act) || kind.map_or", "kind.map_or"),
+    ("a limit part the lend leaves with its owner applied", walk, "_ if acts.contains(act) || has(kinds) =>", "_ if true =>"),
+    ("a limit the lend gives by its act dropped", walk, "_ if acts.contains(act) || has(kinds) =>", "_ if has(kinds) =>"),
     ("a lend giving nothing more read as giving every kind", walk, "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests, Kind::Most, Kind::Members, Kind::AtOnce].into()"),
-    ("a limit part passed but not bound left unsaid", walk, ".filter(|(_, bound, _)| !bound)", ".filter(|_| false)"),
+    ("a limit part passed but not bound left unsaid", walk,
+     "                    None => out.insert(Unbound {\n                        group,\n                        act,\n                        part,\n                        why,\n                    }),",
+     "                    None => {\n                        let _ = why;\n                        false\n                    }"),
 ]]
 # Every setting in force on the thing is bound or said: a job, its seats and togethers where the lend leaves who may
 # ask with its owner.
 said = "every_setting_in_force_is_bound_or_said"
-job_said = "Some(Value::Job(_)) => vec![(Part::Job, given.jobs(&h.act, required), NotGiven)],"
+job_said = "vec![(Part::Job, given.jobs_because(&h.act, required), NotGiven)]"
 cases += [(f"group: {label}", walk, needle, replacement, "group_sweep", said) for label, needle, replacement in [
-    ("a job in force dropped from the report", job_said, "Some(Value::Job(_)) => vec![],"),
-    ("a job the lend leaves with its owner taken as bound, unenforced", job_said, "Some(Value::Job(_)) => vec![(Part::Job, true, NotGiven)],"),
+    ("a job in force dropped from the report", job_said, "vec![]"),
+    ("a job the lend leaves with its owner taken as bound, unenforced", job_said, "vec![(Part::Job, Some(Because::Given), NotGiven)]"),
     ("a seat said on every thing, not its job's", "Some(Value::Seat(s)) => job(&s.job),", "Some(Value::Seat(_)) => None,"),
 ]]
 cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) for label, name, needle, replacement, test in [
@@ -423,7 +425,8 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", test) fo
 chosen = "a_groups_door_and_turns_bind_always_and_a_shrink_only_on_the_lenders_yes"
 cases += [(f"group: delegation: {label}", walk, needle, replacement, "group_sweep", chosen) for label, needle, replacement in [
     ("a group shrinks a member's offer without their yes", "        if comes == Comes::Guest {\n", "        if true {\n"),
-    ("the lender's yes ignored", "acts.extend(owners_yes(state, &lend.lender));", "let _ = owners_yes(state, &lend.lender);"),
+    ("the lender's yes ignored", "let yes = owners_yes(state, &lend.lender).collect();",
+     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();"),
     ("a door setting dropped for guests", "[Kind::NoGuests, Kind::Most].into()", "[Kind::Most].into()"),
     ("a turn held back without the lender's yes", "[Kind::NoGuests, Kind::Most].into()", "[Kind::NoGuests].into()"),
     ("someone else's assent counted as the lender's", ".filter(|a| theirs(&a.by))", ".filter(|_| true)"),
@@ -434,7 +437,7 @@ cases += [(f"group: {label}", name, needle, replacement, "group_sweep", swept) f
     ("an act canon doesn't verify said counted", fold, "    took.extend(\n        unverified\n", "    took.extend(\n        Vec::<ActId>::new()\n"),
     ("each entry said as the record reader read it, not as folded", fold, "state.entries = taken(&read.entries, &readings);", "state.entries = read.entries.clone();"),
     ("a setting outside the house read as one by someone not holding it", fold, "Some(NoEffect::OutsideHouse)\n", "Some(NoEffect::NotHolder)\n"),
-    ("a setting outside the house on the thing left unsaid", walk, "vec![(Part::OutsideHouse, false, Unenforced::OutsideHouse)]", "vec![]"),
+    ("a setting outside the house on the thing left unsaid", walk, "vec![(Part::OutsideHouse, None, Unenforced::OutsideHouse)]", "vec![]"),
 ]]
 # Each person counts once, by their latest word, as canon counts: the model's proposer is a yes only until their own
 # later word, by hand and in the sweep, whose generator makes people speak twice.
@@ -543,6 +546,15 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) fo
     ("a room taken back said given", "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),",
      "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::Given),"),
 ]]
+# Each rule that binds on a lend says why (walk.rs Because), so a page marks what binds by the owner's yes.
+why_bound = "each_rule_that_binds_says_why"
+cases += [(f"group: access: {label}", walk, needle, replacement, "access", why_bound) for label, needle, replacement in [
+    ("what binds left unsaid", "                bound.extend(binding);", "                let _ = binding;"),
+    ("the owner's yes said as the lend's gift", "_ if yes.contains(act) => Some(Because::OwnersYes),",
+     "_ if yes.contains(act) => Some(Because::Given),"),
+    ("a turn said to be the group's door", "Some(Kind::Most) if has(floor) => Some(Because::Turns),",
+     "Some(Kind::Most) if has(floor) => Some(Because::Door),"),
+]]
 # What a history says never hangs on what people are called (community/tests/names.rs): a yes asked after stands in
 # for its sayer's word so far, never ordered against a no of the same second by act id.
 cases += [("group: whose yes could carry it ordered by act id in the second it is read", fold,
@@ -553,8 +565,8 @@ cases += [("group: whose yes could carry it ordered by act id in the second it i
 # two faults found in play.
 check_rs = "community/src/group/check.rs"
 cases += [(f"group: access: {label}", name, needle, replacement, "access", test) for label, name, needle, replacement, test in [
-    ("the door never enforces jobs", walk, "        required || self.binds(act, Some(Kind::Job))",
-     "        required || (matches!(self, Given::Whole) && self.binds(act, Some(Kind::Job)))", "the_printer_table"),
+    ("the door never enforces jobs", walk, "            false => self.because(act, Some(Kind::Job)),",
+     "            false => None,", "the_printer_table"),
     ("a seat outlives its member's leaving", fold, "(None, true) if lapsed || left => Standing::Ended,",
      "(None, true) if lapsed => Standing::Ended,", "the_printer_table"),
     ("the owner's limit said to be the group's to change", walk,
@@ -566,8 +578,9 @@ cases += [(f"group: access: {label}", name, needle, replacement, "access", test)
     ("a job's holder let past the group's own most", walk, "    j.findings.extend(seated);\n    j\n}",
      "    if granted {\n        j.findings.retain(|f| !matches!(f.stage, Stage::Over | Stage::Units));\n    }\n"
      "    j.findings.extend(seated);\n    j\n}", "a_jobs_holder_is_held_to_the_groups_own_most"),
-    ("the owner's yes to a job never read", walk, "acts.extend(owners_yes(state, &lend.lender));",
-     "let _ = owners_yes(state, &lend.lender);", "taking_back_a_gift_ends_the_power_not_the_decision"),
+    ("the owner's yes to a job never read", walk, "let yes = owners_yes(state, &lend.lender).collect();",
+     "let yes = owners_yes(state, &lend.lender).filter(|_| false).collect();",
+     "taking_back_a_gift_ends_the_power_not_the_decision"),
     ("a group decides at once for its own members by default", walk, "[Kind::NoGuests, Kind::Most].into()",
      "[Kind::NoGuests, Kind::Most, Kind::AtOnce].into()", "a_group_decides_its_door_and_turns_and_a_shrink_only_where_given"),
     ("one required authority's no let through", door, "Some(Answer::No { .. }) => (k::FactState::Refused(k::Reason::NoGrant), None),",

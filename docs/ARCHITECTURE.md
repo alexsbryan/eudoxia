@@ -202,7 +202,9 @@ guests at once). Anything else that shrinks what the owner offers the group's
 own members (at once for members, only some members, a job's gate on an action,
 a sanction) binds only where the lend gives that kind or the owner said yes to
 that act in the record, and is otherwise said with its reason (`Unbound`),
-never enforced. A seat holds only while its member belongs. The walk's `Walk` is
+never enforced; each part that binds is said with why (`Bound`: the group's
+door, its turns, its jobs where the lend requires it, the lend's gift, or the
+owner's yes), so a page can mark what binds by the owner's yes. A seat holds only while its member belongs. The walk's `Walk` is
 plain data: each authority's answer, with the approvals, seats and limits it
 stood on, or each refusal with the institution that holds the decision that
 would change it (`Missing`), the owner or a group's room. The door builds one

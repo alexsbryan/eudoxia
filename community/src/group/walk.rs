@@ -105,6 +105,32 @@ pub struct Unbound {
     pub why: Unenforced,
 }
 
+/// Why a part in force binds on a lend: the group's own door or turns, the group's jobs where the lend requires it,
+/// the lend giving the group that question, or the owner's yes to that act.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Because {
+    /// Who comes in as a guest, and how many at once: the group's door. A setting that can't be read binds here too.
+    Door,
+    /// The most one asking may ask.
+    Turns,
+    /// Where the lend requires the group, its jobs grant, as its approvals do.
+    Required,
+    /// The lend gives the group this kind of question, or this act.
+    Given,
+    /// The owner said yes to it in the group's record.
+    OwnersYes,
+}
+
+/// A part of a setting a group has in force on the thing that binds on this request, and why.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Bound {
+    pub group: String,
+    pub act: String,
+    pub part: Part,
+    pub because: Because,
+}
+
 /// One authority's answer to a request: let in (on the decisions named, up to `most` of the amount), not and why, or
 /// why it can't be known.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +213,9 @@ pub struct Walk {
     pub missing: Vec<Missing>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub said: BTreeSet<Unbound>,
+    /// Each part in force that binds, and why: what a page marks as the owner's yes or the lend's gift.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub bound: BTreeSet<Bound>,
 }
 
 /// Which of a group's settings bind: every one (a check naming no lend), or those its door and turns, the lend's gift
@@ -194,8 +223,13 @@ pub struct Walk {
 pub(crate) enum Given {
     Whole,
     Lend {
+        /// The group's door and turns.
+        floor: BTreeSet<Kind>,
+        /// The kinds and acts the lend gives it.
         kinds: BTreeSet<Kind>,
         acts: BTreeSet<String>,
+        /// The acts the owner said yes to.
+        yes: BTreeSet<String>,
     },
 }
 
@@ -203,30 +237,57 @@ impl Given {
     /// What `lend` lets `group` (read as `state`) decide on a request that comes as `comes`.
     pub(crate) fn of_lend(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> Self {
         // The group's door and turns: guests, the most one asking may ask, and how many guests at once.
-        let mut kinds: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
+        let mut floor: BTreeSet<Kind> = [Kind::NoGuests, Kind::Most].into();
         if comes == Comes::Guest {
-            kinds.insert(Kind::AtOnce);
+            floor.insert(Kind::AtOnce);
         }
-        let mut acts = BTreeSet::new();
-        if let Some(g) = lend.gives.get(group) {
-            kinds.extend(&g.kinds);
-            acts.extend(g.acts.iter().cloned());
+        let (kinds, acts) = match lend.gives.get(group) {
+            Some(g) => (g.kinds.clone(), g.acts.clone()),
+            None => Default::default(),
+        };
+        let yes = owners_yes(state, &lend.lender).collect();
+        Given::Lend {
+            floor,
+            kinds,
+            acts,
+            yes,
         }
-        acts.extend(owners_yes(state, &lend.lender));
-        Given::Lend { kinds, acts }
     }
     pub(crate) fn binds(&self, act: &str, kind: Option<Kind>) -> bool {
-        match self {
-            Given::Whole => true,
-            Given::Lend { kinds, acts } => {
-                acts.contains(act) || kind.map_or(!kinds.is_empty(), |k| kinds.contains(&k))
-            }
+        matches!(self, Given::Whole) || self.because(act, kind).is_some()
+    }
+    /// Why the part of kind `kind` (none: a setting that can't be read) of `act` binds on a lend, if it does: the
+    /// group's own door and turns first, then the lend's gift, then the owner's yes.
+    fn because(&self, act: &str, kind: Option<Kind>) -> Option<Because> {
+        let Given::Lend {
+            floor,
+            kinds,
+            acts,
+            yes,
+        } = self
+        else {
+            return None;
+        };
+        let has = |set: &BTreeSet<Kind>| kind.is_some_and(|k| set.contains(&k));
+        match kind {
+            None => Some(Because::Door),
+            Some(Kind::Most) if has(floor) => Some(Because::Turns),
+            _ if has(floor) => Some(Because::Door),
+            _ if acts.contains(act) || has(kinds) => Some(Because::Given),
+            _ if yes.contains(act) => Some(Because::OwnersYes),
+            _ => None,
         }
     }
-    /// Whether a job (or a together) decides who may ask: always where the lend requires the group, whose jobs then
-    /// grant, as its approvals do.
+    /// Why a job (or a together) decides who may ask, if it does: always where the lend requires the group, whose jobs
+    /// then grant, as its approvals do.
+    fn jobs_because(&self, act: &str, required: bool) -> Option<Because> {
+        match required {
+            true => Some(Because::Required),
+            false => self.because(act, Some(Kind::Job)),
+        }
+    }
     fn jobs(&self, act: &str, required: bool) -> bool {
-        required || self.binds(act, Some(Kind::Job))
+        matches!(self, Given::Whole) || self.jobs_because(act, required).is_some()
     }
     /// The parts of `l` (its act `act`) that bind; the rest left unset.
     pub(crate) fn of(&self, act: &str, l: &Limit) -> Limit {
@@ -1004,15 +1065,20 @@ pub fn answer(state: &GroupState, lend: &Lend, sent: &Sent, group: &str) -> Answ
     }
 }
 
-/// Each part of a setting `state` has in force on `lend`'s thing that doesn't bind for `group` on a request that comes
-/// as `comes`: a limit's parts, a sanction and a job (its seats and togethers with it) the lend leaves with the owner;
-/// a setting put outside the house; a sanction with no ladder. An approval is read wherever the group is required and
-/// lets in nothing more where it only narrows, so it is never said.
-fn said(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> BTreeSet<Unbound> {
+/// Each part of a setting `state` has in force on `lend`'s thing, for `group` on a request that comes as `comes`: those
+/// that don't bind (a limit's parts, a sanction and a job, its seats and togethers with it, the lend leaves with the
+/// owner; a setting put outside the house; a sanction with no ladder), and those that do, each with why. An approval is
+/// read wherever the group is required and lets in nothing more where it only narrows, so it is in neither.
+fn said(
+    state: &GroupState,
+    lend: &Lend,
+    group: &str,
+    comes: Comes,
+) -> (BTreeSet<Unbound>, BTreeSet<Bound>) {
     let thing = ThingId(lend.resource.clone());
     let given = Given::of_lend(state, lend, group, comes);
     let required = lend.requires.contains(group);
-    let mut out = BTreeSet::new();
+    let (mut out, mut bound) = (BTreeSet::new(), BTreeSet::new());
     for v in &state.views {
         // A seat sets its job's thing; a job this reading doesn't hold names none, so every thing.
         let job = |id: &str| {
@@ -1035,14 +1101,14 @@ fn said(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> BTreeSet<
                 continue;
             }
             use Unenforced::NotGiven;
-            let parts: Vec<(Part, bool, Unenforced)> = match &h.value {
+            let parts: Vec<(Part, Option<Because>, Unenforced)> = match &h.value {
                 _ if h.standing == Standing::Outside => {
-                    vec![(Part::OutsideHouse, false, Unenforced::OutsideHouse)]
+                    vec![(Part::OutsideHouse, None, Unenforced::OutsideHouse)]
                 }
                 _ if h.standing == Standing::Said => {
-                    vec![(Part::NoLadder, false, Unenforced::NoLadder)]
+                    vec![(Part::NoLadder, None, Unenforced::NoLadder)]
                 }
-                None => vec![(Part::Unreadable, given.binds(&h.act, None), NotGiven)],
+                None => vec![(Part::Unreadable, given.because(&h.act, None), NotGiven)],
                 Some(Value::Limit(l)) => [
                     (l.at_once.is_some(), Kind::AtOnce),
                     (l.no_guests, Kind::NoGuests),
@@ -1051,34 +1117,49 @@ fn said(state: &GroupState, lend: &Lend, group: &str, comes: Comes) -> BTreeSet<
                 ]
                 .into_iter()
                 .filter(|(set, _)| *set)
-                .map(|(_, k)| (k.into(), given.binds(&h.act, Some(k)), NotGiven))
+                .map(|(_, k)| (k.into(), given.because(&h.act, Some(k)), NotGiven))
                 .collect(),
-                Some(Value::Job(_)) => vec![(Part::Job, given.jobs(&h.act, required), NotGiven)],
+                Some(Value::Job(_)) => {
+                    vec![(Part::Job, given.jobs_because(&h.act, required), NotGiven)]
+                }
                 Some(Value::Seat(s)) => {
-                    vec![(Part::Seat, given.jobs(&s.job, required), NotGiven)]
+                    vec![(Part::Seat, given.jobs_because(&s.job, required), NotGiven)]
                 }
                 Some(Value::Together(_)) => {
-                    vec![(Part::Together, given.jobs(&h.act, required), NotGiven)]
+                    vec![(
+                        Part::Together,
+                        given.jobs_because(&h.act, required),
+                        NotGiven,
+                    )]
                 }
                 Some(Value::Sanction(s)) if s.step != Step::Word => {
-                    let bound = given.binds(&h.act, Some(Kind::Sanction));
+                    let bound = given.because(&h.act, Some(Kind::Sanction));
                     vec![(Part::Sanction, bound, NotGiven)]
                 }
                 Some(
                     Value::Command(_) | Value::Sanction(_) | Value::Repair(_) | Value::Ladder(_),
                 ) => vec![],
             };
-            for (part, _, why) in parts.into_iter().filter(|(_, bound, _)| !bound) {
-                out.insert(Unbound {
-                    group: group.into(),
-                    act: h.act.clone(),
-                    part,
-                    why,
-                });
+            for (part, because, why) in parts {
+                let (group, act) = (group.into(), h.act.clone());
+                match because {
+                    Some(because) => bound.insert(Bound {
+                        group,
+                        act,
+                        part,
+                        because,
+                    }),
+                    None => out.insert(Unbound {
+                        group,
+                        act,
+                        part,
+                        why,
+                    }),
+                };
             }
         }
     }
-    out
+    (out, bound)
 }
 
 /// Who holds the decision `r` names, for `group` (read as `state`) on `lend`: the owner, for its offer; the group's
@@ -1125,14 +1206,16 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
         }));
     }
     let mut groups = BTreeMap::new();
-    let mut told = BTreeSet::new();
+    let (mut told, mut bound) = (BTreeSet::new(), BTreeSet::new());
     for group in lend.requires.iter().chain(&lend.narrows) {
         if groups.contains_key(group) {
             continue;
         }
         let answer = match states.get(group) {
             Some(state) => {
-                told.extend(said(state, lend, group, sent.comes));
+                let (unbound, binding) = said(state, lend, group, sent.comes);
+                told.extend(unbound);
+                bound.extend(binding);
                 let a = answer(state, lend, sent, group);
                 if let Answer::No { why } = &a {
                     missing.extend(why.iter().map(|w| Missing {
@@ -1153,5 +1236,6 @@ pub fn walk(lend: &Lend, states: &BTreeMap<String, GroupState>, sent: &Sent) -> 
         groups,
         missing,
         said: told,
+        bound,
     }
 }

@@ -13,8 +13,8 @@ use eudoxia_community::group::{
     self, Active, Amount, Asked, Command, Decision, Declared, GroupState, Job, Key, Limit, Offer,
     Reason, Seat, Slice, Starts, Takes, ThingId, Use, Value, Who,
     door::{
-        self, Answer, Comes, Gives, Holder, Kind, Lend, Missing, Offered, Part, Refused, Sent,
-        Stated, Unenforced, Using,
+        self, Answer, Because, Comes, Gives, Holder, Kind, Lend, Missing, Offered, Part, Refused,
+        Sent, Stated, Unenforced, Using,
     },
 };
 use house::{House, key};
@@ -519,6 +519,56 @@ fn a_group_decides_its_door_and_turns_and_a_shrink_only_where_given() {
     );
     let w = door::walk(&lend, &states, &two);
     assert_eq!(w.missing.len(), 1, "{w:?}");
+}
+
+/// Each rule that binds on a lend says why, so a page can mark it: the group's door and turns are its own, a job binds
+/// because the lend gives who may ask, and a rule naming only some members because the owner said yes to it.
+#[test]
+fn each_rule_that_binds_says_why() {
+    let (mut h, job, seat) = makerspace();
+    let limit = Value::Limit(Limit {
+        thing: Some(printer()),
+        no_guests: true,
+        members: Some([key("kim"), key("sam")].into()),
+        most: [(
+            SET.to_string(),
+            Amount {
+                value: 250,
+                unit: "celsius".into(),
+            },
+        )]
+        .into(),
+        ..Limit::default()
+    });
+    let limit = h.propose(None, limit, 1300, "bo");
+    h.yeses(&limit, 1301, &["kim", "ana"]);
+    let lend = sams_lend();
+    let kim = sent("kim", SET, Some(240), "g1");
+    let bound = |w: &door::Walk| -> BTreeSet<(String, Part, Because)> {
+        (w.bound.iter())
+            .map(|b| (b.act.clone(), b.part, b.because))
+            .collect()
+    };
+    let w = door::walk(&lend, &group_state(h.state(2000)), &kim);
+    let mut want: BTreeSet<(String, Part, Because)> = [
+        (limit.clone(), Part::NoGuests, Because::Door),
+        (limit.clone(), Part::Most, Because::Turns),
+        (job.clone(), Part::Job, Because::Given),
+        (seat.clone(), Part::Seat, Because::Given),
+    ]
+    .into();
+    assert_eq!(bound(&w), want);
+    assert!(
+        w.said
+            .iter()
+            .any(|u| u.act == limit && u.part == Part::Members)
+    );
+    // Sam says yes to it: who may use his printer among the group's members now binds, by his yes.
+    h.yes(&limit, 2100, "sam");
+    let w = door::walk(&lend, &group_state(h.state(2200)), &kim);
+    want.insert((limit.clone(), Part::Members, Because::OwnersYes));
+    assert_eq!(bound(&w), want);
+    assert!(w.said.is_empty(), "{w:?}");
 }
 
 /// The robotics club: a school lends its printer; printing needs the school's yes (a teacher's, in its commands room)

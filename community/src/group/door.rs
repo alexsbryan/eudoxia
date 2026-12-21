@@ -10,8 +10,8 @@
 //! How many are using the thing is a fact the embedding counts and states with each command ([`Using`]); this judges
 //! it against every `at_once` on the path. A count it leaves unsaid is unknown wherever a limit needs it, never none.
 pub use super::walk::{
-    Answer, Gives, Holder, Kind, Missing, Offered, Part, Refused, Unbound, Unenforced, Walk,
-    answer, walk,
+    Answer, Because, Bound, Gives, Holder, Kind, Missing, Offered, Part, Refused, Unbound,
+    Unenforced, Walk, answer, walk,
 };
 use super::{Active, Declared, GroupState, Offer};
 use alloc::{collections::BTreeMap, collections::BTreeSet, format, string::String, vec, vec::Vec};

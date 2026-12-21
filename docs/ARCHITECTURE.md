@@ -157,7 +157,10 @@ under the procedure of the room that decides it, both ways (`Stops`: the nos
 canon would refuse it on now, and the nos after which it can no longer pass
 whatever the rest say; each how many more, each with a reason, and whose no
 can be one), so a page names a room's holders from the state, never
-asking canon itself. Let back in, they hold the house again, not its rooms,
+asking canon itself. `canon_institution::asked` binds each proposal to its
+filing time. `Decision::first_refusal` supplies the first refused requirement
+in decision order. The group identifies the nos that stood at that instant.
+Let back in, they hold the house again, not its rooms,
 until a room is given again.
 A grant of the house itself is a join: the house deciding by its own
 procedure to let someone in. `View::rooms` says it the same way (asked with

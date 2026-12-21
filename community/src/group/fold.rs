@@ -1323,66 +1323,51 @@ impl Rooms {
         members: &[Act],
         stops: impl Fn(&Act, i64) -> Option<Stops>,
     ) -> Vec<RoomChange> {
-        let mut out: Vec<RoomChange> = (self.admitted.iter().chain(&self.joined))
-            .filter_map(|(a, from)| {
-                let (holder, scope, change, until) = match &a.kind {
-                    ActKind::Grant {
-                        holder,
-                        scope,
-                        horizon,
-                        ..
-                    } => (holder, scope, Change::Given, *horizon),
-                    ActKind::Withdraw { holder, scope, .. } => {
-                        (holder, scope, Change::TakenBack, None)
-                    }
-                    _ => return None,
-                };
-                Some(RoomChange {
-                    act: a.id.to_string(),
-                    room: scope.to_string(),
-                    holder: key(holder).unwrap_or_else(|| holder.clone()),
-                    change,
-                    from: *from,
-                    until,
-                    refused: None,
-                    stops: None,
-                })
-            })
-            .collect();
-        for (a, filed) in &self.asked {
-            let (ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. }) =
-                &a.kind
-            else {
-                continue;
+        let change = |a: &Act, from: i64| {
+            let (holder, scope, change, until) = match &a.kind {
+                ActKind::Grant {
+                    holder,
+                    scope,
+                    horizon,
+                    ..
+                } => (holder, scope, Change::Given, *horizon),
+                ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack, None),
+                _ => return None,
             };
-            out.push(RoomChange {
+            Some(RoomChange {
                 act: a.id.to_string(),
                 room: scope.to_string(),
                 holder: key(holder).unwrap_or_else(|| holder.clone()),
-                change: Change::Asked,
-                from: *filed,
-                until: None,
+                change,
+                from,
+                until,
                 refused: None,
-                stops: stops(a, *filed),
-            });
-        }
-        for (a, r) in &self.turned {
-            let (ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. }) =
-                &a.kind
-            else {
-                continue;
-            };
-            out.push(RoomChange {
-                act: a.id.to_string(),
-                room: scope.to_string(),
-                holder: key(holder).unwrap_or_else(|| holder.clone()),
+                stops: None,
+            })
+        };
+        let mut out: Vec<_> = self
+            .admitted
+            .iter()
+            .chain(&self.joined)
+            .filter_map(|(a, t)| change(a, *t))
+            .collect();
+        out.extend(self.asked.iter().filter_map(|(a, t)| {
+            let base = change(a, *t)?;
+            Some(RoomChange {
+                change: Change::Asked,
+                until: None,
+                stops: stops(a, *t),
+                ..base
+            })
+        }));
+        out.extend(self.turned.iter().filter_map(|(a, r)| {
+            Some(RoomChange {
                 change: Change::TurnedDown,
-                from: r.at,
                 until: None,
                 refused: Some(r.clone()),
-                stops: None,
-            });
-        }
+                ..change(a, r.at)?
+            })
+        }));
         // A grant canon ended at its holder's leaving the house: the carrier's act that let them go, and when.
         let grants = self.view.iter().flat_map(|v| v.grants());
         for g in grants.filter(|g| self.admitted.iter().any(|(a, _)| a.id == g.act)) {
@@ -1482,34 +1467,29 @@ fn admit(
         pending: Vec::new(),
     };
     let read = canon_institution::interpret(&Log::from_acts(acts), &arrangements, at)?;
-    let admitted = (read.decisions().iter())
-        .filter(|d| d.status() == canon_institution::AdmissionState::Admitted)
-        .filter_map(|d| Some((own.iter().find(|a| a.id == *d.source())?, d.effective_at()?)));
-    // Those turned down: canon names who and when only in a decision's serialized requirements.
+    use canon_institution::AdmissionState;
     let deciders = read.projection().holders_at(Some(&room.given_by()), at);
-    let refused = (read.decisions().iter())
-        .filter(|d| d.status() == canon_institution::AdmissionState::Refused)
-        .filter_map(|d| {
-            let a = own.iter().find(|a| a.id == *d.source())?;
-            let r = refused_by(&serde_json::to_value(d).ok()?)?;
-            Some((
-                (*a).clone(),
-                refusal(&r, &deciders, (&a.id, d.filed), &answers),
-            ))
-        });
-    let asked = (read.decisions().iter())
-        .filter(|d| d.status() == canon_institution::AdmissionState::Proposed)
-        .filter_map(|d| {
-            Some((
-                (*own.iter().find(|a| a.id == *d.source())?).clone(),
-                d.filed,
-            ))
-        });
-    Ok(Admitted {
-        given: admitted.map(|(a, t)| ((*a).clone(), t)).collect(),
-        refused: refused.collect(),
-        asked: asked.collect(),
-    })
+    let mut out = Admitted::default();
+    for d in read.decisions() {
+        let Some(&a) = own.iter().find(|a| a.id == *d.source()) else {
+            continue;
+        };
+        match d.status() {
+            AdmissionState::Admitted => {
+                if let Some(t) = d.effective_at() {
+                    out.given.push((a.clone(), t));
+                }
+            }
+            AdmissionState::Proposed => out.asked.push((a.clone(), d.filed)),
+            AdmissionState::Refused => {
+                if let Some((t, by, _)) = d.first_refusal() {
+                    let reason = refusal(&(t, by), &deciders, (&a.id, d.filed), &answers);
+                    out.refused.push((a.clone(), reason));
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// A room's grants and withdrawals as canon-institution reads them: admitted, from when; turned down, by whom and
@@ -1519,15 +1499,6 @@ struct Admitted {
     given: Vec<(Act, i64)>,
     refused: Vec<(Act, Refusal)>,
     asked: Vec<(Act, i64)>,
-}
-
-/// When and by whom canon refused a decision, read from its serialized requirements: the first refused verdict.
-fn refused_by(decision: &serde_json::Value) -> Option<(i64, String)> {
-    let verdicts = decision.get("requirements")?.as_array()?.iter();
-    let v = verdicts
-        .filter_map(|r| r.get("verdict"))
-        .find(|v| v.get("verdict").and_then(|k| k.as_str()) == Some("refused"))?;
-    Some((v.get("at")?.as_i64()?, v.get("by")?.as_str()?.into()))
 }
 
 /// When a value ends of itself: a sanction's step past a word, a limit that says so.
@@ -1855,11 +1826,7 @@ impl<'a> Decider<'a> {
     /// The procedure adopted for exactly `scope` (none: the group's main one) and in force before `t`. A room taken
     /// back is decided by the deepest procedure covering it, as canon decides a room with no procedure of its own.
     fn rule(&self, scope: Option<&Scope>, t: i64) -> Option<&Ratify> {
-        let own = (self.adopted.iter())
-            .filter(|r| r.scope == scope && r.since < t && !self.lapsed(r, t))
-            .max_by(|x, y| {
-                (x.since, x.act.ts_unix, &x.act.id).cmp(&(y.since, y.act.ts_unix, &y.act.id))
-            });
+        let own = self.deepest(t, |r| r.scope == scope);
         let back = scope.and_then(|s| self.rooms.back(s, t));
         let above = |r: &&Adopted| match (r.scope, scope) {
             (None, s) => s.is_some(),
@@ -1885,12 +1852,7 @@ impl<'a> Decider<'a> {
     }
 
     fn asked<'p>((act, scope, filed): Asked<'p>) -> canon_core::Proposal<'p> {
-        canon_core::Proposal {
-            id: &act.id,
-            scope,
-            at: filed,
-            actor: &act.actor,
-        }
+        canon_institution::asked(act, scope, filed)
     }
 
     /// The record as it bears on `p` alone: who belongs and who holds each room when it was put, `p`, each answer to it
@@ -1902,15 +1864,13 @@ impl<'a> Decider<'a> {
             .into_iter()
             .flatten()
             .copied();
-        let undone = |a: &&'a Act| {
+        let undoings = answers.clone().flat_map(|a| {
             self.undoings
                 .get(a.id.as_str())
                 .into_iter()
                 .flatten()
                 .copied()
-        };
-        let answers: Vec<&'a Act> = answers.collect();
-        let undoings: Vec<&'a Act> = answers.iter().flat_map(undone).collect();
+        });
         let rooms = (self.rooms.admitted.iter()).filter(|(_, t)| *t <= filed);
         (self.members.iter())
             .chain(rooms.map(|(a, _)| a))

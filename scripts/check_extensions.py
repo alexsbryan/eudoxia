@@ -293,10 +293,10 @@ walk = "community/src/group/walk.rs"
 settings = "community/src/group/settings.rs"
 dual = "every_group_vector_answers_as_frozen"
 cases += [(f"group: {label}", name, needle, replacement, suite, test) for label, name, needle, replacement, suite, test in [
-    ("canon asked to count from the second after a proposal was put", fold, "            at: filed,\n", "            at: filed + 1,\n", "group", dual),
+    ("canon asked to count from the second after a proposal was put", fold, "canon_institution::asked(act, scope, filed)", "canon_institution::asked(act, scope, filed + 1)", "group", dual),
     ("an answer in its proposal's second shown as none", fold, "    said >= filed\n", "    said > filed\n", "group", "a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is"),
     ("an answer dated before its proposal shown as counted", fold, "    said >= filed\n", "    true\n", "group", "a_yes_dated_before_its_proposal_is_no_answer_and_one_in_its_second_is"),
-    ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.scope == scope && r.since < t && !self.lapsed(r, t))", ".filter(|r| r.scope == scope && !self.lapsed(r, t))", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
+    ("a proposal filed before its scope had a procedure counts", fold, ".filter(|r| r.since < t && !self.lapsed(r, t))", ".filter(|r| !self.lapsed(r, t))", "group", "a_proposal_filed_before_its_scope_has_a_procedure_never_counts"),
     ("one submission counted twice", fold, "&& decider.open(&puts, &fates, j, filed)", "&& false", "group", "one_submission_counts_once_and_an_identical_one_after_it_is_resolved_counts_afresh"),
     ("a writer's own waiting proposal withdrawn only by agreement", fold, "            fates[i].agreed = Some(filed);\n            continue;\n", "", "group", dual),
     ("a settled proposal reopened by what is written after", fold, "for t in times.into_iter().filter(|t| filed <= *t && *t <= until) {", "for t in [until] {", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
@@ -356,7 +356,7 @@ cases += [(f"group: {label}", name, needle, replacement, suite, test) for label,
     ("a leave and a rejoin in one second ordered by how keys sort", "community/src/group/record.rs", "Some((_, last)) if last.is_none_or(|l| from <= l) => {", "Some((_, last)) if last.is_none_or(|l| from < l) => {", "group_commands", "every_reader_case_answers_alike_with_keys_as_long_as_real_ones"),
     ("one person who joined again read as two of that name", "community/src/group/record.rs", "let keys: BTreeSet<&str> = spans", "let keys: Vec<&str> = spans", "group_sweep", "the_door_answers_every_generated_history_as_the_plain_model_does"),
     ("an unreadable act of the rules leaves the approvals read", fold, "        } => entry(&r.id).is_some_and(act),", "        } => false && entry(&r.id).is_some_and(act),", "group_commands", "every_reader_case_answers_alike"),
-    ("a yes dated before a change of procedure counts", fold, "            at: filed,\n", "            at: i64::MIN,\n", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
+    ("a yes dated before a change of procedure counts", fold, "canon_institution::asked(act, scope, filed)", "canon_institution::asked(act, scope, i64::MIN)", "group", "a_change_of_procedure_is_decided_once_from_when_it_was_put"),
     ("a command's wait counted from its writing, not its placing", fold, "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::max),", "}) => (held.iter().filter(placing).map(|p| p.ts_unix)).fold(a.ts_unix, i64::min),", "group", "a_command_waits_from_when_it_is_put_to_the_room"),
     ("someone not in the group puts a proposal", fold, "                _ if !holds(p.act, scope, t) => Some(NoEffect::NotHolder),", "                _ if !holds(p.act, scope, t) => None,", "group", "only_who_belongs_puts_a_proposal"),
     ("members lists met by union", settings, "Some(had) => had.intersection(m).cloned().collect(),", "Some(had) => had.union(m).cloned().collect(),", "group", "member_lists_in_force_meet_as_the_people_every_one_names"),
@@ -567,9 +567,9 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_refusal_nam
 ]]
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_room_still_waiting_says_who_could_stop_it")
           for label, needle, replacement in [
-    ("a room still waiting left unsaid", ".filter(|d| d.status() == canon_institution::AdmissionState::Proposed)",
-     ".filter(|_| false)"),
-    ("who could stop a waiting room left unsaid", "stops: stops(a, *filed),", "stops: None,"),
+    ("a room still waiting left unsaid", "out.asked.push((a.clone(), d.filed))",
+     "()"),
+    ("who could stop a waiting room left unsaid", "stops: stops(a, *t),", "stops: None,"),
     ("who could stop a room read from the room, not who decides it", "canon.holders_at(Some(&by), filed);",
      "canon.holders_at(Some(scope), filed);"),
     ("a no that would stop a room read as a yes", "true => Some((w, canon_core::Pull::Against)),",
@@ -611,12 +611,12 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_join_is_dec
      "        ActKind::Grant { scope, .. } if scope.as_str() != MEMBERS => Some(scope.clone()),"),
     ("a join admitted made a member", "                        joined.extend(found.given);",
      "                        read.given.extend(found.given);"),
-    ("a join admitted left unsaid", "self.admitted.iter().chain(&self.joined)", "self.admitted.iter()"),
+    ("a join admitted left unsaid", ".chain(&self.joined)", ""),
 ]]
-cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
-           ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
+cases += [("group: a room turned down left unsaid", fold, "out.refused.push((a.clone(), reason));",
+           "let _ = reason;", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
           ("group: a room turned down said as of the reading, not its refusal", fold,
-           "Some((v.get(\"at\")?.as_i64()?, v.get(\"by\")?", "Some((i64::MAX, v.get(\"by\")?", "rooms",
+           "refusal(&(t, by),", "refusal(&(at, by),", "rooms",
            "a_room_the_house_turns_down_is_said_with_why")]
 cases += [("group: a room's holder leaving the house left unsaid", fold, "            if let Some(a) = left {",
            "            if let Some(a) = left.filter(|_| false) {", "rooms",

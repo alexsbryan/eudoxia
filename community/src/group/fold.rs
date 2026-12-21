@@ -4,7 +4,7 @@
 use super::{
     ACCEPTS, Adopts, Answer, Aside, Change, Entry, EntryRead, Gap, GroupState, Held, Needs,
     NoEffect, Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal, RoomChange,
-    Setting, Slice, Standing, State, Turned, Uncounted, Unknown, Value, View, Whose, Why,
+    Setting, Slice, Standing, State, Stops, Turned, Uncounted, Unknown, Value, View, Whose, Why,
     read_entries,
 };
 use alloc::{
@@ -1232,7 +1232,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         proposals,
         view: View {
             settings,
-            rooms: rooms.changes(members),
+            rooms: rooms.changes(members, |a, filed| decider.stops(a, filed)),
         },
         procedures,
         recheck,
@@ -1251,6 +1251,8 @@ struct Rooms {
     admitted: Vec<(Act, i64)>,
     /// Each grant or withdrawal of a room turned down, and who turned it down why.
     turned: Vec<(Act, Refusal)>,
+    /// Each grant or withdrawal of a room still waiting, and when it was put to the room that decides it.
+    asked: Vec<(Act, i64)>,
     /// Who belongs and each room admitted, as canon's projection: none where no room is given, the house's alone.
     view: Option<Projection>,
     /// canon-institution couldn't read some room: who holds it can't be known.
@@ -1289,7 +1291,7 @@ impl Rooms {
                 rooms.holders(canon, s, t).contains(a.actor.as_str())
             };
             let decider = Decider::new(kept, members, at, holds, &rooms);
-            let (mut found, mut turned, mut unread) = (Vec::new(), Vec::new(), false);
+            let (mut read, mut unread) = (Admitted::default(), false);
             // Every procedure in force and every room given so far: which of them decides is canon's (Scope::given_by).
             let procedures = (decider.adopted.iter())
                 .filter(|r| !decider.lapsed(r, at.saturating_add(1)))
@@ -1298,16 +1300,18 @@ impl Rooms {
             let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
             for (_, room) in scopes.iter().filter(|(e, _)| *e == d) {
                 match admit(room, kept, members, &stated, at) {
-                    Ok((admitted, refused)) => {
-                        found.extend(admitted);
-                        turned.extend(refused);
+                    Ok(found) => {
+                        read.given.extend(found.given);
+                        read.refused.extend(found.refused);
+                        read.asked.extend(found.asked);
                     }
                     Err(_) => unread = true,
                 }
             }
             drop(decider);
-            rooms.admitted.extend(found);
-            rooms.turned.extend(turned);
+            rooms.admitted.extend(read.given);
+            rooms.turned.extend(read.refused);
+            rooms.asked.extend(read.asked);
             rooms.unread |= unread;
         }
         rooms.view = rooms.project(&log, members, at);
@@ -1315,7 +1319,11 @@ impl Rooms {
     }
 
     /// Each grant and withdrawal admitted, as the state says it, in the order they took effect.
-    fn changes(&self, members: &[Act]) -> Vec<RoomChange> {
+    fn changes(
+        &self,
+        members: &[Act],
+        stops: impl Fn(&Act, i64) -> Option<Stops>,
+    ) -> Vec<RoomChange> {
         let mut out: Vec<RoomChange> = (self.admitted.iter())
             .filter_map(|(a, from)| {
                 let (holder, scope, change, until) = match &a.kind {
@@ -1338,9 +1346,27 @@ impl Rooms {
                     from: *from,
                     until,
                     refused: None,
+                    stops: None,
                 })
             })
             .collect();
+        for (a, filed) in &self.asked {
+            let (ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. }) =
+                &a.kind
+            else {
+                continue;
+            };
+            out.push(RoomChange {
+                act: a.id.to_string(),
+                room: scope.to_string(),
+                holder: key(holder).unwrap_or_else(|| holder.clone()),
+                change: Change::Asked,
+                from: *filed,
+                until: None,
+                refused: None,
+                stops: stops(a, *filed),
+            });
+        }
         for (a, r) in &self.turned {
             let (ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. }) =
                 &a.kind
@@ -1355,6 +1381,7 @@ impl Rooms {
                 from: r.at,
                 until: None,
                 refused: Some(r.clone()),
+                stops: None,
             });
         }
         // A grant canon ended at its holder's leaving the house: the carrier's act that let them go, and when.
@@ -1375,6 +1402,7 @@ impl Rooms {
                     from: t,
                     until: None,
                     refused: None,
+                    stops: None,
                 });
             }
         }
@@ -1467,14 +1495,29 @@ fn admit(
             let r = refused_by(&serde_json::to_value(d).ok()?)?;
             Some(((*a).clone(), refusal(&r, &deciders, &a.id, &answers)))
         });
-    Ok((
-        admitted.map(|(a, t)| ((*a).clone(), t)).collect(),
-        refused.collect(),
-    ))
+    let asked = (read.decisions().iter())
+        .filter(|d| d.status() == canon_institution::AdmissionState::Proposed)
+        .filter_map(|d| {
+            Some((
+                (*own.iter().find(|a| a.id == *d.source())?).clone(),
+                d.filed,
+            ))
+        });
+    Ok(Admitted {
+        given: admitted.map(|(a, t)| ((*a).clone(), t)).collect(),
+        refused: refused.collect(),
+        asked: asked.collect(),
+    })
 }
 
-/// The grants and withdrawals of a room admitted, from when, and those turned down, by whom and why.
-type Admitted = (Vec<(Act, i64)>, Vec<(Act, Refusal)>);
+/// A room's grants and withdrawals as canon-institution reads them: admitted, from when; turned down, by whom and
+/// why; still waiting, from when they were put.
+#[derive(Default)]
+struct Admitted {
+    given: Vec<(Act, i64)>,
+    refused: Vec<(Act, Refusal)>,
+    asked: Vec<(Act, i64)>,
+}
 
 /// When and by whom canon refused a decision, read from its serialized requirements: the first refused verdict.
 fn refused_by(decision: &serde_json::Value) -> Option<(i64, String)> {
@@ -1947,13 +1990,52 @@ impl<'a> Decider<'a> {
     }
 
     /// Whether yeses now from `yes` would carry `p`, in `scope`, under `rule`.
-    fn carries(&self, (p, scope, filed): Asked, rule: &Ratify, yes: &[&str]) -> bool {
-        // A yes asked after is dated now, so its sayer's word in this same second gives way to it: canon would order
+    fn carries(&self, asked: Asked, rule: &Ratify, yes: &[&str]) -> bool {
+        let v = self.sway(asked, rule, yes, canon_core::Pull::Toward);
+        matches!(v, Verdict::Ratified { .. })
+    }
+
+    /// Whether `no` saying no now would stop the room's grant or withdrawal `a`, put at `filed`, under the procedure
+    /// of the room that decides it, and who could: how many nos, and whose. None where it isn't open to a vote now.
+    fn stops(&self, a: &Act, filed: i64) -> Option<Stops> {
+        let (ActKind::Grant { scope, .. } | ActKind::Withdraw { scope, .. }) = &a.kind else {
+            return None;
+        };
+        let by = scope.given_by();
+        let rule = self.rule((by.as_str() != MEMBERS).then_some(&by), filed)?;
+        let asked = (a, Some(&by), filed);
+        let canon = self.canon_of(asked);
+        let electorate = canon.holders_at(Some(&by), filed);
+        // Anyone who decides it: a no again from one who said no adds none, so they are never named.
+        let pool: Vec<&str> = electorate
+            .iter()
+            .filter(|p| key(p).is_some())
+            .copied()
+            .collect();
+        let refuses = |no: &[&str]| {
+            let v = self.sway(asked, rule, no, canon_core::Pull::Against);
+            matches!(v, Verdict::Refused { .. })
+        };
+        needs(&pool, refuses).map(|n| Stops {
+            nos: n.yeses,
+            from: n.from,
+        })
+    }
+
+    /// canon's verdict on `p` were `who` each to say `pull` now.
+    fn sway(
+        &self,
+        (p, scope, filed): Asked,
+        rule: &Ratify,
+        who: &[&str],
+        pull: canon_core::Pull,
+    ) -> Verdict {
+        // A word asked after is dated now, so its sayer's word in this same second gives way to it: canon would order
         // the two by act id, and a renaming could change who is said to carry it. Earlier words stand.
         let swayed = |a: &Act| {
             matches!(&a.kind, ActKind::Position { about, .. } if *about == p.id.as_str())
                 && a.ts_unix >= self.at
-                && yes.contains(&a.actor.as_str())
+                && who.contains(&a.actor.as_str())
         };
         let own = self.own((p, scope, filed));
         let gone: BTreeSet<&str> = own
@@ -1965,12 +2047,12 @@ impl<'a> Decider<'a> {
         let kept = own.into_iter().filter(|a| !swayed(a) && !undoes_gone(a));
         let mut acts: Vec<Act> = kept.cloned().collect();
         acts.push(p.clone());
-        acts.extend(yes.iter().map(|w| Act::new(toward(&p.id), self.at, *w)));
+        acts.extend(
+            who.iter()
+                .map(|w| Act::new(position(&p.id, pull), self.at, *w)),
+        );
         let canon = Log::from_acts(acts).derive_at(self.at);
-        matches!(
-            canon.ratify_under(rule, &Self::asked((p, scope, filed)), self.at),
-            Verdict::Ratified { .. }
-        )
+        canon.ratify_under(rule, &Self::asked((p, scope, filed)), self.at)
     }
 
     /// While `out` waits under `rule`, of the vote canon counts now (`electorate` its first one's people, `answered`
@@ -2084,11 +2166,11 @@ fn counted(slice: &Slice) -> (Vec<Act>, Vec<ActId>) {
 }
 
 /// A yes to `id`, as one nobody has written yet would be.
-fn toward(id: &ActId) -> ActKind {
+fn position(id: &ActId, pull: canon_core::Pull) -> ActKind {
     ActKind::Position {
         about: id.to_string(),
         citing: None,
-        pull: canon_core::Pull::Toward,
+        pull,
         because: String::new(),
     }
 }

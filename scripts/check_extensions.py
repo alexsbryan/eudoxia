@@ -544,7 +544,7 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
 # Who holds each room is the state's to say (community/tests/rooms.rs), so a page never asks canon-institution itself.
 held_rooms = "each_room_given_and_taken_back_is_said_with_when"
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) for label, needle, replacement in [
-    ("who holds each room left unsaid", "rooms: rooms.changes(members),", "rooms: Vec::new(),"),
+    ("who holds each room left unsaid", "rooms: rooms.changes(members, |a, filed| decider.stops(a, filed)),", "rooms: Vec::new(),"),
     ("a room taken back said given", "(holder, scope, Change::TakenBack, None)", "(holder, scope, Change::Given, None)"),
 ]]
 cases += [(label, walk, needle, replacement, "access", "who_decides_each_part_of_a_lend_is_said_before_any_rule") for label, needle, replacement in [
@@ -561,6 +561,16 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_refusal_nam
      "let stood = last_words(id, acts, i64::MAX);"),
     ("a refusal names a first word since changed", ".is_none_or(|(t, _)| *t <= a.ts_unix)\n",
      ".is_none()\n"),
+]]
+cases += [(f"group: {label}", fold, needle, replacement, "rooms", "a_room_still_waiting_says_who_could_stop_it")
+          for label, needle, replacement in [
+    ("a room still waiting left unsaid", ".filter(|d| d.status() == canon_institution::AdmissionState::Proposed)",
+     ".filter(|_| false)"),
+    ("who could stop a waiting room left unsaid", "stops: stops(a, *filed),", "stops: None,"),
+    ("who could stop a room read from the room, not who decides it", "canon.holders_at(Some(&by), filed);",
+     "canon.holders_at(Some(scope), filed);"),
+    ("a no that would stop a room read as a yes", "let v = self.sway(asked, rule, no, canon_core::Pull::Against);",
+     "let v = self.sway(asked, rule, no, canon_core::Pull::Toward);"),
 ]]
 cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
            ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
@@ -596,7 +606,7 @@ cases += [(f"group: access: {label}", walk, needle, replacement, "access", why_b
 # What a history says never hangs on what people are called (community/tests/names.rs): a yes asked after stands in
 # for its sayer's word so far, never ordered against a no of the same second by act id.
 cases += [("group: whose yes could carry it ordered by act id in the second it is read", fold,
-           "                && yes.contains(&a.actor.as_str())\n", "                && false\n", "names",
+           "                && who.contains(&a.actor.as_str())\n", "                && false\n", "names",
            "whose_yes_could_carry_it_is_the_same_whatever_people_are_called")]
 # Who may do what, and who decides (community/tests/access.rs): the one walk the door and a page share, read on the
 # printer a member lends a makerspace, a school's printer that needs the school's and a robotics club's yes, and the

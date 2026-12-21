@@ -4,7 +4,7 @@
 mod house;
 use canon_core::Act;
 use eudoxia_community::group::{
-    self, Change, Limit, Refusal, RoomChange, Slice, State, ThingId, Turned, Value, Why,
+    self, Change, Limit, Refusal, RoomChange, Slice, State, Stops, ThingId, Turned, Value, Why,
 };
 use house::{House, key, proposal, state_of};
 use serde_json::json;
@@ -128,7 +128,7 @@ fn a_room_with_no_procedure_of_its_own_is_given_and_taken_back_by_the_houses() {
 #[test]
 fn each_room_given_and_taken_back_is_said_with_when() {
     let mut h = house();
-    h.grant(ROOM, "kim", 1800, "ana");
+    let alone = h.grant(ROOM, "kim", 1800, "ana");
     let grant = h.grant(ROOM, "mo", 2000, "ana");
     h.yeses(&grant, 2001, &["bo", "kim"]);
     let back = h.withdraw(ROOM, "mo", 4000, "ana");
@@ -142,15 +142,23 @@ fn each_room_given_and_taken_back_is_said_with_when() {
         from,
         until: None,
         refused: None,
+        stops: None,
     };
     let said = vec![
         change(&grant, Change::Given, 2001),
         change(&back, Change::TakenBack, 4001),
     ];
+    // Ana's grant to Kim alone is still asked, never given.
+    let decided = |s: &group::GroupState| -> Vec<RoomChange> {
+        let (asked, decided): (Vec<RoomChange>, _) =
+            (s.views[0].rooms.iter().cloned()).partition(|r| r.change == Change::Asked);
+        assert_eq!(asked.iter().map(|r| &r.act).collect::<Vec<_>>(), [&alone]);
+        decided
+    };
     assert_eq!(s.views.len(), 1);
-    assert_eq!(s.views[0].rooms, said);
+    assert_eq!(decided(&s), said);
     // Before the house took it back, only the grant.
-    assert_eq!(h.state(3000).views[0].rooms, said[..1]);
+    assert_eq!(decided(&h.state(3000)), said[..1]);
 }
 
 /// A room given for a term says when the term ends: Kim holds it until 9000, as the house agreed.
@@ -169,6 +177,7 @@ fn a_room_given_for_a_term_says_when_it_ends() {
         from: 2001,
         until: Some(9000),
         refused: None,
+        stops: None,
     };
     assert_eq!(h.state(3000).views[0].rooms, vec![given]);
 }
@@ -205,6 +214,7 @@ fn a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more() {
         from,
         until: None,
         refused: None,
+        stops: None,
     };
     let said = vec![
         change(grant, Change::Given, 2001),
@@ -248,12 +258,20 @@ fn a_room_the_house_turns_down_is_said_with_why() {
             by: vec![key("bo"), key("kim"), key("mo")],
             at: 2001,
         }),
+        stops: None,
     };
     assert_eq!(h.state(3000).views[0].rooms, vec![turned]);
-    // While it waits, it is no change at all.
+    // While it waits, it is asked, not turned down.
     let mut h = house();
     h.grant(ROOM, "bo", 2000, "ana");
-    assert_eq!(h.state(3000).views[0].rooms, vec![]);
+    let rooms = h.state(3000).views[0].rooms.clone();
+    assert_eq!(
+        rooms
+            .iter()
+            .map(|r| (r.change, r.refused.is_some()))
+            .collect::<Vec<_>>(),
+        [(Change::Asked, false)]
+    );
 }
 
 /// A refusal names the nos that stood when it was refused, never one said after: the decision stands as it was made.
@@ -282,4 +300,35 @@ fn a_refusal_names_only_the_nos_that_stood_when_it_was_made() {
     assert_eq!(proposal(&s, &put).refused, Some(stood.clone()));
     let turned = s.views[0].rooms.iter().find(|r| r.act == grant).unwrap();
     assert_eq!(turned.refused, Some(stood));
+}
+
+/// A room's grant or take-back still waiting says who could still stop it under the house's procedure: how many more
+/// nos would, and whose no can be one. Most of four agree, so two nos of anyone's stop Ana's grant to Mo; once Bo says
+/// no, one more of the rest does. Taking it back waits the same way.
+#[test]
+fn a_room_still_waiting_says_who_could_stop_it() {
+    let mut h = house();
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    let waiting = |h: &House, at, act: &str| {
+        let s = h.state(at);
+        let r = s.views[0].rooms.iter().find(|r| r.act == act).cloned();
+        r.unwrap()
+    };
+    let everyone = || ["ana", "bo", "kim", "mo"].map(key).to_vec();
+    let asked = waiting(&h, 2000, &grant);
+    assert_eq!((asked.change, asked.from), (Change::Asked, 2000));
+    let stops = |nos, from| Some(Stops { nos, from });
+    assert_eq!(asked.stops, stops(2, everyone()));
+    h.answer(&grant, false, 2001, "bo");
+    let one = ["ana", "kim", "mo"].map(key).to_vec();
+    assert_eq!(waiting(&h, 2001, &grant).stops, stops(1, one));
+    // Given, it is no longer open: nothing to stop.
+    h.yeses(&grant, 2002, &["kim", "mo"]);
+    assert_eq!(waiting(&h, 2002, &grant).stops, None);
+    let back = h.withdraw(ROOM, "mo", 4000, "ana");
+    let asked = waiting(&h, 4000, &back);
+    assert_eq!(
+        (asked.change, asked.stops),
+        (Change::Asked, stops(2, everyone()))
+    );
 }

@@ -74,6 +74,18 @@ pub struct RoomChange {
     /// For a grant turned down, who turned it down and why, as a proposal's refusal says it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<Refusal>,
+    /// For one still waiting, who could still stop it under its procedure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops: Option<Stops>,
+}
+
+/// How many more nos would stop something waiting under its procedure, and whose no can be one of them: those who
+/// decide it, by first key. None where no nos alone would.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stops {
+    pub nos: u32,
+    pub from: Vec<String>,
 }
 
 /// Whether a room is given, taken back, no longer held because its holder left the house, or a grant turned down.
@@ -86,6 +98,8 @@ pub enum Change {
     Left,
     /// The grant was turned down: it never held.
     TurnedDown,
+    /// Put to the room that decides it, still waiting: not yet given or taken back.
+    Asked,
 }
 
 /// One setting proposal in a reading: its act, its value (none: unreadable, `thing` what can be read of it), and

@@ -1822,7 +1822,22 @@ impl<'a> Decider<'a> {
 
     /// Whether yeses now from `yes` would carry `p`, in `scope`, under `rule`.
     fn carries(&self, (p, scope, filed): Asked, rule: &Ratify, yes: &[&str]) -> bool {
-        let mut acts: Vec<Act> = self.own((p, scope, filed)).into_iter().cloned().collect();
+        // A yes asked after is dated now, so its sayer's word in this same second gives way to it: canon would order
+        // the two by act id, and a renaming could change who is said to carry it. Earlier words stand.
+        let swayed = |a: &Act| {
+            matches!(&a.kind, ActKind::Position { about, .. } if *about == p.id.as_str())
+                && a.ts_unix >= self.at
+                && yes.contains(&a.actor.as_str())
+        };
+        let own = self.own((p, scope, filed));
+        let gone: BTreeSet<&str> = own
+            .iter()
+            .filter(|a| swayed(a))
+            .map(|a| a.id.as_str())
+            .collect();
+        let undoes_gone = |a: &Act| matches!(&a.kind, ActKind::Revert { targets, .. } if targets.iter().all(|t| gone.contains(t.as_str())));
+        let kept = own.into_iter().filter(|a| !swayed(a) && !undoes_gone(a));
+        let mut acts: Vec<Act> = kept.cloned().collect();
         acts.push(p.clone());
         acts.extend(yes.iter().map(|w| Act::new(toward(&p.id), self.at, *w)));
         let canon = Log::from_acts(acts).derive_at(self.at);

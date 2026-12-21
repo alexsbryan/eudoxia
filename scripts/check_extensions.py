@@ -536,6 +536,11 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
     ("a removal placed below what it ends read as unplaced", "        Err(_) => None,\n    }",
      "        Err(_) => Some(target.cloned()),\n    }", "a_removal_placed_below_what_it_ends_is_set_aside"),
 ]]
+# What a history says never hangs on what people are called (community/tests/names.rs): a yes asked after stands in
+# for its sayer's word so far, never ordered against a no of the same second by act id.
+cases += [("group: whose yes could carry it ordered by act id in the second it is read", fold,
+           "                && yes.contains(&a.actor.as_str())\n", "                && false\n", "names",
+           "whose_yes_could_carry_it_is_the_same_whatever_people_are_called")]
 # Who may do what, and who decides (community/tests/access.rs): the one walk the door and a page share, read on the
 # printer a member lends a makerspace, a school's printer that needs the school's and a robotics club's yes, and the
 # two faults found in play.
@@ -609,7 +614,7 @@ for label, name, needle, replacement, suite, test in cases:
         path.write_text(text.replace(needle, replacement, 1))
         env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
         target = ["--lib"] if suite == "lib" else ["--test", suite]
-        canon = suite in ("canon_sources", "access", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
+        canon = suite in ("canon_sources", "access", "names", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
         package = "integration" if integration else "community" if community else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []

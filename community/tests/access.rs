@@ -280,7 +280,7 @@ fn the_printer_table() {
         Err(Reason::Malformed)
     );
 
-    // Kim leaves Makerspace: who belongs is the carrier's, and her seat goes with her membership.
+    // Kim leaves Makerspace: who belongs is the carrier's, and her seat ends with her membership.
     let left = left(&h, "kim", 3000).state(4000);
     let states = group_state(left.clone());
     let w = walk(&kim, &states);
@@ -313,6 +313,16 @@ fn left(h: &House, who: &str, at: i64) -> Leaving {
     Leaving {
         members,
         acts: h.acts.clone(),
+    }
+}
+
+impl Leaving {
+    /// `who` let back in from `at`: the carrier's grant of their place in the house again.
+    fn back(mut self, who: &str, at: i64) -> Leaving {
+        let again = json!({"op":"grant","holder":format!("human:{}", key(who)),"scope":"house"});
+        let again = Act::new(serde_json::from_value(again).unwrap(), at, "house:g1");
+        self.members.push(again);
+        self
     }
 }
 
@@ -1009,4 +1019,56 @@ fn who_decides_each_part_of_a_lend_is_said_before_any_rule() {
         },
     ]);
     assert_eq!(door::decides(&lend), said);
+}
+
+/// A seat ends when its member leaves and isn't restored when they come back: giving it again is the group's yes, and
+/// nobody gave that one. Kim leaves Makerspace, is let back in, and is refused on her old seat until the group seats
+/// her again; what she set while she held it stands.
+#[test]
+fn a_seat_ends_when_its_member_leaves_and_is_not_restored_on_return() {
+    let (mut h, job, seat) = makerspace();
+    let lend = sams_lend();
+    let kim = sent("kim", SET, Some(240), "g1");
+    let ended = Refused::Unseated {
+        jobs: [job.clone()].into(),
+        reason: Reason::Withdrawn,
+    };
+    let refused = |s: &GroupState| {
+        let states = group_state(s.clone());
+        let w = door::walk(&lend, &states, &kim);
+        assert_eq!(
+            w.groups["g1"],
+            Answer::No {
+                why: [ended.clone()].into()
+            }
+        );
+        assert_eq!(verdict(&lend, &states, &kim), k::Decision::Refused);
+        let held = s.views[0].settings.iter().find(|h| h.act == seat).unwrap();
+        assert_eq!(held.standing, group::Standing::Ended);
+    };
+    let back = left(&h, "kim", 3000).back("kim", 3500);
+    refused(&back.state(4000));
+    // The group seats her again: from its yes, she may set the temperature.
+    let again = Value::Seat(Seat {
+        job: job.clone(),
+        member: key("kim"),
+    });
+    let again = h.propose(None, again, 4100, "ana");
+    h.yeses(&again, 4101, &["bo", "sam"]);
+    let back = left(&h, "kim", 3000).back("kim", 3500);
+    let s = back.state(5000);
+    let states = group_state(s.clone());
+    assert_eq!(verdict(&lend, &states, &kim), k::Decision::Permitted);
+    let held = |act: &str| {
+        s.views[0]
+            .settings
+            .iter()
+            .find(|h| h.act == act)
+            .unwrap()
+            .standing
+    };
+    assert_eq!(
+        (held(&seat), held(&again)),
+        (group::Standing::Ended, group::Standing::In)
+    );
 }

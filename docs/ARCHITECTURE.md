@@ -207,7 +207,9 @@ a sanction) binds only where the lend gives that kind or the owner said yes to
 that act in the record, and is otherwise said with its reason (`Unbound`),
 never enforced; each part that binds is said with why (`Bound`: the group's
 door, its turns, its jobs where the lend requires it, the lend's gift, or the
-owner's yes), so a page can mark what binds by the owner's yes. A seat holds only while its member belongs, and again on their return; one on
+owner's yes), so a page can mark what binds by the owner's yes. A seat holds only while its member belongs: it ends when they leave, and their
+return doesn't restore it (the group seats them again if it wants), while what
+they did in it stands. One on
 someone outside the house when it was put is said, never enforced
 (`Unenforced::NotMember`), since who from outside comes in is the group's door
 question. The walk's `Walk` is

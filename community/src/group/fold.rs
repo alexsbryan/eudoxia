@@ -973,7 +973,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     }
     let allows = ladder(&puts, &mut fates, &all);
     // A seat on someone outside the house when it was put is said, never enforced: who from outside comes in is the
-    // group's door question. One whose member belonged then and has left since ends while they're away (below).
+    // group's door question. One whose member belonged then and has left since ends, and stays ended on return (below).
     for (p, f) in puts.iter().zip(fates.iter_mut()) {
         let outsider = |s: &super::Seat| {
             let member = alloc::format!("human:{}", s.member);
@@ -1088,10 +1088,18 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
             }
         }
         if p.removes.is_none() {
-            // A seat holds only while its member belongs: who belongs is the carrier's, and leaving ends it.
+            // A seat holds only while its member belongs, from its yes on: leaving ends it, and coming back doesn't restore
+            // it (that would be a yes nobody gave). Who belongs changes only at a carrier's act or a place's end.
             let gone = |s: &super::Seat| {
                 let member = alloc::format!("human:{}", s.member);
-                !holders(Some(&house), at).contains(member.as_str())
+                let since = f.agreed.unwrap_or(p.filed).min(at);
+                let ends = members.iter().flat_map(|a| match &a.kind {
+                    ActKind::Grant { horizon, .. } => [Some(a.ts_unix), horizon.map(|h| h + 1)],
+                    _ => [Some(a.ts_unix), None],
+                });
+                let mut moments = ends.flatten().filter(|t| (since..=at).contains(t));
+                let away = |t: i64| !holders(Some(&house), t).contains(member.as_str());
+                away(since) || away(at) || moments.any(away)
             };
             let left =
                 matches!(&p.setting, Some(Ok(Setting { value: Value::Seat(s), .. })) if gone(s));

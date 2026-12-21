@@ -599,6 +599,10 @@ cases += [(f"group: access: {label}", name, needle, replacement, "access", test)
      "            false => None,", "the_printer_table"),
     ("a seat outlives its member's leaving", fold, "(None, true) if lapsed || left => Standing::Ended,",
      "(None, true) if lapsed => Standing::Ended,", "the_printer_table"),
+    ("a seat restored on return", fold, "away(since) || away(at) || moments.any(away)", "away(at)",
+     "a_seat_ends_when_its_member_leaves_and_is_not_restored_on_return"),
+    ("a seat restored on a return before the reading", fold, "away(since) || away(at) || moments.any(away)",
+     "away(since) || away(at)", "a_seat_ends_when_its_member_leaves_and_is_not_restored_on_return"),
     ("the owner's limit said to be the group's to change", walk,
      "            holder: Holder::Owner {\n                key: lend.lender.clone(),\n            },",
      "            holder: Holder::Group {\n                group: lend.narrows.iter().next().cloned().unwrap_or_default(),\n"

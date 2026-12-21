@@ -106,7 +106,7 @@ pub struct Held {
 pub enum Standing {
     /// Agreed and in force.
     In,
-    /// Agreed once, then withdrawn or replaced.
+    /// Agreed once, then withdrawn or replaced, or a seat whose member left (their return doesn't restore it).
     Ended,
     /// Never agreed (yet).
     Out,

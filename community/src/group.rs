@@ -68,6 +68,9 @@ pub struct RoomChange {
     pub holder: String,
     pub change: Change,
     pub from: i64,
+    /// Where a grant says so, when its term ends: the holder holds the room until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
 }
 
 /// Whether a room is given or taken back.

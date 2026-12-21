@@ -543,9 +543,10 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
 held_rooms = "each_room_given_and_taken_back_is_said_with_when"
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) for label, needle, replacement in [
     ("who holds each room left unsaid", "rooms: rooms.changes(),", "rooms: Vec::new(),"),
-    ("a room taken back said given", "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),",
-     "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::Given),"),
+    ("a room taken back said given", "(holder, scope, Change::TakenBack, None)", "(holder, scope, Change::Given, None)"),
 ]]
+cases += [("group: a room's term end left unsaid", fold, "} => (holder, scope, Change::Given, *horizon),",
+           "} => (holder, scope, Change::Given, None),", "rooms", "a_room_given_for_a_term_says_when_it_ends")]
 # Taking a thing back is the owner's alone and immediate: a lend that offers nothing lets no one in, seat or not.
 cases += [("group: access: an action the owner no longer offers let in by the group's yes", door,
            "part: Offered::Guests | Offered::Action", "part: Offered::Guests", "access",

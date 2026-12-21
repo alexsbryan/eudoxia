@@ -1304,9 +1304,16 @@ impl Rooms {
     fn changes(&self) -> Vec<RoomChange> {
         let mut out: Vec<RoomChange> = (self.admitted.iter())
             .filter_map(|(a, from)| {
-                let (holder, scope, change) = match &a.kind {
-                    ActKind::Grant { holder, scope, .. } => (holder, scope, Change::Given),
-                    ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),
+                let (holder, scope, change, until) = match &a.kind {
+                    ActKind::Grant {
+                        holder,
+                        scope,
+                        horizon,
+                        ..
+                    } => (holder, scope, Change::Given, *horizon),
+                    ActKind::Withdraw { holder, scope, .. } => {
+                        (holder, scope, Change::TakenBack, None)
+                    }
                     _ => return None,
                 };
                 Some(RoomChange {
@@ -1315,6 +1322,7 @@ impl Rooms {
                     holder: key(holder).unwrap_or_else(|| holder.clone()),
                     change,
                     from: *from,
+                    until,
                 })
             })
             .collect();

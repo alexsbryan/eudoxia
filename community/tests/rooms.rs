@@ -137,6 +137,7 @@ fn each_room_given_and_taken_back_is_said_with_when() {
         holder: key("mo"),
         change,
         from,
+        until: None,
     };
     let said = vec![
         change(&grant, Change::Given, 2001),
@@ -146,4 +147,23 @@ fn each_room_given_and_taken_back_is_said_with_when() {
     assert_eq!(s.views[0].rooms, said);
     // Before the house took it back, only the grant.
     assert_eq!(h.state(3000).views[0].rooms, said[..1]);
+}
+
+/// A room given for a term says when the term ends: Kim holds it until 9000, as the house agreed.
+#[test]
+fn a_room_given_for_a_term_says_when_it_ends() {
+    let mut h = house();
+    let v =
+        json!({"op":"grant","holder":format!("human:{}", key("kim")),"scope":ROOM,"horizon":9000});
+    let grant = h.put(v, 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "mo"]);
+    let given = RoomChange {
+        act: grant,
+        room: ROOM.into(),
+        holder: key("kim"),
+        change: Change::Given,
+        from: 2001,
+        until: Some(9000),
+    };
+    assert_eq!(h.state(3000).views[0].rooms, vec![given]);
 }

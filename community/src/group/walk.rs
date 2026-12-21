@@ -572,7 +572,7 @@ fn covers(c: &Command, lend: &Lend, r: &Request) -> bool {
         && c.resource == lend.resource
         && r.op == Some(c.verb.as_str())
         && key
-        && r.person.is_some_and(|p| c.people.contains(p))
+        && r.person.is_some_and(|p| c.people.iter().any(|x| x == p))
 }
 
 /// One reading's walk for one group, every step in [`Stage`]'s order and none skipped, so every finding is said: what

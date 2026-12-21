@@ -884,6 +884,9 @@ fn member_lists_in_force_meet_as_the_people_every_one_names() {
         op: None,
     };
     assert_eq!(reason(&group::check(&s, &o, &watch("bo"))), None);
+    // The group's layer a page draws says the same: Bo alone.
+    let members = group::layers(&s, &o).group.members;
+    assert_eq!(members, Some(["bo-key".to_string()].into()));
     for who in ["ana", "kim"] {
         assert_eq!(
             reason(&group::check(&s, &o, &watch(who))),

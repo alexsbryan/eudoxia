@@ -148,9 +148,11 @@ room's own), so the group asks no second decider: one member holding the house
 gives or takes back no room alone. A room taken back is decided by the deepest procedure covering
 it until it adopts another, so a procedure its holders adopted never lets any
 one member act alone there (`community/tests/rooms.rs`). Each reading's
-`View::rooms` says every grant and withdrawal canon admitted, whose and from
-when, so a page names a room's holders from the state, never asking canon
-itself.
+`View::rooms` says every grant and withdrawal canon admitted, whose, from
+when and, for a term, until when, and each holder canon stopped counting when
+they left the house, so a page names a room's holders from the state, never
+asking canon itself. Let back in, they hold the house again, not its rooms,
+until a room is given again.
 A sanction is a setting on one member for one adopted rule, on one thing: a
 word, a lower most or a pause, every step past a word ending on its own
 `until`. It states when the breach happened (`breach`), the group's decided

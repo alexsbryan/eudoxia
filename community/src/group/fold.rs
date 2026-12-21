@@ -1224,7 +1224,7 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
         proposals,
         view: View {
             settings,
-            rooms: rooms.changes(),
+            rooms: rooms.changes(members),
         },
         procedures,
         recheck,
@@ -1301,7 +1301,7 @@ impl Rooms {
     }
 
     /// Each grant and withdrawal admitted, as the state says it, in the order they took effect.
-    fn changes(&self) -> Vec<RoomChange> {
+    fn changes(&self, members: &[Act]) -> Vec<RoomChange> {
         let mut out: Vec<RoomChange> = (self.admitted.iter())
             .filter_map(|(a, from)| {
                 let (holder, scope, change, until) = match &a.kind {
@@ -1326,6 +1326,26 @@ impl Rooms {
                 })
             })
             .collect();
+        // A grant canon ended at its holder's leaving the house: the carrier's act that let them go, and when.
+        let grants = self.view.iter().flat_map(|v| v.grants());
+        for g in grants.filter(|g| self.admitted.iter().any(|(a, _)| a.id == g.act)) {
+            let Some(t) = g.withdrawn_at else { continue };
+            let left = members.iter().find(|a| {
+                a.ts_unix == t
+                    && matches!(&a.kind, ActKind::Withdraw { holder, scope, .. }
+                        if *holder == g.actor && scope.as_str() == MEMBERS)
+            });
+            if let Some(a) = left {
+                out.push(RoomChange {
+                    act: a.id.to_string(),
+                    room: g.scope.to_string(),
+                    holder: key(&g.actor).unwrap_or_else(|| g.actor.clone()),
+                    change: Change::Left,
+                    from: t,
+                    until: None,
+                });
+            }
+        }
         out.sort_by(|x, y| (x.from, &x.act).cmp(&(y.from, &y.act)));
         out
     }

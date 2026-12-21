@@ -542,9 +542,12 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
 # Who holds each room is the state's to say (community/tests/rooms.rs), so a page never asks canon-institution itself.
 held_rooms = "each_room_given_and_taken_back_is_said_with_when"
 cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) for label, needle, replacement in [
-    ("who holds each room left unsaid", "rooms: rooms.changes(),", "rooms: Vec::new(),"),
+    ("who holds each room left unsaid", "rooms: rooms.changes(members),", "rooms: Vec::new(),"),
     ("a room taken back said given", "(holder, scope, Change::TakenBack, None)", "(holder, scope, Change::Given, None)"),
 ]]
+cases += [("group: a room's holder leaving the house left unsaid", fold, "            if let Some(a) = left {",
+           "            if let Some(a) = left.filter(|_| false) {", "rooms",
+           "a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more")]
 cases += [("group: a room's term end left unsaid", fold, "} => (holder, scope, Change::Given, *horizon),",
            "} => (holder, scope, Change::Given, None),", "rooms", "a_room_given_for_a_term_says_when_it_ends")]
 # Taking a thing back is the owner's alone and immediate: a lend that offers nothing lets no one in, seat or not.

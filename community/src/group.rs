@@ -73,12 +73,14 @@ pub struct RoomChange {
     pub until: Option<i64>,
 }
 
-/// Whether a room is given or taken back.
+/// Whether a room is given, taken back, or no longer held because its holder left the house.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
     Given,
     TakenBack,
+    /// Its holder left the house: canon ends their rooms with their place in it.
+    Left,
 }
 
 /// One setting proposal in a reading: its act, its value (none: unreadable, `thing` what can be read of it), and

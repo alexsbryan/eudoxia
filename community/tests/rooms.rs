@@ -2,7 +2,10 @@
 //! a withdrawal: one member holding the house never does either alone, and a room taken back is decided by the room
 //! covering it.
 mod house;
-use eudoxia_community::group::{Change, Limit, RoomChange, State, ThingId, Value, Why};
+use canon_core::Act;
+use eudoxia_community::group::{
+    self, Change, Limit, RoomChange, Slice, State, ThingId, Value, Why,
+};
 use house::{House, key, proposal, state_of};
 use serde_json::json;
 
@@ -166,4 +169,57 @@ fn a_room_given_for_a_term_says_when_it_ends() {
         until: Some(9000),
     };
     assert_eq!(h.state(3000).views[0].rooms, vec![given]);
+}
+
+/// Mo holds the room, then leaves the house: from his leaving the state says he no longer holds it, by the carrier's
+/// act and when. canon ends his rooms with his place in the house; let back in, he holds the house again, not the
+/// room, until the house gives it again.
+#[test]
+fn a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more() {
+    let mut h = house();
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "kim"]);
+    let away = h.propose(Some(ROOM), no_guests(), 3500, "mo");
+    let back = h.propose(Some(ROOM), no_guests(), 4500, "mo");
+    let carrier = |op: &str, at| {
+        let v = json!({"op":op,"holder":format!("human:{}", key("mo")),"scope":"house"});
+        Act::new(serde_json::from_value(v).unwrap(), at, "house:g1")
+    };
+    let (out, again) = (carrier("withdraw", 3000), carrier("grant", 4000));
+    let mut members = h.members();
+    members.extend([out.clone(), again]);
+    let slice = Slice {
+        members,
+        acts: h.acts.clone(),
+        complete: true,
+        unsure: vec![],
+    };
+    let s = group::fold_slice(&slice, 5000);
+    let change = |act: String, change, from| RoomChange {
+        act,
+        room: ROOM.into(),
+        holder: key("mo"),
+        change,
+        from,
+        until: None,
+    };
+    let said = vec![
+        change(grant, Change::Given, 2001),
+        change(out.id.to_string(), Change::Left, 3000),
+    ];
+    assert_eq!(s.views[0].rooms, said);
+    // What he puts there, away or back, no longer carries on his word alone.
+    for put in [&away, &back] {
+        assert_ne!(state_of(&s, put), State::Agreed, "{:?}", proposal(&s, put));
+    }
+    // Before he left, it carried.
+    let before = h.propose(Some(ROOM), no_guests(), 2500, "mo");
+    let s = group::fold_slice(
+        &Slice {
+            acts: h.acts.clone(),
+            ..slice
+        },
+        5000,
+    );
+    assert_eq!(state_of(&s, &before), State::Agreed);
 }

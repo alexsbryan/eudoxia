@@ -2,9 +2,10 @@
 //! A group's record read once: who belongs, each setting proposal decided by canon under the procedure its scope had
 //! when it was filed, and what to remember so a record that later arrives shorter never reads whole.
 use super::{
-    ACCEPTS, Adopts, Answer, Aside, Entry, EntryRead, Gap, GroupState, Held, Needs, NoEffect,
-    Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal, Setting, Slice,
-    Standing, State, Turned, Uncounted, Unknown, Value, View, Whose, Why, read_entries,
+    ACCEPTS, Adopts, Answer, Aside, Change, Entry, EntryRead, Gap, GroupState, Held, Needs,
+    NoEffect, Procedure, Proposal, Reading as Read, Reason, Record, RecordGap, Refusal, RoomChange,
+    Setting, Slice, Standing, State, Turned, Uncounted, Unknown, Value, View, Whose, Why,
+    read_entries,
 };
 use alloc::{
     boxed::Box,
@@ -1205,7 +1206,10 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
     let handed = kept.iter().map(|a| a.id.to_string()).collect();
     Reading {
         proposals,
-        view: View { settings },
+        view: View {
+            settings,
+            rooms: rooms.changes(),
+        },
         procedures,
         recheck,
         unread,
@@ -1278,6 +1282,28 @@ impl Rooms {
         }
         rooms.view = rooms.project(&log, members, at);
         rooms
+    }
+
+    /// Each grant and withdrawal admitted, as the state says it, in the order they took effect.
+    fn changes(&self) -> Vec<RoomChange> {
+        let mut out: Vec<RoomChange> = (self.admitted.iter())
+            .filter_map(|(a, from)| {
+                let (holder, scope, change) = match &a.kind {
+                    ActKind::Grant { holder, scope, .. } => (holder, scope, Change::Given),
+                    ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),
+                    _ => return None,
+                };
+                Some(RoomChange {
+                    act: a.id.to_string(),
+                    room: scope.to_string(),
+                    holder: key(holder).unwrap_or_else(|| holder.clone()),
+                    change,
+                    from: *from,
+                })
+            })
+            .collect();
+        out.sort_by(|x, y| (x.from, &x.act).cmp(&(y.from, &y.act)));
+        out
     }
 
     /// Who belongs, by the carrier, and each room admitted, from when: canon's projection of exactly those.

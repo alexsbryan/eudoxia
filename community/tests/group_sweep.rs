@@ -1059,6 +1059,7 @@ fn every_setting_in_force_is_bound_or_said() {
             held("lamp job", Value::Job(job(Some(ThingId("lamp".into()))))),
             held("lamp seat", Value::Seat(seat("lamp job"))),
         ],
+        rooms: Vec::new(),
     }];
     let lent = Lent {
         lender: "ana".into(),

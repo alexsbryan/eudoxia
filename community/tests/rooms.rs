@@ -2,7 +2,7 @@
 //! a withdrawal: one member holding the house never does either alone, and a room taken back is decided by the room
 //! covering it.
 mod house;
-use eudoxia_community::group::{Limit, State, ThingId, Value, Why};
+use eudoxia_community::group::{Change, Limit, RoomChange, State, ThingId, Value, Why};
 use house::{House, key, proposal, state_of};
 use serde_json::json;
 
@@ -118,4 +118,32 @@ fn a_room_with_no_procedure_of_its_own_is_given_and_taken_back_by_the_houses() {
         State::NotInEffect(Why::NotHolder),
         "Ana alone took nothing back"
     );
+}
+
+/// Who holds each room is the state's to say: each grant and withdrawal canon admitted, whose, and from when, in each
+/// reading, so a page names a room's holders from the group's own answer. Ana's grant alone is none of them.
+#[test]
+fn each_room_given_and_taken_back_is_said_with_when() {
+    let mut h = house();
+    h.grant(ROOM, "kim", 1800, "ana");
+    let grant = h.grant(ROOM, "mo", 2000, "ana");
+    h.yeses(&grant, 2001, &["bo", "kim"]);
+    let back = h.withdraw(ROOM, "mo", 4000, "ana");
+    h.yeses(&back, 4001, &["bo", "kim"]);
+    let s = h.state(5000);
+    let change = |act: &str, change, from| RoomChange {
+        act: act.into(),
+        room: ROOM.into(),
+        holder: key("mo"),
+        change,
+        from,
+    };
+    let said = vec![
+        change(&grant, Change::Given, 2001),
+        change(&back, Change::TakenBack, 4001),
+    ];
+    assert_eq!(s.views.len(), 1);
+    assert_eq!(s.views[0].rooms, said);
+    // Before the house took it back, only the grant.
+    assert_eq!(h.state(3000).views[0].rooms, said[..1]);
 }

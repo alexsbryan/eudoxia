@@ -50,10 +50,32 @@ pub struct GroupState {
     pub entries: Vec<EntryRead>,
 }
 
-/// Every setting a reading holds, in or out of force.
+/// Every setting a reading holds, in or out of force, and who it says holds each room inside the house.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
     pub settings: Vec<Held>,
+    /// Each grant and withdrawal of a room inside the house that canon admitted, in the order they took effect.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<RoomChange>,
+}
+
+/// A grant or withdrawal of a room inside the house that canon admitted: its act, the room, whom (a person by key),
+/// and from when.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct RoomChange {
+    pub act: String,
+    pub room: String,
+    pub holder: String,
+    pub change: Change,
+    pub from: i64,
+}
+
+/// Whether a room is given or taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    Given,
+    TakenBack,
 }
 
 /// One setting proposal in a reading: its act, its value (none: unreadable, `thing` what can be read of it), and

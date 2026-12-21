@@ -536,6 +536,13 @@ cases += [(f"group: disputes: {label}", fold, needle, replacement, "disputes", t
     ("a removal placed below what it ends read as unplaced", "        Err(_) => None,\n    }",
      "        Err(_) => Some(target.cloned()),\n    }", "a_removal_placed_below_what_it_ends_is_set_aside"),
 ]]
+# Who holds each room is the state's to say (community/tests/rooms.rs), so a page never asks canon-institution itself.
+held_rooms = "each_room_given_and_taken_back_is_said_with_when"
+cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) for label, needle, replacement in [
+    ("who holds each room left unsaid", "rooms: rooms.changes(),", "rooms: Vec::new(),"),
+    ("a room taken back said given", "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::TakenBack),",
+     "ActKind::Withdraw { holder, scope, .. } => (holder, scope, Change::Given),"),
+]]
 # What a history says never hangs on what people are called (community/tests/names.rs): a yes asked after stands in
 # for its sayer's word so far, never ordered against a no of the same second by act id.
 cases += [("group: whose yes could carry it ordered by act id in the second it is read", fold,

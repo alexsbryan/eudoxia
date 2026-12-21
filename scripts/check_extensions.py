@@ -4,7 +4,6 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
-import tempfile
 import sys
 import tomllib
 
@@ -706,34 +705,43 @@ if integration:
         ("native root permits its lawful holder link", "integration/tests/reach_projection.rs", "parsed(raw, 1)", "parsed(raw, 0)", "reach_projection", "a_lawful_holder_link_preserves_the_original_person_and_whole_scope"),
     ]
 
+# One workdir at a fixed path, copied once: cargo keys a path crate by where it lives, so a fresh copy per plant rebuilt
+# both crates from scratch and kept every copy's artifacts. Here each plant rebuilds only what its file reaches.
+work = temporary / ("plant-work-integration" if integration else "plant-work")
+shutil.rmtree(work, ignore_errors=True)
+work.mkdir(parents=True)
+for name_to_copy in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
+    shutil.copy2(root / name_to_copy, work / name_to_copy)
+for directory in ["src", "tests", "fixtures/vectors"]:
+    shutil.copytree(root / directory, work / directory)
+shutil.copytree(root / "community", work / "community", ignore=shutil.ignore_patterns("target"))
+if integration:
+    shutil.copytree(root / "integration", work / "integration", ignore=shutil.ignore_patterns("target"))
+    manifest = work / "integration/Cargo.toml"
+    native = tomllib.loads((root / "integration/Cargo.toml").read_text())["dev-dependencies"]["svrngs-core"]["path"]
+    manifest.write_text(manifest.read_text().replace(f'path = "{native}"', f'path = "{(root / "integration" / native).resolve()}"'))
+# At one fixed path incremental builds pay: a plant recompiles only what its edit reaches. No debuginfo: a verdict reads
+# the test's result and panic site, never a backtrace. sccache refuses incremental builds, so it is set aside here.
+env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"), CARGO_INCREMENTAL="1", RUSTC_WRAPPER="",
+           CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0")
 for label, name, needle, replacement, suite, test in cases:
-    with tempfile.TemporaryDirectory(prefix="eudoxia-plant-", dir=temporary) as tmp:
-        work = Path(tmp)
-        for name_to_copy in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
-            shutil.copy2(root / name_to_copy, work / name_to_copy)
-        for directory in ["src", "tests", "fixtures/vectors"]:
-            shutil.copytree(root / directory, work / directory)
-        community = name.startswith("community/")
-        if community:
-            shutil.copytree(root / "community", work / "community", ignore=shutil.ignore_patterns("target"))
-        if integration:
-            shutil.copytree(root / "integration", work / "integration", ignore=shutil.ignore_patterns("target"))
-            manifest=work / "integration/Cargo.toml"
-            native=tomllib.loads((root / "integration/Cargo.toml").read_text())["dev-dependencies"]["svrngs-core"]["path"]
-            manifest.write_text(manifest.read_text().replace(f'path = "{native}"',f'path = "{(root / "integration" / native).resolve()}"'))
-        path = work / name
-        text = path.read_text()
-        assert text.count(needle) == 1, (label, "plant must have exactly one site")
-        path.write_text(text.replace(needle, replacement, 1))
-        env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target/extension-plants"))
+    path = work / name
+    text = path.read_text()
+    assert text == (root / name).read_text(), (label, "an earlier plant was left in the shared workdir")
+    assert text.count(needle) == 1, (label, "plant must have exactly one site")
+    path.write_text(text.replace(needle, replacement, 1))
+    try:
         target = ["--lib"] if suite == "lib" else ["--test", suite]
         canon = suite in ("canon_sources", "access", "names", "group", "group_rbac", "group_spelling", "group_commands", "group_sweep", "rooms", "sanctions", "disputes") or name == "src/canon.rs" or test == canon_only
         features = ["--features", "canon"] if canon else ["--no-default-features"]
-        package = "integration" if integration else "community" if community else None
+        package = "integration" if integration else "community" if name.startswith("community/") else None
         manifest = ["--manifest-path", str(work / package / "Cargo.toml")] if package else []
         run = subprocess.run(["cargo", "test", "--offline", "--locked", *manifest, *features, *target, test, "--", "--exact"],
                              cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
-        output = run.stdout.decode(errors="replace")
-        print(f"plant: {label}\n{output}", flush=True)
-        assert run.returncode != 0 and "test result: FAILED" in output and "0 passed; 1 failed" in output and "could not compile" not in output, (label, "did not witness behavioral failure")
+    finally:
+        path.write_text(text)
+    output = run.stdout.decode(errors="replace")
+    print(f"plant: {label}\n{output}", flush=True)
+    assert run.returncode != 0 and "test result: FAILED" in output and "0 passed; 1 failed" in output and "could not compile" not in output, (label, "did not witness behavioral failure")
+shutil.rmtree(work, ignore_errors=True)
 print(f"passed: {len(cases)} compiled behavioral fault plants detected; working tree never mutated")

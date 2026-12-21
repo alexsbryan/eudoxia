@@ -71,9 +71,12 @@ pub struct RoomChange {
     /// Where a grant says so, when its term ends: the holder holds the room until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<i64>,
+    /// For a grant turned down, who turned it down and why, as a proposal's refusal says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Refusal>,
 }
 
-/// Whether a room is given, taken back, or no longer held because its holder left the house.
+/// Whether a room is given, taken back, no longer held because its holder left the house, or a grant turned down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
@@ -81,6 +84,8 @@ pub enum Change {
     TakenBack,
     /// Its holder left the house: canon ends their rooms with their place in it.
     Left,
+    /// The grant was turned down: it never held.
+    TurnedDown,
 }
 
 /// One setting proposal in a reading: its act, its value (none: unreadable, `thing` what can be read of it), and
@@ -278,7 +283,7 @@ pub struct Needs {
 }
 
 /// Why the group turned something down: one closed set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Turned {
     /// One person's objection decided it.
@@ -290,7 +295,7 @@ pub enum Turned {
 }
 
 /// Who turned it down, by first key, when, and why: the objector, or those of its deciders who said no.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Refusal {
     pub why: Turned,

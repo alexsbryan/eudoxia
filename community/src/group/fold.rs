@@ -1241,6 +1241,8 @@ fn reading(members: &[Act], acts: &[Act], at: i64) -> Reading {
 struct Rooms {
     /// Each grant or withdrawal of a room admitted, and from when.
     admitted: Vec<(Act, i64)>,
+    /// Each grant or withdrawal of a room turned down, and who turned it down why.
+    turned: Vec<(Act, Refusal)>,
     /// Who belongs and each room admitted, as canon's projection: none where no room is given, the house's alone.
     view: Option<Projection>,
     /// canon-institution couldn't read some room: who holds it can't be known.
@@ -1279,7 +1281,7 @@ impl Rooms {
                 rooms.holders(canon, s, t).contains(a.actor.as_str())
             };
             let decider = Decider::new(kept, members, at, holds, &rooms);
-            let (mut found, mut unread) = (Vec::new(), false);
+            let (mut found, mut turned, mut unread) = (Vec::new(), Vec::new(), false);
             // Every procedure in force and every room given so far: which of them decides is canon's (Scope::given_by).
             let procedures = (decider.adopted.iter())
                 .filter(|r| !decider.lapsed(r, at.saturating_add(1)))
@@ -1288,12 +1290,16 @@ impl Rooms {
             let stated: Vec<(&Act, i64)> = procedures.chain(given).collect();
             for (_, room) in scopes.iter().filter(|(e, _)| *e == d) {
                 match admit(room, kept, members, &stated, at) {
-                    Ok(admitted) => found.extend(admitted),
+                    Ok((admitted, refused)) => {
+                        found.extend(admitted);
+                        turned.extend(refused);
+                    }
                     Err(_) => unread = true,
                 }
             }
             drop(decider);
             rooms.admitted.extend(found);
+            rooms.turned.extend(turned);
             rooms.unread |= unread;
         }
         rooms.view = rooms.project(&log, members, at);
@@ -1323,9 +1329,26 @@ impl Rooms {
                     change,
                     from: *from,
                     until,
+                    refused: None,
                 })
             })
             .collect();
+        for (a, r) in &self.turned {
+            let (ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. }) =
+                &a.kind
+            else {
+                continue;
+            };
+            out.push(RoomChange {
+                act: a.id.to_string(),
+                room: scope.to_string(),
+                holder: key(holder).unwrap_or_else(|| holder.clone()),
+                change: Change::TurnedDown,
+                from: r.at,
+                until: None,
+                refused: Some(r.clone()),
+            });
+        }
         // A grant canon ended at its holder's leaving the house: the carrier's act that let them go, and when.
         let grants = self.view.iter().flat_map(|v| v.grants());
         for g in grants.filter(|g| self.admitted.iter().any(|(a, _)| a.id == g.act)) {
@@ -1343,6 +1366,7 @@ impl Rooms {
                     change: Change::Left,
                     from: t,
                     until: None,
+                    refused: None,
                 });
             }
         }
@@ -1397,7 +1421,7 @@ fn admit(
     members: &[Act],
     stated: &[(&Act, i64)],
     at: i64,
-) -> Result<Vec<(Act, i64)>, String> {
+) -> Result<Admitted, String> {
     let own: Vec<&Act> = (kept.iter())
         .filter(|a| room_of(a, members).as_ref() == Some(room))
         .collect();
@@ -1426,7 +1450,31 @@ fn admit(
     let admitted = (read.decisions().iter())
         .filter(|d| d.status() == canon_institution::AdmissionState::Admitted)
         .filter_map(|d| Some((own.iter().find(|a| a.id == *d.source())?, d.effective_at()?)));
-    Ok(admitted.map(|(a, t)| ((*a).clone(), t)).collect())
+    // Those turned down: canon names who and when only in a decision's serialized requirements.
+    let deciders = read.projection().holders_at(Some(&room.given_by()), at);
+    let refused = (read.decisions().iter())
+        .filter(|d| d.status() == canon_institution::AdmissionState::Refused)
+        .filter_map(|d| {
+            let a = own.iter().find(|a| a.id == *d.source())?;
+            let r = refused_by(&serde_json::to_value(d).ok()?)?;
+            Some(((*a).clone(), refusal(&r, &deciders, &a.id, &answers)))
+        });
+    Ok((
+        admitted.map(|(a, t)| ((*a).clone(), t)).collect(),
+        refused.collect(),
+    ))
+}
+
+/// The grants and withdrawals of a room admitted, from when, and those turned down, by whom and why.
+type Admitted = (Vec<(Act, i64)>, Vec<(Act, Refusal)>);
+
+/// When and by whom canon refused a decision, read from its serialized requirements: the first refused verdict.
+fn refused_by(decision: &serde_json::Value) -> Option<(i64, String)> {
+    let verdicts = decision.get("requirements")?.as_array()?.iter();
+    let v = verdicts
+        .filter_map(|r| r.get("verdict"))
+        .find(|v| v.get("verdict").and_then(|k| k.as_str()) == Some("refused"))?;
+    Some((v.get("at")?.as_i64()?, v.get("by")?.as_str()?.into()))
 }
 
 /// When a value ends of itself: a sanction's step past a word, a limit that says so.

@@ -149,8 +149,9 @@ gives or takes back no room alone. A room taken back is decided by the deepest p
 it until it adopts another, so a procedure its holders adopted never lets any
 one member act alone there (`community/tests/rooms.rs`). Each reading's
 `View::rooms` says every grant and withdrawal canon admitted, whose, from
-when and, for a term, until when, and each holder canon stopped counting when
-they left the house, so a page names a room's holders from the state, never
+when and, for a term, until when; each holder canon stopped counting when
+they left the house; and each grant turned down, with who turned it down and
+why, as a proposal's refusal says it, so a page names a room's holders from the state, never
 asking canon itself. Let back in, they hold the house again, not its rooms,
 until a room is given again.
 A sanction is a setting on one member for one adopted rule, on one thing: a

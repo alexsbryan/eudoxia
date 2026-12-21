@@ -4,7 +4,7 @@
 mod house;
 use canon_core::Act;
 use eudoxia_community::group::{
-    self, Change, Limit, RoomChange, Slice, State, ThingId, Value, Why,
+    self, Change, Limit, Refusal, RoomChange, Slice, State, ThingId, Turned, Value, Why,
 };
 use house::{House, key, proposal, state_of};
 use serde_json::json;
@@ -141,6 +141,7 @@ fn each_room_given_and_taken_back_is_said_with_when() {
         change,
         from,
         until: None,
+        refused: None,
     };
     let said = vec![
         change(&grant, Change::Given, 2001),
@@ -167,6 +168,7 @@ fn a_room_given_for_a_term_says_when_it_ends() {
         change: Change::Given,
         from: 2001,
         until: Some(9000),
+        refused: None,
     };
     assert_eq!(h.state(3000).views[0].rooms, vec![given]);
 }
@@ -202,6 +204,7 @@ fn a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more() {
         change,
         from,
         until: None,
+        refused: None,
     };
     let said = vec![
         change(grant, Change::Given, 2001),
@@ -222,4 +225,33 @@ fn a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more() {
         5000,
     );
     assert_eq!(state_of(&s, &before), State::Agreed);
+}
+
+/// A grant the house turns down is said, with who turned it and canon's words why: Ana offers Bo the room, and Bo, Kim
+/// and Mo say no, so most of the house can no longer agree.
+#[test]
+fn a_room_the_house_turns_down_is_said_with_why() {
+    let mut h = house();
+    let grant = h.grant(ROOM, "bo", 2000, "ana");
+    for who in ["bo", "kim", "mo"] {
+        h.answer(&grant, false, 2001, who);
+    }
+    let turned = RoomChange {
+        act: grant,
+        room: ROOM.into(),
+        holder: key("bo"),
+        change: Change::TurnedDown,
+        from: 2001,
+        until: None,
+        refused: Some(Refusal {
+            why: Turned::CantCarry,
+            by: vec![key("bo"), key("kim"), key("mo")],
+            at: 2001,
+        }),
+    };
+    assert_eq!(h.state(3000).views[0].rooms, vec![turned]);
+    // While it waits, it is no change at all.
+    let mut h = house();
+    h.grant(ROOM, "bo", 2000, "ana");
+    assert_eq!(h.state(3000).views[0].rooms, vec![]);
 }

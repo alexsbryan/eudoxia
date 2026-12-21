@@ -545,6 +545,11 @@ cases += [(f"group: {label}", fold, needle, replacement, "rooms", held_rooms) fo
     ("who holds each room left unsaid", "rooms: rooms.changes(members),", "rooms: Vec::new(),"),
     ("a room taken back said given", "(holder, scope, Change::TakenBack, None)", "(holder, scope, Change::Given, None)"),
 ]]
+cases += [("group: a room turned down left unsaid", fold, ".filter(|d| d.status() == canon_institution::AdmissionState::Refused)",
+           ".filter(|_| false)", "rooms", "a_room_the_house_turns_down_is_said_with_why"),
+          ("group: a room turned down said as of the reading, not its refusal", fold,
+           "Some((v.get(\"at\")?.as_i64()?, v.get(\"by\")?", "Some((i64::MAX, v.get(\"by\")?", "rooms",
+           "a_room_the_house_turns_down_is_said_with_why")]
 cases += [("group: a room's holder leaving the house left unsaid", fold, "            if let Some(a) = left {",
            "            if let Some(a) = left.filter(|_| false) {", "rooms",
            "a_holder_who_leaves_the_house_is_said_to_hold_the_room_no_more")]
